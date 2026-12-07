@@ -26,10 +26,14 @@ test('apply 注册 7 条路由 + 2 个工具，scanOnOpen 导入计划卡，disp
     await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: true })
 
     assert.equal(host.webServer.routes.size, 7)
-    assert.deepEqual(
-      host.tools.registered.map(tool => tool.definition.name).sort(),
-      ['union_taskboard_get', 'union_taskboard_list'],
-    )
+    const registeredNames = host.tools.registered.map(tool => tool.definition.name).sort()
+    assert.deepEqual(registeredNames, ['union_taskboard_get', 'union_taskboard_list'])
+
+    // The manifest's declared tool list must equal what actually registers,
+    // otherwise the plugin page advertises tools the model cannot call.
+    const manifest = JSON.parse(fs.readFileSync(new URL('../dsh.plugin.json', import.meta.url), 'utf8'))
+    assert.deepEqual([...manifest.contributes.tools].sort(), registeredNames)
+    assert.equal(manifest.id, 'dsh-external/dsh-union-taskboard')
 
     const state = await callRoute(host.webServer, '/union-taskboard/state')
     assert.equal(state.status, 200)
