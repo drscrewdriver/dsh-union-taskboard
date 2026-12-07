@@ -1,0 +1,208 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { callRoute, mockWebServer, openTestDb, planMarkdown, tempDir } from './lib/harness.mjs'
+import { registerRoutes } from '../src/routes.js'
+import { createLiveView } from '../src/live.js'
+import { createStreamHub } from '../src/stream.js'
+import { createConfigReader } from '../src/config.js'
+import { importPlans, scanPlans } from '../src/plan-scan.js'
+import { createTask } from '../src/ledger.js'
+
+async function buildBoard() {
+  const env = await openTestDb()
+  const workspace = tempDir('utb-routes-')
+  const root = path.join(workspace, '.agents', 'plans', 'alpha')
+  fs.mkdirSync(root, { recursive: true })
+  fs.writeFileSync(path.join(root, 'tasks.md'), planMarkdown({ total: 3, done: 1 }), 'utf8')
+  fs.writeFileSync(path.join(root, 'spec.md'), '# Spec: Alpha\n', 'utf8')
+  const configReader = createConfigReader({ dbPath: env.dbPath, scanOnOpen: false })
+  const live = createLiveView({ db: env.db, configReader })
+  const hub = createStreamHub({ getSnapshot: () => live.state({ includeEvents: false }), throttleMs: 100, maxClients: 1 })
+  const lastScan = { value: null }
+  const services = {
+    db: () => env.db,
+    live: () => live,
+    stream: () => hub,
+    capability: () => ({ sqlite: { ok: true }, anchor: { ok: false, mode: 'absent' } }),
+    viewRev: () => live.viewRev,
+    anchorMode: () => 'absent',
+    listPlans: () => scanPlans(workspace),
+    lastScan: () => lastScan.value,
+    listSessions: async () => ({ mode: 'absent', sessions: [] }),
+    scan: () => {
+      const summary = importPlans(env.db, { workspaces: [workspace], actor: 'scan' })
+      lastScan.value = summary
+      live.bump()
+      hub.broadcast()
+      return summary
+    },
+    localeDir: fileURLToPath(new URL('../locale/', import.meta.url)),
+  }
+  const webServer = mockWebServer()
+  const dispose = registerRoutes({ webServer, services, log: () => {} })
+  return {
+    env,
+    workspace,
+    live,
+    hub,
+    webServer,
+    dispose,
+    cleanup() {
+      dispose()
+      hub.dispose()
+      env.cleanup()
+      fs.rmSync(workspace, { recursive: true, force: true })
+    },
+  }
+}
+
+test('/state 返回看板状态与能力位', async () => {
+  const board = await buildBoard()
+  try {
+    const response = await callRoute(board.webServer, '/union-taskboard/state')
+    assert.equal(response.status, 200)
+    const body = response.json()
+    assert.equal(body.ok, true)
+    assert.ok(Array.isArray(body.tasks))
+    assert.equal(body.capability.sqlite.ok, true)
+    assert.equal(body.capability.anchor.mode, 'absent')
+    assert.equal(body.viewRev >= 1, true)
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('/state 非法 cursor 返回 400，非 GET 返回 405', async () => {
+  const board = await buildBoard()
+  try {
+    const bad = await callRoute(board.webServer, '/union-taskboard/state?cursor=abc')
+    assert.equal(bad.status, 400)
+    assert.equal(bad.json().error.code, 'INVALID_PARAM')
+
+    const wrongMethod = await callRoute(board.webServer, '/union-taskboard/state', { method: 'POST' })
+    assert.equal(wrongMethod.status, 405)
+    assert.equal(wrongMethod.headers.allow, 'GET')
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('未注册的路径返回 404（不吞错）', async () => {
+  const board = await buildBoard()
+  try {
+    const missing = await callRoute(board.webServer, '/union-taskboard/nope')
+    assert.equal(missing.status, 404)
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('/events 按 cursor 增量读，非法参数 400', async () => {
+  const board = await buildBoard()
+  try {
+    createTask(board.env.db, { title: '事件卡', actor: 'test' })
+    const response = await callRoute(board.webServer, '/union-taskboard/events?since=0&limit=10')
+    assert.equal(response.status, 200)
+    const body = response.json()
+    assert.equal(body.ok, true)
+    assert.equal(body.events.length, 1)
+    assert.equal(body.cursor, 1)
+
+    const invalid = await callRoute(board.webServer, '/union-taskboard/events?since=-1')
+    assert.equal(invalid.status, 400)
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('/plans 列出计划目录，/sessions 报告锚点模式', async () => {
+  const board = await buildBoard()
+  try {
+    const plans = await callRoute(board.webServer, '/union-taskboard/plans')
+    assert.equal(plans.status, 200)
+    assert.equal(plans.json().plans.length, 1)
+    assert.equal(plans.json().plans[0].slug, 'alpha')
+
+    const sessions = await callRoute(board.webServer, '/union-taskboard/sessions')
+    assert.equal(sessions.status, 200)
+    assert.equal(sessions.json().mode, 'absent')
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('/locale 返回语言包，未知语言 400', async () => {
+  const board = await buildBoard()
+  try {
+    const zh = await callRoute(board.webServer, '/union-taskboard/locale?lang=zh')
+    assert.equal(zh.status, 200)
+    assert.equal(zh.json().dict['page.title'], '大任务板')
+
+    const en = await callRoute(board.webServer, '/union-taskboard/locale?lang=en')
+    assert.equal(en.json().dict['page.title'], 'Task board')
+
+    const bad = await callRoute(board.webServer, '/union-taskboard/locale?lang=xx')
+    assert.equal(bad.status, 400)
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('POST /scan 导入计划卡并递增 viewRev；GET 405', async () => {
+  const board = await buildBoard()
+  try {
+    const before = board.live.viewRev
+    const scan = await callRoute(board.webServer, '/union-taskboard/scan', { method: 'POST' })
+    assert.equal(scan.status, 200)
+    const body = scan.json()
+    assert.equal(body.ok, true)
+    assert.equal(body.summary.created.length, 1)
+    assert.ok(board.live.viewRev > before)
+
+    const state = await callRoute(board.webServer, '/union-taskboard/state')
+    assert.equal(state.json().tasks.length, 1)
+    assert.equal(state.json().tasks[0].stage, 'plan')
+    assert.equal(state.json().tasks[0].plan.tasksTotal, 3)
+    assert.equal(state.json().tasks[0].plan.tasksDone, 1)
+
+    const wrongMethod = await callRoute(board.webServer, '/union-taskboard/scan')
+    assert.equal(wrongMethod.status, 405)
+    assert.equal(wrongMethod.headers.allow, 'POST')
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('/stream 首帧即快照，超限返回 503', async () => {
+  const board = await buildBoard()
+  try {
+    const first = await callRoute(board.webServer, '/union-taskboard/stream')
+    assert.equal(first.status, 200)
+    assert.match(first.headers['content-type'], /text\/event-stream/)
+    assert.match(first.text, /event: snapshot/)
+    assert.match(first.text, /"ok":true/)
+
+    const second = await callRoute(board.webServer, '/union-taskboard/stream')
+    assert.equal(second.status, 503)
+    assert.equal(second.json().error.code, 'SSE_LIMIT')
+
+    const wrongMethod = await callRoute(board.webServer, '/union-taskboard/stream', { method: 'POST' })
+    assert.equal(wrongMethod.status, 405)
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('dispose 后路由全部消失', async () => {
+  const board = await buildBoard()
+  try {
+    assert.equal(board.webServer.routes.size, 7)
+    board.dispose()
+    assert.equal(board.webServer.routes.size, 0)
+  } finally {
+    board.cleanup()
+  }
+})

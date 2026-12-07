@@ -1,0 +1,95 @@
+# dsh-union-taskboard（大任务板）
+
+一份 codeplan 计划 = 一张卡；五区看板 `概念 → 需求 → 计划 → 执行 → 完成`；
+SQLite 是分配权威；`.agents/plans/<slug>/` 是计划区的标准。
+
+**纯监看/编排视图**：不开会话、不派发执行、不跑 cron、不写 progress-union。
+
+## 本插件不是 watcher
+
+super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只对外提供它可消费的
+**只读面**（变化通知 + 规则派生建议），自身没有任何规划决策、催办或 apply 端点，
+因此不会对它所展示的计划持有写权。板内的 watch 子功能（0.4.0）只同步「已进入执行区
+且已绑定」的会话进度，不挪卡、不回写账本。
+
+## 状态：`0.1.0-rc.0` — 只读看板
+
+| 已交付 | 后续版本 |
+| --- | --- |
+| SQLite 账本（schema V1、WAL、乐观 `revision`、追加式 `event`） | — |
+| `.agents/plans` 扫描 + `tasks.md`/`checklist.md`/`spec.md` 解析、`plan_cache` `mtime` 短路 | — |
+| 五区门槛纯函数（`src/zones.js`） | 写路由/工具在 `0.2.0` |
+| 只读 HTTP 面：`state`/`events`/`plans`/`sessions`/`locale`/`stream`（SSE 首帧快照）/`scan`（POST 导入） | `proposals` 在 `0.5.0` |
+| 工具 `union_taskboard_list` / `union_taskboard_get` | `create`/`update`/`link`/`watch` 在 `0.2.0`–`0.5.0` |
+| 客户端：五列浮层页 + 侧栏入口、计划进度、SSE 断线退化为 5s 轮询 | 会话子进度、拖拽、详情抽屉 |
+| zh + en 语言包 + 宿主 `/locale` 路由 | 其余八语在 `0.6.0` |
+
+## 安装
+
+```console
+npm pack
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.1.0-rc.0.tgz
+```
+
+账本位于 `$DSH_HOME/union-taskboard/board.sqlite`（WAL）。多个宿主进程共用
+`$DSH_HOME` 时均可读；写路径走短事务 + `busy_timeout=3000`。
+
+## 五区硬门槛
+
+只允许前进一格，且目标区准入条件全部成立；被拒时列出缺什么、零列变更；`force` 仅人可用。
+唯一真源是 `src/zones.js`。
+
+| 迁移 | 准入条件 |
+| --- | --- |
+| `concept → requirements` | `objective` ≥ 8 字、`requirements` 与 `acceptance` 非空 |
+| `requirements → plan` | `planSlug`/`planRoot` 已设、`tasks.md` 可解析且 ≥ 1 个勾选项、`spec.md` 存在 |
+| `plan → execution` | ≥ 1 条绑定，且该会话 anchor 有活动（`time.steps > 0` 或 `board.enabled`） |
+| `execution → done`（计划卡） | 任务全勾；有 `checklist.md` 时 Must Pass 全勾 |
+| `execution → done`（手工卡） | `actor = user` **且**带 `confirm` 备注；模型一律拒绝 |
+
+## HTTP 面（0.1.0 起冻结命名）
+
+| 路由 | 方法 | 用途 |
+| --- | --- | --- |
+| `/union-taskboard/state` | GET | `{ok, viewRev, cursor, tasks, counts, events, capability, plans}` |
+| `/union-taskboard/events` | GET | `?since=<cursor>` 之后的审计事件 |
+| `/union-taskboard/plans` | GET | 已知工作区里发现的计划目录 |
+| `/union-taskboard/sessions` | GET | anchor 模式与已知会话（progress-union 缺席时为空） |
+| `/union-taskboard/locale` | GET | `?lang=zh|en` 语言包 |
+| `/union-taskboard/stream` | GET | SSE，首帧即快照；受 `sseMaxClients` 限制 |
+| `/union-taskboard/scan` | POST | 把 `.agents/plans` 导入账本 |
+
+GET 路由收到非 GET 返回 `405` 带 `allow`；参数非法 `400`；账本不可用 `503
+{code: "SQLITE_UNAVAILABLE"}`。
+
+## 配置
+
+每个键都在设置卡里出现（逐叶子 `.volatile()`）：`dbPath`、`scanOnOpen`、
+`scanIntervalMs`、`streamThrottleMs`、`proposalsEnabled`、`allowModelStageMove`、
+`maxCards`、`sseMaxClients`。默认值与 `cordis.patch.yml` 一致；`dbPath`、
+`streamThrottleMs`、`sseMaxClients` 需重启生效。
+
+## 降级路径
+
+| 缺失 | 行为 |
+| --- | --- |
+| `node:sqlite` | 插件仍可加载；路由 `503 SQLITE_UNAVAILABLE`、工具同错误码、UI 横幅 |
+| `progressAnchor` 服务与 HTTP 路由 | 能力徽标 `ANCHOR_ABSENT`；计划进度照常显示 |
+| SSE 断开 | 客户端退化 5s 轮询并标注「离线」 |
+
+## 验证
+
+```console
+npm test           # 行数闸 + 语言包闸 + 54 个测试
+npm run check:size
+npm run check:locales
+```
+
+2026-12-08 实测：9 个测试文件、54 个测试全绿 0 失败；最长源文件 413 行
+（`src/ledger.js`，预算 1000 行）；2 个语言包 × 29 键。
+
+## 已知限制
+
+- 会话子进度（percent/stale/ETA）尚未上卡：线形契约 0.3.0 冻结、徽标 0.4.0。
+- 尚无写路由与 `create`/`update`/`link` 工具，卡目前只能由计划导入产生。
+- 设置卡对 `dbPath`、`streamThrottleMs`、`sseMaxClients` 不热生效，需重启。

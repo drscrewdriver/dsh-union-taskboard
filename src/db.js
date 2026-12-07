@@ -1,0 +1,115 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { SCHEMA_VERSION, SCHEMA_V1_STATEMENTS } from './schema.js'
+
+let sqliteModule
+
+/**
+ * Load `node:sqlite` lazily so a host without it still loads the plugin and
+ * reports `SQLITE_UNAVAILABLE` instead of failing the whole fiber.
+ * @returns the `node:sqlite` module namespace
+ */
+export async function loadSqlite() {
+  if (!sqliteModule) sqliteModule = await import('node:sqlite')
+  return sqliteModule
+}
+
+/** PRAGMAs that must be in effect before any statement runs. */
+export function applyPragmas(db) {
+  db.exec('PRAGMA journal_mode = WAL')
+  db.exec('PRAGMA synchronous = NORMAL')
+  db.exec('PRAGMA busy_timeout = 3000')
+  db.exec('PRAGMA foreign_keys = ON')
+}
+
+/**
+ * Read the PRAGMAs back. Assertions run against these values, not against the
+ * statements we issued, so a silently ignored PRAGMA cannot pass a test.
+ * @param db - open DatabaseSync
+ * @returns the effective pragma values
+ */
+export function readPragmas(db) {
+  const one = (sql) => {
+    const row = db.prepare(sql).get()
+    return row ? Object.values(row)[0] : null
+  }
+  return {
+    journalMode: one('PRAGMA journal_mode'),
+    synchronous: one('PRAGMA synchronous'),
+    busyTimeout: one('PRAGMA busy_timeout'),
+    foreignKeys: one('PRAGMA foreign_keys'),
+  }
+}
+
+function ensureMetaTable(db) {
+  db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
+}
+
+/**
+ * Current `meta.schema_version`; 0 when the DB is fresh.
+ * @param db - open DatabaseSync
+ * @returns schema version stored in the DB
+ */
+export function readSchemaVersion(db) {
+  ensureMetaTable(db)
+  const row = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()
+  const version = row ? Number(row.value) : 0
+  return Number.isFinite(version) ? version : 0
+}
+
+function writeSchemaVersion(db, version) {
+  db.prepare("INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
+    .run(String(version))
+}
+
+/**
+ * Apply forward migrations. Idempotent: a second call with the same version is a
+ * no-op, and a DB newer than this build is refused rather than downgraded.
+ * @param db - open DatabaseSync
+ * @returns `{ version, migrated }`
+ */
+export function migrate(db) {
+  const current = readSchemaVersion(db)
+  if (current > SCHEMA_VERSION) {
+    throw Object.assign(new Error(`schema_version ${current} 高于本插件支持的 ${SCHEMA_VERSION}，请升级插件`), {
+      code: 'SCHEMA_TOO_NEW',
+      current,
+      supported: SCHEMA_VERSION,
+    })
+  }
+  if (current === SCHEMA_VERSION) {
+    for (const statement of SCHEMA_V1_STATEMENTS) db.exec(statement)
+    return { version: current, migrated: false }
+  }
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    for (const statement of SCHEMA_V1_STATEMENTS) db.exec(statement)
+    writeSchemaVersion(db, SCHEMA_VERSION)
+    db.exec('COMMIT')
+  } catch (error) {
+    try { db.exec('ROLLBACK') } catch { /* the transaction may already be closed by SQLite */ }
+    throw error
+  }
+  return { version: SCHEMA_VERSION, migrated: true }
+}
+
+/**
+ * Open (creating parent directories) and migrate the ledger.
+ * @param dbPath - absolute path, or `:memory:` for tests
+ * @returns open DatabaseSync
+ */
+export async function openDb(dbPath) {
+  if (!dbPath || typeof dbPath !== 'string') throw Object.assign(new Error('dbPath 不能为空'), { code: 'INVALID_DB_PATH' })
+  if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true })
+  const { DatabaseSync } = await loadSqlite()
+  const db = new DatabaseSync(dbPath)
+  applyPragmas(db)
+  migrate(db)
+  return db
+}
+
+/** Close without throwing when the handle is already gone. */
+export function closeDb(db) {
+  if (!db || typeof db.close !== 'function') return
+  try { db.close() } catch { /* an already-closed handle is not an error here */ }
+}

@@ -1,0 +1,114 @@
+# dsh-union-taskboard
+
+A large-task board for DSH: one codeplan plan = one card, five zones
+(`concept → requirements → plan → execution → done`), SQLite as the assignment
+authority, and `.agents/plans/<slug>/` import as the standard for the plan zone.
+
+This is a **monitoring and orchestration view**. It never opens sessions, never
+dispatches work, never runs cron, and never writes to progress-union.
+
+## This plugin is not a watcher
+
+The super-agent style planning watcher lives on the progress-union / prototype
+side. This plugin only exposes a read-only surface that such a watcher can
+consume (change notification + derived proposals). No planning decision, no
+nudging, no apply endpoint exists here, so the board cannot hold write authority
+over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
+the progress of already-bound sessions in the execution zone; it does not move
+cards and does not write the ledger.
+
+## Status: `0.1.0-rc.0` — read-only board
+
+| Shipped | Deferred to |
+| --- | --- |
+| SQLite ledger (schema V1, WAL, optimistic `revision`, append-only `event`) | — |
+| `.agents/plans` scan + `tasks.md` / `checklist.md` / `spec.md` parse, `plan_cache` with `mtime` short-circuit | — |
+| Five-zone gate table as pure functions (`src/zones.js`) | write routes/tools in `0.2.0` |
+| HTTP read surface: `state`, `events`, `plans`, `sessions`, `locale`, `stream` (SSE first snapshot), `scan` (POST import) | `proposals` in `0.5.0` |
+| Tools `union_taskboard_list` / `union_taskboard_get` | `create`/`update`/`link`/`watch` in `0.2.0`–`0.5.0` |
+| Client: five-column overlay page + sidebar footer entry, plan progress, SSE with 5s polling fallback | session sub-progress, drag-and-drop, detail drawer |
+| zh + en dictionaries, host `/locale` route | eight more languages in `0.6.0` |
+
+## Install
+
+```console
+npm pack
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.1.0-rc.0.tgz
+```
+
+The board state lives in `$DSH_HOME/union-taskboard/board.sqlite` (WAL). Two
+host processes sharing `$DSH_HOME` can both read it; writes use short
+transactions with `busy_timeout=3000`.
+
+## Five-zone gates
+
+A card may only move one zone forward, and only when the target zone's
+preconditions hold. A rejection lists what is missing and changes no column;
+`force` is user-only. `src/zones.js` is the single source of truth.
+
+| Transition | Preconditions |
+| --- | --- |
+| `concept → requirements` | `objective` ≥ 8 chars, `requirements` and `acceptance` non-empty |
+| `requirements → plan` | `planSlug`/`planRoot` set, `tasks.md` parses with ≥ 1 checkbox, `spec.md` present |
+| `plan → execution` | ≥ 1 bound session whose anchor shows activity (`time.steps > 0` or `board.enabled`) |
+| `execution → done` (plan card) | all tasks ticked and, when `checklist.md` exists, all `Must Pass` rows ticked |
+| `execution → done` (manual card) | `actor = user` **and** a `confirm` note; the model is always refused |
+
+## HTTP surface (frozen names from 0.1.0)
+
+| Route | Method | Purpose |
+| --- | --- | --- |
+| `/union-taskboard/state` | GET | `{ok, viewRev, cursor, tasks, counts, events, capability, plans}` |
+| `/union-taskboard/events` | GET | audit events after `?since=<cursor>` |
+| `/union-taskboard/plans` | GET | plan directories discovered in the known workspaces |
+| `/union-taskboard/sessions` | GET | anchor mode and known sessions (empty when progress-union is absent) |
+| `/union-taskboard/locale` | GET | `?lang=zh|en` dictionary from `locale/` |
+| `/union-taskboard/stream` | GET | SSE, first frame is a snapshot; capped by `sseMaxClients` |
+| `/union-taskboard/scan` | POST | import `.agents/plans` into the ledger |
+
+Non-GET on a GET route returns `405` with `allow`; bad parameters return `400`;
+an unavailable ledger returns `503 {code: "SQLITE_UNAVAILABLE"}`.
+
+## Configuration
+
+Every key renders in the settings card (each leaf is `.volatile()`):
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `dbPath` | `$DSH_HOME/union-taskboard/board.sqlite` | restart required |
+| `scanOnOpen` | `true` | scan `.agents/plans` when the plugin loads |
+| `scanIntervalMs` | `0` | `0` = only on open / on demand |
+| `streamThrottleMs` | `800` | SSE frame floor |
+| `proposalsEnabled` | `true` | read-only proposals (0.5.0) |
+| `allowModelStageMove` | `true` | `done` on manual cards stays human-only regardless |
+| `maxCards` | `500` | cards assembled per view |
+| `sseMaxClients` | `8` | concurrent SSE clients |
+
+## Degradation paths
+
+| Missing | Behaviour |
+| --- | --- |
+| `node:sqlite` | plugin still loads; routes return `503 SQLITE_UNAVAILABLE`, tools return the same code, UI shows a banner |
+| `progressAnchor` service and HTTP route | capability badge `ANCHOR_ABSENT`; the board keeps rendering plan progress |
+| SSE disconnect | client falls back to 5 s polling and labels itself offline |
+
+## Verification
+
+```console
+npm test           # size gate + locale gate + 54 tests
+npm run check:size
+npm run check:locales
+```
+
+Measured on 2026-12-08: 54 tests pass / 0 fail across 9 suites; longest source
+file 413 lines (`src/ledger.js`) against the 1000-line budget; 2 locale files ×
+29 keys.
+
+## Limitations
+
+- Session sub-progress (`percent`/`stale`/ETA) is not projected onto cards yet;
+  the wire is frozen at 0.3.0, the UI badge at 0.4.0.
+- No write routes and no `create`/`update`/`link` tools yet, so cards can only be
+  created by plan import.
+- The settings card does not hot-reload `dbPath`, `streamThrottleMs` or
+  `sseMaxClients`; a restart is required.

@@ -1,0 +1,162 @@
+import { STAGES } from './schema.js'
+
+/** Position of a stage in the five-zone order (-1 when unknown). */
+export function stageIndex(stage) {
+  return STAGES.indexOf(stage)
+}
+
+/** Next zone, or null at `done`. */
+export function nextStage(stage) {
+  const index = stageIndex(stage)
+  return index >= 0 && index < STAGES.length - 1 ? STAGES[index + 1] : null
+}
+
+/** Previous zone, or null at `concept`. */
+export function previousStage(stage) {
+  const index = stageIndex(stage)
+  return index > 0 ? STAGES[index - 1] : null
+}
+
+/** True when `to` is exactly one zone forward from `from`. */
+export function isAdjacentForward(from, to) {
+  return stageIndex(to) - stageIndex(from) === 1
+}
+
+function reject(code, field, why) {
+  return { ok: false, code, missing: [{ field, why }] }
+}
+
+function collect(missing) {
+  return missing.length === 0 ? { ok: true, code: 'OK', missing: [] } : { ok: false, code: 'GATE_REJECTED', missing }
+}
+
+function anchorHasActivity(anchor) {
+  if (!anchor || typeof anchor !== 'object') return false
+  const steps = Number(anchor?.time?.steps ?? 0)
+  const boardEnabled = anchor?.board?.enabled === true
+  return steps > 0 || boardEnabled
+}
+
+function gateRequirements(task) {
+  const missing = []
+  if (String(task.objective ?? '').trim().length < 8) {
+    missing.push({ field: 'objective', why: '目标至少 8 个字，写清要解决什么' })
+  }
+  if (!String(task.acceptance ?? '').trim()) {
+    missing.push({ field: 'acceptance', why: '验收标准（acceptance）不能为空' })
+  }
+  if (!String(task.requirements ?? '').trim()) {
+    missing.push({ field: 'requirements', why: '需求（requirements）不能为空' })
+  }
+  return collect(missing)
+}
+
+function gatePlan(task, context) {
+  const missing = []
+  if (!String(task.planSlug ?? '').trim() || !String(task.planRoot ?? '').trim()) {
+    missing.push({ field: 'planSlug', why: '未指定计划目录（.agents/plans/<slug>/）' })
+  }
+  const cache = context.planCache
+  if (!cache || cache.ok === false) {
+    missing.push({ field: 'tasks.md', why: 'tasks.md 缺失或不可解析' })
+  } else if (!(Number(cache.tasksTotal) > 0)) {
+    missing.push({ field: 'tasks.md', why: 'tasks.md 里没有任何勾选项' })
+  }
+  const hasSpec = context.hasSpec === true || cache?.hasSpec === true
+  if (!hasSpec) missing.push({ field: 'spec.md', why: 'spec.md 缺失' })
+  return collect(missing)
+}
+
+function gateExecution(task, context) {
+  const missing = []
+  const bindings = Array.isArray(context.bindings) ? context.bindings : []
+  if (bindings.length === 0) {
+    missing.push({ field: 'binding', why: '执行区要求至少绑定一个会话' })
+  }
+  const anchors = context.anchors && typeof context.anchors === 'object' ? context.anchors : {}
+  const active = bindings.some(binding => anchorHasActivity(anchors[binding.sessionId]))
+  if (bindings.length > 0 && !active) {
+    missing.push({ field: 'anchor', why: '绑定会话还没有 progress-union 活动（steps=0 且 board 未启用）' })
+  }
+  return collect(missing)
+}
+
+function gateDone(task, context) {
+  const missing = []
+  const actor = String(context.actor ?? 'model')
+  const isPlanCard = String(task.source ?? '') === 'plan' || Boolean(String(task.planSlug ?? '').trim())
+  if (isPlanCard) {
+    const cache = context.planCache
+    const total = Number(cache?.tasksTotal ?? 0)
+    const done = Number(cache?.tasksDone ?? 0)
+    if (!(total > 0)) {
+      missing.push({ field: 'tasks.md', why: '计划进度不可读，无法验收' })
+    } else if (done !== total) {
+      missing.push({ field: 'tasks.md', why: `任务未全部勾选（${done}/${total}）` })
+    }
+    const mustTotal = Number(cache?.checklistTotal ?? 0)
+    const mustDone = Number(cache?.checklistDone ?? 0)
+    if (mustTotal > 0 && mustDone !== mustTotal) {
+      missing.push({ field: 'checklist.md', why: `Must Pass 未全部勾选（${mustDone}/${mustTotal}）` })
+    }
+    return collect(missing)
+  }
+  if (actor !== 'user') {
+    missing.push({ field: 'actor', why: '手工卡只能由人验收（actor=user），模型无权推进 done' })
+  }
+  if (!String(context.confirm ?? '').trim()) {
+    missing.push({ field: 'confirm', why: '人工验收需要 confirm 备注说明验收依据' })
+  }
+  return collect(missing)
+}
+
+/**
+ * Hard gate for one stage transition. Pure: no I/O, no DB, no mutation.
+ * @param task - card projection (needs `stage`, `source`, `objective`, `requirements`, `acceptance`, `planSlug`, `planRoot`)
+ * @param target - destination stage
+ * @param context - `{actor, planCache, bindings, anchors, hasSpec, confirm, force}`
+ * @returns `{ok, code, missing, forced?}`
+ */
+export function checkGate(task, target, context = {}) {
+  const from = String(task?.stage ?? '')
+  const to = String(target ?? '')
+  const actor = String(context.actor ?? 'model')
+  const force = context.force === true
+  if (!STAGES.includes(to)) return reject('INVALID_STAGE', 'stage', `未知阶段 ${to}`)
+  if (from === to) return { ok: true, code: 'NOOP', missing: [] }
+  if (!STAGES.includes(from)) return reject('INVALID_STAGE', 'stage', `未知起始阶段 ${from}`)
+  const delta = stageIndex(to) - stageIndex(from)
+  if (delta < 0) {
+    if (!force) return reject('STAGE_BACKWARD', 'stage', '不允许回退，需要由人 force')
+    if (actor !== 'user') return reject('FORCE_HUMAN_ONLY', 'force', 'force 只能由人使用')
+    return { ok: true, code: 'FORCED', forced: true, missing: [] }
+  }
+  if (delta > 1) {
+    if (!force) return reject('STAGE_SKIP', 'stage', `不允许跳区（${from} → ${to}），需逐区推进或由人 force`)
+    if (actor !== 'user') return reject('FORCE_HUMAN_ONLY', 'force', 'force 只能由人使用')
+    return { ok: true, code: 'FORCED', forced: true, missing: [] }
+  }
+  switch (to) {
+    case 'requirements': return gateRequirements(task)
+    case 'plan': return gatePlan(task, context)
+    case 'execution': return gateExecution(task, context)
+    case 'done': return gateDone(task, context)
+    default: return { ok: true, code: 'OK', missing: [] }
+  }
+}
+
+/**
+ * Whether the model may perform this transition. Manual cards stay human-owned
+ * all the way to `done`; plan cards may be closed by the model once every box is
+ * ticked.
+ * @param task - card projection
+ * @param target - destination stage
+ * @param context - gate context
+ * @returns `{ok, code, missing}`
+ */
+export function checkModelAuthority(task, target, context = {}) {
+  if (String(target) !== 'done') return { ok: true, code: 'OK', missing: [] }
+  const isPlanCard = String(task?.source ?? '') === 'plan' || Boolean(String(task?.planSlug ?? '').trim())
+  if (isPlanCard) return { ok: true, code: 'OK', missing: [] }
+  return reject('HUMAN_ONLY', 'actor', '手工卡的 done 只能由人确认')
+}

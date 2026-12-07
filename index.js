@@ -1,0 +1,231 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import z from '@deepseek-ai/schemastery'
+import { createConfigReader } from './src/config.js'
+import { probeCapabilities } from './src/capability.js'
+import { closeDb, openDb } from './src/db.js'
+import { createAnchorClient } from './src/anchor-client.js'
+import { createLiveView } from './src/live.js'
+import { createStreamHub } from './src/stream.js'
+import { registerRoutes } from './src/routes.js'
+import { registerTools } from './src/tools.js'
+import { importPlans, scanPlans } from './src/plan-scan.js'
+
+const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
+
+export const name = 'dsh-union-taskboard'
+export const inject = ['tools', 'webServer', 'agents']
+
+/**
+ * Settings card leaves. Every leaf is `.volatile()` so the host renders a form
+ * field and edits take effect without a restart (except `dbPath`, see README).
+ */
+export const Config = z.object({
+  dbPath: z.string().default('').volatile().description('SQLite 账本路径；空 = $DSH_HOME/union-taskboard/board.sqlite（改动需重启）'),
+  scanOnOpen: z.boolean().default(true).volatile().description('插件加载时扫描 .agents/plans 并导入计划卡'),
+  scanIntervalMs: z.number().step(1000).min(0).default(0).volatile().description('周期性重扫间隔（0 = 只在打开/按需扫描）'),
+  streamThrottleMs: z.number().step(100).min(100).default(800).volatile().description('SSE 帧节流下限（毫秒，需重启）'),
+  proposalsEnabled: z.boolean().default(true).volatile().description('对外建议端点（0.5.0 起生效）'),
+  allowModelStageMove: z.boolean().default(true).volatile().description('允许模型在过门槛后推进卡（done 仍受人工验收限制）'),
+  maxCards: z.number().step(1).min(1).default(500).volatile().description('一次视图最多组装的卡数'),
+  sseMaxClients: z.number().step(1).min(0).default(8).volatile().description('SSE 并发客户端上限（需重启）'),
+})
+
+function anchorBaseUrl() {
+  const explicit = process.env.DSH_UNION_TASKBOARD_ANCHOR_BASE
+  if (explicit) return explicit
+  const url = process.env.DSH_WEB_URL
+  if (url) return url
+  const port = process.env.DSH_WEB_PORT
+  return port ? `http://127.0.0.1:${port}` : ''
+}
+
+/**
+ * Host half. Probes capabilities, opens the ledger, then registers the HTTP
+ * surface and the tool set. Startup failures are recorded and reported, never
+ * thrown into the fiber: a board that cannot start must still explain why.
+ * @param ctx - host context (injects `tools`, `webServer`, `agents`)
+ * @param config - cordis Config object
+ */
+export async function apply(ctx, config) {
+  const configReader = createConfigReader(config)
+  const internals = {
+    db: null,
+    live: null,
+    hub: null,
+    anchorClient: null,
+    capability: { sqlite: { ok: false, code: 'NOT_PROBED' }, anchor: { ok: false, mode: 'absent' } },
+    lastScan: null,
+    lastError: null,
+    scanTimer: null,
+  }
+  const log = (level, message, detail) => {
+    try {
+      const sink = console[level] || console.warn
+      if (detail === undefined) sink(`[union-taskboard] ${message}`)
+      else sink(`[union-taskboard] ${message}`, detail)
+    } catch {
+      // Logging must never break startup.
+    }
+  }
+
+  function workspaces() {
+    const roots = new Set()
+    try {
+      const agents = typeof ctx.get === 'function' ? ctx.get('agents') : null
+      const list = agents && typeof agents.list === 'function' ? agents.list() : []
+      for (const agent of list) {
+        const cwd = agent && agent.session && agent.session.header ? agent.session.header.cwd : ''
+        if (typeof cwd === 'string' && cwd.trim()) roots.add(cwd)
+      }
+    } catch (error) {
+      log('warn', '无法从 agents 枚举工作区', error)
+    }
+    if (roots.size === 0) roots.add(process.cwd())
+    return [...roots]
+  }
+
+  function scanNow(reason) {
+    if (!internals.db) return { ok: false, code: 'SQLITE_UNAVAILABLE' }
+    const at = Date.now()
+    try {
+      const summary = importPlans(internals.db, { workspaces: workspaces(), actor: 'scan', now: at })
+      internals.lastScan = {
+        ok: true,
+        at,
+        reason,
+        plans: summary.plans.length,
+        created: summary.created.length,
+        refreshed: summary.refreshed.length,
+        failed: summary.failed,
+      }
+    } catch (error) {
+      internals.lastScan = { ok: false, at, reason, error: { code: (error && error.code) || 'SCAN_FAILED', message: String((error && error.message) || error) } }
+      log('warn', '计划扫描失败', error)
+    }
+    if (internals.live) internals.live.bump()
+    if (internals.hub) internals.hub.broadcast()
+    return internals.lastScan
+  }
+
+  function listPlansNow() {
+    const plans = []
+    for (const workspace of workspaces()) {
+      try {
+        for (const plan of scanPlans(workspace)) {
+          plans.push({
+            slug: plan.slug,
+            root: plan.root,
+            workspace: plan.workspace,
+            tasksMtime: plan.tasksMtime,
+            hasSpec: plan.hasSpec,
+            hasChecklist: plan.hasChecklist,
+          })
+        }
+      } catch (error) {
+        log('warn', `扫描计划目录失败：${workspace}`, error)
+      }
+    }
+    return plans
+  }
+
+  async function listSessionsNow() {
+    if (!internals.anchorClient) return { mode: 'absent', sessions: [] }
+    try {
+      const entries = await internals.anchorClient.list()
+      return {
+        mode: internals.anchorClient.mode,
+        sessions: entries.map(entry => ({
+          sessionId: entry.sessionId,
+          percent: Number(entry.anchor?.board?.summary?.percent ?? 0) || 0,
+          staleMin: Number(entry.anchor?.time?.staleMin ?? 0) || 0,
+        })),
+      }
+    } catch (error) {
+      log('warn', '读取锚点列表失败', error)
+      return { mode: internals.anchorClient.mode, sessions: [] }
+    }
+  }
+
+  const services = {
+    db: () => internals.db,
+    live: () => internals.live,
+    stream: () => internals.hub,
+    capability: () => internals.capability,
+    viewRev: () => (internals.live ? internals.live.viewRev : 0),
+    anchorMode: () => internals.capability.anchor.mode,
+    listPlans: listPlansNow,
+    lastScan: () => internals.lastScan,
+    listSessions: listSessionsNow,
+    scan: scanNow,
+    localeDir: path.join(PLUGIN_ROOT, 'locale'),
+  }
+
+  let disposeRoutes = () => {}
+  let disposeTools = () => {}
+
+  try {
+    const cfg = configReader.get()
+    internals.capability = await probeCapabilities(ctx, { baseUrl: anchorBaseUrl() })
+
+    if (internals.capability.sqlite.ok) {
+      try {
+        internals.db = await openDb(cfg.dbPath)
+        internals.capability.sqlite = { ...internals.capability.sqlite, path: cfg.dbPath }
+        log('info', `账本就绪：${cfg.dbPath}`)
+      } catch (error) {
+        internals.capability.sqlite = { ok: false, code: (error && error.code) || 'DB_OPEN_FAILED', reason: String((error && error.message) || error) }
+        internals.lastError = { code: 'DB_OPEN_FAILED', message: internals.capability.sqlite.reason, at: Date.now() }
+        log('warn', '账本打开失败，看板降级', error)
+      }
+    } else {
+      internals.lastError = { code: 'SQLITE_UNAVAILABLE', message: internals.capability.sqlite.reason || 'node:sqlite 不可用', at: Date.now() }
+      log('warn', 'node:sqlite 不可用，看板降级')
+    }
+
+    internals.anchorClient = createAnchorClient({ ctx, baseUrl: anchorBaseUrl(), mode: internals.capability.anchor.mode })
+
+    if (internals.db) {
+      internals.live = createLiveView({ db: internals.db, configReader })
+      internals.hub = createStreamHub({
+        getSnapshot: () => internals.live.state({ includeEvents: false, capability: internals.capability }),
+        throttleMs: cfg.streamThrottleMs,
+        maxClients: cfg.sseMaxClients,
+      })
+    }
+
+    try {
+      disposeRoutes = registerRoutes({ webServer: ctx.webServer, services, log })
+    } catch (error) {
+      log('warn', '路由注册失败', error)
+    }
+    try {
+      disposeTools = registerTools({ tools: ctx.tools, services })
+    } catch (error) {
+      log('warn', '工具注册失败', error)
+    }
+
+    if (internals.live && cfg.scanOnOpen) scanNow('open')
+    if (internals.live && cfg.scanIntervalMs > 0) {
+      internals.scanTimer = setInterval(() => scanNow('interval'), cfg.scanIntervalMs)
+      if (typeof internals.scanTimer.unref === 'function') internals.scanTimer.unref()
+    }
+
+    ctx.effect(() => () => {
+      if (internals.scanTimer) {
+        clearInterval(internals.scanTimer)
+        internals.scanTimer = null
+      }
+      disposeRoutes()
+      disposeTools()
+      if (internals.hub) internals.hub.dispose()
+      closeDb(internals.db)
+      internals.db = null
+      internals.live = null
+      internals.hub = null
+    }, 'union-taskboard: lifecycle')
+  } catch (error) {
+    internals.lastError = { code: (error && error.code) || 'APPLY_FAILED', message: String((error && error.message) || error), at: Date.now() }
+    log('warn', '启动失败', error)
+  }
+}

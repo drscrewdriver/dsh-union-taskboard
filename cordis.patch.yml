@@ -1,0 +1,4 @@
+# dsh-union-taskboard bundle patch: register the host fiber.
+- insert:
+    - id: union-taskboard
+      name: dsh-union-taskboard
