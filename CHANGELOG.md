@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 (2026-12-08)
+
+Promotes `0.6.0-rc.0` to latest: identical code, full frozen surface. Only
+bugfixes are accepted from here.
+
+### Validation
+
+- `npm test` → 96 tests / 96 pass / 0 fail (11 suites + file-size + locale gates).
+- Install smoke on the packaged tarball: `/union-taskboard/state` 200,
+  `/proposals` 200, `/locale?lang=ja` 200; after removal the same routes 404.
+- Frozen: tool names, route names, DB schema V1, config keys, ten locales.
+
 ## 0.6.0-rc.0 (2026-12-08)
 
 Release candidate: ten locales, bilingual docs, and the install smoke that proves
