@@ -27,5 +27,20 @@
   "card.source.manual": "手工",
   "card.source.model": "模型",
   "card.next": "下一步",
-  "card.updated": "更新于"
+  "card.updated": "更新于",
+  "card.bindings": "绑定",
+  "detail.objective": "目标",
+  "detail.requirements": "需求",
+  "detail.acceptance": "验收",
+  "detail.plan": "计划目录",
+  "detail.noPlan": "不绑定计划",
+  "detail.sessions": "会话绑定",
+  "detail.none": "暂无",
+  "detail.bind": "绑定",
+  "detail.unbind": "解绑",
+  "detail.timeline": "事件时间线",
+  "detail.save": "保存",
+  "detail.saved": "已保存",
+  "toast.rejected": "被拒绝：",
+  "toast.notAdjacent": "只能拖到相邻的下一区"
 }

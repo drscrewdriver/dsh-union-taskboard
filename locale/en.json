@@ -27,5 +27,20 @@
   "card.source.manual": "Manual",
   "card.source.model": "Model",
   "card.next": "Next",
-  "card.updated": "Updated"
+  "card.updated": "Updated",
+  "card.bindings": "Bindings",
+  "detail.objective": "Objective",
+  "detail.requirements": "Requirements",
+  "detail.acceptance": "Acceptance",
+  "detail.plan": "Plan directory",
+  "detail.noPlan": "No plan",
+  "detail.sessions": "Session bindings",
+  "detail.none": "None yet",
+  "detail.bind": "Bind",
+  "detail.unbind": "Unbind",
+  "detail.timeline": "Event timeline",
+  "detail.save": "Save",
+  "detail.saved": "Saved",
+  "toast.rejected": "Rejected:",
+  "toast.notAdjacent": "only the next adjacent zone accepts a drop"
 }

@@ -15,69 +15,99 @@ window.__ModuleLoader__.load({
        fails when they drift. The host route /union-taskboard/locale serves the
        same files for non-client consumers. */
     const LOCALES = {
-  "zh": {
-    "entry.title": "大任务板",
-    "page.title": "大任务板",
-    "page.subtitle": "概念 → 需求 → 计划 → 执行 → 完成",
-    "page.close": "关闭",
-    "page.refresh": "刷新",
-    "page.scan": "重新扫描计划目录",
-    "page.scanning": "扫描中…",
-    "page.offline": "离线（SSE 断开，5s 轮询）",
-    "page.online": "实时",
-    "page.loading": "加载中…",
-    "page.empty": "暂无卡片",
-    "page.revision": "视图版本",
-    "page.capability.sqliteMissing": "SQLite 不可用：账本降级",
-    "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用",
-    "page.plansFound": "已发现计划",
-    "zone.concept": "概念区",
-    "zone.requirements": "需求区",
-    "zone.plan": "计划区",
-    "zone.execution": "执行区",
-    "zone.done": "完成区",
-    "card.planProgress": "计划进度",
-    "card.currentPhase": "当前阶段",
-    "card.noPlan": "无计划文件",
-    "card.sessions": "会话",
-    "card.source.plan": "导入",
-    "card.source.manual": "手工",
-    "card.source.model": "模型",
-    "card.next": "下一步",
-    "card.updated": "更新于"
-  },
-  "en": {
-    "entry.title": "Task board",
-    "page.title": "Task board",
-    "page.subtitle": "Concept → Requirements → Plan → Execution → Done",
-    "page.close": "Close",
-    "page.refresh": "Refresh",
-    "page.scan": "Rescan plan directories",
-    "page.scanning": "Scanning…",
-    "page.offline": "Offline (SSE down, 5s polling)",
-    "page.online": "Live",
-    "page.loading": "Loading…",
-    "page.empty": "No cards yet",
-    "page.revision": "View revision",
-    "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded",
-    "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable",
-    "page.plansFound": "Plans found",
-    "zone.concept": "Concept",
-    "zone.requirements": "Requirements",
-    "zone.plan": "Plan",
-    "zone.execution": "Execution",
-    "zone.done": "Done",
-    "card.planProgress": "Plan progress",
-    "card.currentPhase": "Current phase",
-    "card.noPlan": "No plan file",
-    "card.sessions": "Sessions",
-    "card.source.plan": "Imported",
-    "card.source.manual": "Manual",
-    "card.source.model": "Model",
-    "card.next": "Next",
-    "card.updated": "Updated"
-  }
-}
+      "zh": {
+        "entry.title": "大任务板",
+        "page.title": "大任务板",
+        "page.subtitle": "概念 → 需求 → 计划 → 执行 → 完成",
+        "page.close": "关闭",
+        "page.refresh": "刷新",
+        "page.scan": "重新扫描计划目录",
+        "page.scanning": "扫描中…",
+        "page.offline": "离线（SSE 断开，5s 轮询）",
+        "page.online": "实时",
+        "page.loading": "加载中…",
+        "page.empty": "暂无卡片",
+        "page.revision": "视图版本",
+        "page.capability.sqliteMissing": "SQLite 不可用：账本降级",
+        "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用",
+        "page.plansFound": "已发现计划",
+        "zone.concept": "概念区",
+        "zone.requirements": "需求区",
+        "zone.plan": "计划区",
+        "zone.execution": "执行区",
+        "zone.done": "完成区",
+        "card.planProgress": "计划进度",
+        "card.currentPhase": "当前阶段",
+        "card.noPlan": "无计划文件",
+        "card.sessions": "会话",
+        "card.source.plan": "导入",
+        "card.source.manual": "手工",
+        "card.source.model": "模型",
+        "card.next": "下一步",
+        "card.updated": "更新于",
+        "card.bindings": "绑定",
+        "detail.objective": "目标",
+        "detail.requirements": "需求",
+        "detail.acceptance": "验收",
+        "detail.plan": "计划目录",
+        "detail.noPlan": "不绑定计划",
+        "detail.sessions": "会话绑定",
+        "detail.none": "暂无",
+        "detail.bind": "绑定",
+        "detail.unbind": "解绑",
+        "detail.timeline": "事件时间线",
+        "detail.save": "保存",
+        "detail.saved": "已保存",
+        "toast.rejected": "被拒绝：",
+        "toast.notAdjacent": "只能拖到相邻的下一区"
+      },
+      "en": {
+        "entry.title": "Task board",
+        "page.title": "Task board",
+        "page.subtitle": "Concept → Requirements → Plan → Execution → Done",
+        "page.close": "Close",
+        "page.refresh": "Refresh",
+        "page.scan": "Rescan plan directories",
+        "page.scanning": "Scanning…",
+        "page.offline": "Offline (SSE down, 5s polling)",
+        "page.online": "Live",
+        "page.loading": "Loading…",
+        "page.empty": "No cards yet",
+        "page.revision": "View revision",
+        "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded",
+        "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable",
+        "page.plansFound": "Plans found",
+        "zone.concept": "Concept",
+        "zone.requirements": "Requirements",
+        "zone.plan": "Plan",
+        "zone.execution": "Execution",
+        "zone.done": "Done",
+        "card.planProgress": "Plan progress",
+        "card.currentPhase": "Current phase",
+        "card.noPlan": "No plan file",
+        "card.sessions": "Sessions",
+        "card.source.plan": "Imported",
+        "card.source.manual": "Manual",
+        "card.source.model": "Model",
+        "card.next": "Next",
+        "card.updated": "Updated",
+        "card.bindings": "Bindings",
+        "detail.objective": "Objective",
+        "detail.requirements": "Requirements",
+        "detail.acceptance": "Acceptance",
+        "detail.plan": "Plan directory",
+        "detail.noPlan": "No plan",
+        "detail.sessions": "Session bindings",
+        "detail.none": "None yet",
+        "detail.bind": "Bind",
+        "detail.unbind": "Unbind",
+        "detail.timeline": "Event timeline",
+        "detail.save": "Save",
+        "detail.saved": "Saved",
+        "toast.rejected": "Rejected:",
+        "toast.notAdjacent": "only the next adjacent zone accepts a drop"
+      }
+    }
 
     let translate = (key) => key
     const openListeners = new Set()
@@ -101,7 +131,7 @@ window.__ModuleLoader__.load({
 
     const CSS = [
       '.utb-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:stretch;justify-content:center;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}',
-      '.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden}',
+      '.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden;position:relative}',
       '.utb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(127,127,127,.22);flex-wrap:wrap}',
       '.utb-title{font-size:15px;font-weight:650}',
       '.utb-sub{font-size:12px;opacity:.62}',
@@ -129,6 +159,16 @@ window.__ModuleLoader__.load({
       '.utb-err{color:#b23b3b}',
       '.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}',
       '.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}',
+      '.utb-card[data-dragging="true"]{opacity:.55}',
+      '.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}',
+      '.utb-toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);max-width:min(680px,90%);padding:9px 12px;border-radius:10px;background:#2b1d1d;color:#ffd9d4;border:1px solid rgba(178,59,59,.6);font-size:12px;z-index:3}',
+      '.utb-detail{position:absolute;inset:0;display:flex;background:rgba(8,10,14,.35);z-index:2}',
+      '.utb-drawer{margin-left:auto;width:min(520px,100%);height:100%;overflow:auto;background:var(--dsw-alias-surface,#fff);border-left:1px solid rgba(127,127,127,.25);padding:14px;display:flex;flex-direction:column;gap:12px}',
+      '.utb-drawer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}',
+      '.utb-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px}',
+      '.utb-field textarea,.utb-field select{font:inherit;font-size:12px;padding:6px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}',
+      '.utb-timeline{display:flex;flex-direction:column;gap:4px;font-size:11px;max-height:180px;overflow:auto}',
+      '.utb-timeline-row{display:flex;gap:8px;opacity:.82}',
       '@media (max-width:860px){.utb-body{grid-template-columns:repeat(2,minmax(0,1fr))}}',
     ].join('')
 
@@ -154,9 +194,91 @@ window.__ModuleLoader__.load({
       return { total, done, percent: total > 0 ? Math.round((done / total) * 100) : 0 }
     }
 
-    function Card({ card, t }) {
+
+    /* Drag & drop: only the adjacent next zone is a legal target. A rejected
+       transition answers with `missing[]` and a toast — never a silent bounce. */
+    function canAdvance(fromStage, toStage) {
+      const from = STAGES.indexOf(String(fromStage || ''))
+      const to = STAGES.indexOf(String(toStage || ''))
+      return from >= 0 && to === from + 1
+    }
+
+    async function submitWrite(body) {
+      const response = await fetch(API + '/task', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify(body),
+      })
+      let parsed = null
+      try {
+        parsed = await response.json()
+      } catch {
+        parsed = null
+      }
+      if (parsed && typeof parsed === 'object') return parsed
+      return { ok: false, error: { code: 'BAD_RESPONSE', message: 'HTTP ' + response.status } }
+    }
+
+    async function attemptMove(input) {
+      const card = input && input.card ? input.card : {}
+      const toStage = input ? input.toStage : ''
+      const fromStage = card.stage
+      const call = (input && input.submit) || submitWrite
+      if (!toStage || fromStage === toStage) return { ok: true, noop: true, missing: [] }
+      if (STAGES.indexOf(toStage) < STAGES.indexOf(fromStage)) {
+        return { ok: false, code: 'STAGE_BACKWARD', missing: [{ field: 'stage', why: '不能拖回上一区' }] }
+      }
+      if (!canAdvance(fromStage, toStage)) {
+        return { ok: false, code: 'STAGE_SKIP', missing: [{ field: 'stage', why: '只能拖到相邻的下一区' }] }
+      }
+      let body
+      try {
+        body = await call({
+          action: 'stage',
+          id: card.id,
+          to: toStage,
+          actor: (input && input.actor) || 'user',
+          confirm: (input && input.confirm) || '',
+          force: (input && input.force) === true,
+        })
+      } catch (error) {
+        return { ok: false, code: 'NETWORK', missing: [], message: String((error && error.message) || error) }
+      }
+      if (body && body.ok) return { ok: true, body, missing: [] }
+      const missing = (body && Array.isArray(body.missing) ? body.missing : null)
+        || (body && body.error && Array.isArray(body.error.missing) ? body.error.missing : [])
+        || []
+      return { ok: false, code: (body && body.error && body.error.code) || (body && body.code) || 'WRITE_FAILED', missing, body }
+    }
+
+    function missingText(missing, t) {
+      const list = Array.isArray(missing) ? missing : []
+      const parts = []
+      for (const item of list) {
+        if (!item) continue
+        const field = item.field || item.code || ''
+        const why = item.why || item.message || ''
+        parts.push(why ? field + ' ' + why : field)
+      }
+      const head = t('toast.rejected')
+      return parts.length === 0 ? head : head + ' ' + parts.join('；')
+    }
+
+    function Card({ card, t, onOpen, onDragStart, dragging }) {
       const progress = planProgress(card.plan)
-      return h('div', { className: 'utb-card' },
+      const bindings = Array.isArray(card.bindings) ? card.bindings : []
+      return h('div', {
+        className: 'utb-card',
+        draggable: true,
+        'data-dragging': dragging ? 'true' : undefined,
+        onClick: onOpen ? () => onOpen(card) : undefined,
+        onDragStart: (event) => {
+          if (event && event.dataTransfer && typeof event.dataTransfer.setData === 'function') {
+            event.dataTransfer.setData('text/plain', card.id)
+          }
+          if (onDragStart) onDragStart(card)
+        },
+      },
         h('div', { className: 'utb-card-top' },
           h('span', { className: 'utb-code' }, card.code || ''),
           h('span', { className: 'utb-chip' }, t('card.source.' + (card.source || 'manual'))),
@@ -176,11 +298,31 @@ window.__ModuleLoader__.load({
         card.sessionPercent === null || card.sessionPercent === undefined
           ? null
           : h('div', { className: 'utb-meta' }, h('span', { className: 'utb-chip' }, t('card.sessions') + ' ' + card.sessionPercent + '%')),
+        bindings.length === 0
+          ? null
+          : h('div', { className: 'utb-meta' }, h('span', { className: 'utb-chip' }, t('card.bindings') + ' ' + bindings.length)),
       )
     }
 
-    function Column({ stage, cards, t }) {
-      return h('div', { className: 'utb-col' },
+    function Column({ stage, cards, t, onOpen, onDragStart, onDrop, dropTarget }) {
+      return h('div', {
+        className: 'utb-col',
+        'data-drop': dropTarget ? 'advance' : undefined,
+        onDragOver: (event) => {
+          if (!dropTarget || !event) return
+          if (typeof event.preventDefault === 'function') event.preventDefault()
+        },
+        onDrop: (event) => {
+          let id = ''
+          try {
+            id = event && event.dataTransfer ? event.dataTransfer.getData('text/plain') : ''
+          } catch {
+            id = ''
+          }
+          if (event && typeof event.preventDefault === 'function') event.preventDefault()
+          if (onDrop) onDrop(id, stage)
+        },
+      },
         h('div', { className: 'utb-col-head' },
           h('span', null, t('zone.' + stage)),
           h('span', { className: 'utb-col-count' }, String(cards.length)),
@@ -188,7 +330,101 @@ window.__ModuleLoader__.load({
         h('div', { className: 'utb-col-body' },
           cards.length === 0
             ? h('div', { className: 'utb-empty' }, t('page.empty'))
-            : cards.map(card => h(Card, { key: card.id, card, t })),
+            : cards.map(card => h(Card, { key: card.id, card, t, onOpen, onDragStart })),
+        ),
+      )
+    }
+
+    /* Card detail drawer: objective / requirements / acceptance editing, plan
+       slug selection (/plans), session binding (/sessions) and the event
+       timeline (/events). Saves go through POST /union-taskboard/task. */
+    function Detail({ card, plans, sessions, events, t, onClose, onSave, onBind }) {
+      if (!card) return null
+      const [form, setForm] = useState({
+        objective: card.objective || '',
+        requirements: card.requirements || '',
+        acceptance: card.acceptance || '',
+        planSlug: card.planSlug || '',
+      })
+      const planList = Array.isArray(plans) ? plans : []
+      const sessionList = Array.isArray(sessions) ? sessions : []
+      const timeline = Array.isArray(events) ? events : []
+      const bindings = Array.isArray(card.bindings) ? card.bindings : []
+      const update = (key) => (event) => setForm({ ...form, [key]: event && event.target ? event.target.value : '' })
+      const field = (key) => h('label', { className: 'utb-field utb-detail-' + key, key },
+        h('span', null, t('detail.' + key)),
+        h('textarea', { name: key, rows: 3, value: form[key], onChange: update(key) }),
+      )
+      return h('div', {
+        className: 'utb-detail',
+        onClick: (event) => {
+          if (event && event.target === event.currentTarget && onClose) onClose()
+        },
+      },
+        h('div', { className: 'utb-drawer' },
+          h('div', { className: 'utb-drawer-head' },
+            h('span', { className: 'utb-code' }, card.code || ''),
+            h('span', null, card.title || ''),
+            h('button', { type: 'button', className: 'utb-btn', style: { marginLeft: 'auto' }, onClick: () => onClose && onClose() }, t('page.close')),
+          ),
+          h('div', { className: 'utb-meta' },
+            h('span', { className: 'utb-chip' }, t('card.source.' + (card.source || 'manual'))),
+            card.stage ? h('span', { className: 'utb-chip' }, t('zone.' + card.stage)) : null,
+            h('span', null, 'r' + (card.revision || 0)),
+          ),
+          field('objective'),
+          field('requirements'),
+          field('acceptance'),
+          h('label', { className: 'utb-field utb-detail-plan' },
+            h('span', null, t('detail.plan')),
+            h('select', { name: 'planSlug', value: form.planSlug, onChange: update('planSlug') },
+              h('option', { value: '' }, t('detail.noPlan')),
+              planList.map(plan => h('option', { key: plan.slug, value: plan.slug }, plan.slug)),
+            ),
+          ),
+          h('div', { className: 'utb-field utb-detail-sessions' },
+            h('span', null, t('detail.sessions')),
+            sessionList.length === 0
+              ? h('div', { className: 'utb-empty' }, t('detail.none'))
+              : sessionList.map(session => {
+                const bound = bindings.some(binding => binding.sessionId === session.sessionId)
+                return h('div', { className: 'utb-meta', key: session.sessionId },
+                  h('span', { className: 'utb-code' }, session.sessionId),
+                  session.percent === undefined ? null : h('span', { className: 'utb-chip' }, session.percent + '%'),
+                  h('button', {
+                    type: 'button',
+                    className: 'utb-btn',
+                    onClick: () => onBind && onBind({ id: card.id, sessionId: session.sessionId, op: bound ? 'unbind' : 'bind' }),
+                  }, bound ? t('detail.unbind') : t('detail.bind')),
+                )
+              }),
+          ),
+          h('div', { className: 'utb-field utb-detail-timeline' },
+            h('span', null, t('detail.timeline')),
+            timeline.length === 0
+              ? h('div', { className: 'utb-empty' }, t('detail.none'))
+              : h('div', { className: 'utb-timeline' }, timeline.slice(-30).map(event => h('div', { className: 'utb-timeline-row', key: String(event.cursor) },
+                h('span', null, '#' + event.cursor),
+                h('span', null, event.kind || ''),
+                h('span', null, event.actor || ''),
+              ))),
+          ),
+          h('div', { className: 'utb-meta', style: { marginTop: 'auto' } },
+            h('button', {
+              type: 'button',
+              className: 'utb-btn utb-detail-save',
+              onClick: () => onSave && onSave({
+                action: 'update',
+                id: card.id,
+                actor: 'user',
+                revision: card.revision,
+                objective: form.objective,
+                requirements: form.requirements,
+                acceptance: form.acceptance,
+                planSlug: form.planSlug,
+              }),
+            }, t('detail.save')),
+          ),
         ),
       )
     }
@@ -200,6 +436,12 @@ window.__ModuleLoader__.load({
       const [scanning, setScanning] = useState(false)
       const cursorRef = useRef(0)
       const pollRef = useRef(null)
+      const [dragging, setDragging] = useState(null)
+      const [detailId, setDetailId] = useState(null)
+      const [toast, setToast] = useState(null)
+      const [detailPlans, setDetailPlans] = useState([])
+      const [detailSessions, setDetailSessions] = useState([])
+      const [detailEvents, setDetailEvents] = useState([])
 
       const applyState = useCallback((next) => {
         if (!next || !next.ok) return
@@ -269,6 +511,75 @@ window.__ModuleLoader__.load({
         }
       }, [load])
 
+      const openDetail = useCallback(async (card) => {
+        if (!card) return
+        setToast(null)
+        setDetailId(card.id)
+        try {
+          const [plansBody, sessionsBody, eventsBody] = await Promise.all([
+            fetch(API + '/plans', { headers: { accept: 'application/json' } }).then(response => response.json()),
+            fetch(API + '/sessions', { headers: { accept: 'application/json' } }).then(response => response.json()),
+            fetch(API + '/events?since=0&limit=200', { headers: { accept: 'application/json' } }).then(response => response.json()),
+          ])
+          setDetailPlans(plansBody && Array.isArray(plansBody.plans) ? plansBody.plans : [])
+          setDetailSessions(sessionsBody && Array.isArray(sessionsBody.sessions) ? sessionsBody.sessions : [])
+          const all = eventsBody && Array.isArray(eventsBody.events) ? eventsBody.events : []
+          setDetailEvents(all.filter(event => !event.taskId || event.taskId === card.id))
+        } catch (failure) {
+          setToast(String((failure && failure.message) || failure))
+        }
+      }, [])
+
+      const saveDetail = useCallback(async (payload) => {
+        try {
+          const body = await submitWrite(payload)
+          if (body && body.ok) {
+            setToast(translate('detail.saved'))
+            await load()
+          } else {
+            setToast(missingText(body && body.missing, translate))
+          }
+        } catch (failure) {
+          setToast(String((failure && failure.message) || failure))
+        }
+      }, [load])
+
+      const bindSession = useCallback(async (payload) => {
+        try {
+          const body = await submitWrite({
+            action: payload.op === 'unbind' ? 'unbind' : 'bind',
+            id: payload.id,
+            sessionId: payload.sessionId,
+            sessionTitle: payload.sessionId,
+            actor: 'user',
+          })
+          if (body && body.ok) {
+            setToast(null)
+            await load()
+          } else {
+            setToast(missingText(body && body.missing, translate))
+          }
+        } catch (failure) {
+          setToast(String((failure && failure.message) || failure))
+        }
+      }, [load])
+
+      const handleDrop = useCallback(async (id, toStage) => {
+        setDragging(null)
+        const card = (state && Array.isArray(state.tasks) ? state.tasks : []).find(item => item.id === id)
+        if (!card) return
+        const result = await attemptMove({ card, toStage })
+        if (result.ok) {
+          setToast(null)
+          await load()
+          return
+        }
+        const reason = result.code === 'STAGE_SKIP' || result.code === 'STAGE_BACKWARD'
+          ? ' · ' + translate('toast.notAdjacent')
+          : ''
+        setToast(missingText(result.missing, translate) + reason)
+      }, [state, load])
+
       const tasks = state && Array.isArray(state.tasks) ? state.tasks : []
       const byStage = {}
       for (const stage of STAGES) byStage[stage] = []
@@ -279,6 +590,7 @@ window.__ModuleLoader__.load({
       const sqliteOk = !state || !state.capability || !state.capability.sqlite || state.capability.sqlite.ok !== false
       const anchorMode = state && state.capability && state.capability.anchor ? state.capability.anchor.mode : 'absent'
       const plansFound = state && state.plans && Array.isArray(state.plans.plans) ? state.plans.plans.length : null
+      const detailCard = detailId ? tasks.find(item => item.id === detailId) : null
 
       return h('div', { className: 'utb-root', style: { display: 'contents' } },
         h('div', { className: 'utb-head' },
@@ -297,12 +609,34 @@ window.__ModuleLoader__.load({
         ),
         state === null
           ? h('div', { className: 'utb-body' }, h('div', { className: 'utb-empty' }, t('page.loading')))
-          : h('div', { className: 'utb-body' }, STAGES.map(stage => h(Column, { key: stage, stage, cards: byStage[stage] || [], t }))),
+          : h('div', { className: 'utb-body' }, STAGES.map(stage => h(Column, {
+            key: stage,
+            stage,
+            cards: byStage[stage] || [],
+            t,
+            onOpen: openDetail,
+            onDragStart: (card) => setDragging(card && card.stage ? { id: card.id, stage: card.stage } : null),
+            onDrop: handleDrop,
+            dropTarget: Boolean(dragging) && canAdvance(dragging.stage, stage),
+          }))),
         h('div', { className: 'utb-foot' },
           h('span', null, t('page.revision') + ' ' + (state ? state.viewRev : 0)),
           state && state.cursor ? h('span', null, 'cursor ' + state.cursor) : null,
           error ? h('span', { className: 'utb-err' }, error) : null,
         ),
+        detailCard
+          ? h(Detail, {
+            card: detailCard,
+            plans: detailPlans,
+            sessions: detailSessions,
+            events: detailEvents,
+            t,
+            onClose: () => setDetailId(null),
+            onSave: saveDetail,
+            onBind: bindSession,
+          })
+          : null,
+        toast ? h('div', { className: 'utb-toast', role: 'status' }, toast) : null,
       )
     }
 
@@ -341,7 +675,8 @@ window.__ModuleLoader__.load({
        module keys, and these let the suite assert real element trees without a
        DOM renderer. */
     const __test = {
-      Board, Column, Card, Page, FooterEntry, planProgress, fetchState, LOCALES, STAGES,
+      Board, Column, Card, Detail, Page, FooterEntry, planProgress, fetchState, LOCALES, STAGES,
+      canAdvance, attemptMove, missingText, submitWrite,
       isOpen: () => boardOpen,
       setBoardOpen,
     }

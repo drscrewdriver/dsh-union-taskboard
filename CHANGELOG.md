@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.2.0 (2026-12-08)
+
+Write surface plus the interactive client. Gates stay in `src/zones.js`; the
+ledger stays storage-only; `src/writes.js` is the only place the two meet.
+
+### Added
+
+- `src/writes.js`: `POST /union-taskboard/task` with create / update / stage /
+  bind / unbind; a gate rejection answers 409 with `missing[]` and changes zero
+  columns; a rejected transition is recorded as `stage.rejected`.
+- Tool surface grows to six (`union_taskboard_list/_get/_create/_update/_link/_watch`);
+  sub-agents still only see list/get.
+- Client card drawer: objective / requirements / acceptance editing, plan
+  directory selection (`/plans`), session binding (`/sessions`) and the event
+  timeline (`/events`), all submitted through `POST /task`.
+- Client drag & drop: `dataTransfer.setData('text/plain', id)`, adjacent-next-zone
+  targets only, and a rejected drop returns to its column with a toast naming the
+  `missing[]` fields — no silent bounce.
+- Offline degrade: `EventSource.onerror` switches to 5 s polling and an offline
+  badge; `onopen` clears the timer and re-renders from the first snapshot.
+
+### Validation
+
+`npm test` → 73 tests / 73 pass / 0 fail (apply, gates, writes, routes, tools,
+client materialization, locale drift, file-size gate).
+
 ## 0.1.0-rc.0 (2026-12-08)
 
 First installable slice: the read-only five-zone board. Schema V1, tool names and
