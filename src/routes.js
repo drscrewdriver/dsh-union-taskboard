@@ -17,6 +17,7 @@ export const ROUTES = Object.freeze({
   stream: '/union-taskboard/stream',
   scan: '/union-taskboard/scan',
   task: '/union-taskboard/task',
+  proposals: '/union-taskboard/proposals',
 })
 
 /** Gate rejections answer 409 with `missing[]`; malformed input answers 400. */
@@ -139,13 +140,31 @@ export function registerRoutes(options = {}) {
     const cursor = intParam(url, 'cursor', 0, 0, Number.MAX_SAFE_INTEGER)
     const limit = intParam(url, 'limit', 200, 1, 500)
     if (!cursor.ok || !limit.ok) return sendJson(res, 400, { ok: false, error: { code: 'INVALID_PARAM', message: 'cursor/limit 必须是非负整数' } })
-    const payload = live.state({ cursor: cursor.value, limit: limit.value, capability: services.capability ? services.capability() : null })
-    sendJson(res, 200, {
-      ...payload,
-      plans: services.lastScan ? services.lastScan() : null,
-      watch: services.watchRows ? services.watchRows() : [],
-      sessions: services.liveSessions ? services.liveSessions() : { mode: services.anchorMode ? services.anchorMode() : 'absent', sessions: [] },
-    })
+    const waitMs = intParam(url, 'waitMs', 0, 0, 25000)
+    if (!waitMs.ok) return sendJson(res, 400, { ok: false, error: { code: 'INVALID_PARAM', message: 'waitMs 必须是 0..25000 的整数' } })
+    const handler = async () => {
+      if (waitMs.value > 0 && services.waitFor) {
+        const before = readEvents(services.db ? services.db() : null, { since: cursor.value, limit: 1 })
+        if (before.length === 0) await services.waitFor(cursor.value, waitMs.value)
+      }
+      const payload = live.state({ cursor: cursor.value, limit: limit.value, capability: services.capability ? services.capability() : null })
+      sendJson(res, 200, {
+        ...payload,
+        waitMs: waitMs.value,
+        timedOut: waitMs.value > 0 && payload.events.length === 0,
+        plans: services.lastScan ? services.lastScan() : null,
+        watch: services.watchRows ? services.watchRows() : [],
+        sessions: services.liveSessions ? services.liveSessions() : { mode: services.anchorMode ? services.anchorMode() : 'absent', sessions: [] },
+      })
+    }
+    return handler()
+  })
+
+  register(ROUTES.proposals, (req, res) => {
+    if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
+    const enabled = services.proposalsEnabled ? services.proposalsEnabled() !== false : true
+    const proposals = enabled && services.proposals ? services.proposals() : []
+    sendJson(res, 200, { ok: true, enabled, readonly: true, proposals })
   })
 
   register(ROUTES.events, (req, res) => {

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.0 (2026-12-08)
+
+The external read-only face: a change notification you can poll, and an advice
+list you can read. Neither dispatches anything.
+
+### Added
+
+- `src/waiter.js` — `createWaiterBus()`: `wait(cursor, timeoutMs)` resolves only
+  when a wake reports a strictly newer cursor, or on timeout. No payload, no I/O.
+- `GET /union-taskboard/state?cursor=&waitMs=` hangs (ceiling 25 s) until a new
+  event exists, then answers the usual payload with `timedOut:false`; the timeout
+  path answers the current snapshot with `timedOut:true`.
+- `union_taskboard_watch` uses the same bus instead of spinning; an explicit
+  `timeoutMs: 0` answers immediately.
+- `src/proposals.js` — pure `propose({tasks})` with the five frozen codes
+  `MISSING_DOD` / `PLAN_COMPLETE_STUCK` / `SESSION_STALE` / `SESSION_OFFLINE` /
+  `READY_TO_ACCEPT`; `GET /union-taskboard/proposals` serves it read-only and
+  honours `proposalsEnabled`.
+
+### Validation
+
+`npm test` → 96 tests / 96 pass / 0 fail. New: proposals (five rules red→green,
+frozen codes, zero-import and no-write assertions), routes (`/proposals`,
+`proposalsEnabled:false`, `waitMs` timeout snapshot, invalid `waitMs` → 400),
+waiter (immediate wake, stale cursor does not wake, timeout).
+
 ## 0.4.0 (2026-12-08)
 
 In-board execution watch: a four-state activity badge, driven from anchors, kept

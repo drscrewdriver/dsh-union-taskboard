@@ -10,6 +10,8 @@ import { createStreamHub } from '../src/stream.js'
 import { createConfigReader } from '../src/config.js'
 import { importPlans, scanPlans } from '../src/plan-scan.js'
 import { createTask } from '../src/ledger.js'
+import { createWaiterBus } from '../src/waiter.js'
+import { propose } from '../src/proposals.js'
 
 async function buildBoard() {
   const env = await openTestDb()
@@ -200,7 +202,7 @@ test('/stream 首帧即快照，超限返回 503', async () => {
 test('dispose 后路由全部消失', async () => {
   const board = await buildBoard()
   try {
-    assert.equal(board.webServer.routes.size, 8)
+    assert.equal(board.webServer.routes.size, 9)
     board.dispose()
     assert.equal(board.webServer.routes.size, 0)
   } finally {

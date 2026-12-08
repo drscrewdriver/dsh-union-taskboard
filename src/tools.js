@@ -316,15 +316,22 @@ export function registerTools(options = {}) {
       if (!db) return unavailable()
       const since = Math.max(0, Number(args.cursor) || 0)
       const limit = Math.min(LIMIT_MAX, Math.max(1, Number(args.limit) || 50))
-      const timeout = Math.min(WATCH_CAP_MS, Math.max(0, Number(args.timeoutMs) || WATCH_CAP_MS))
+      const requested = args.timeoutMs === undefined || args.timeoutMs === null ? WATCH_CAP_MS : Number(args.timeoutMs)
+      const timeout = Math.min(WATCH_CAP_MS, Math.max(0, Number.isFinite(requested) ? requested : WATCH_CAP_MS))
+      const waitFor = services.waitFor
       const deadline = Date.now() + timeout
       for (;;) {
         const events = readEvents(db, { since, limit })
-        const cursor = events.length > 0 ? events[events.length - 1].cursor : since
-        if (events.length > 0 || Date.now() >= deadline) {
-          return { ok: true, cursor, events, timedOut: events.length === 0 }
+        if (events.length > 0) {
+          return { ok: true, cursor: events[events.length - 1].cursor, events, timedOut: false }
         }
-        await new Promise(resolve => setTimeout(resolve, 250))
+        const remaining = deadline - Date.now()
+        if (remaining <= 0) return { ok: true, cursor: since, events: [], timedOut: true }
+        if (typeof waitFor !== 'function') {
+          await new Promise(resolve => setTimeout(resolve, Math.min(250, remaining)))
+          continue
+        }
+        await waitFor(since, remaining)
       }
     },
   }, { when: toolWhen('watch') }))

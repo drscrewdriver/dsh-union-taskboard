@@ -112,3 +112,7 @@ file 413 lines (`src/ledger.js`) against the 1000-line budget; 2 locale files ×
   created by plan import.
 - The settings card does not hot-reload `dbPath`, `streamThrottleMs` or
   `sseMaxClients`; a restart is required.
+
+## Read-only face: this plugin is not a watcher
+
+`GET /union-taskboard/state?cursor=&waitMs=` and the `union_taskboard_watch` tool share one semantic: hang until a new event exists (25 s ceiling), otherwise answer the current snapshot with `timedOut:true`. `GET /union-taskboard/proposals` returns five read-only suggestions (`MISSING_DOD` / `PLAN_COMPLETE_STUCK` / `SESSION_STALE` / `SESSION_OFFLINE` / `READY_TO_ACCEPT`). This plugin does not dispatch, decide or close anything for you.

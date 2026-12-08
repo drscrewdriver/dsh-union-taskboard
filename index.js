@@ -7,6 +7,9 @@ import { closeDb, openDb } from './src/db.js'
 import { createAnchorClient } from './src/anchor-client.js'
 import { createLiveView, createProgressPoller } from './src/live.js'
 import { createExecutionWatch } from './src/watch.js'
+import { createWaiterBus } from './src/waiter.js'
+import { propose } from './src/proposals.js'
+import { maxCursor } from './src/ledger.js'
 import { createStreamHub } from './src/stream.js'
 import { registerRoutes } from './src/routes.js'
 import { registerTools } from './src/tools.js'
@@ -56,6 +59,7 @@ export async function apply(ctx, config) {
     hub: null,
     poller: null,
     watch: null,
+    waiters: createWaiterBus(),
     anchorClient: null,
     capability: { sqlite: { ok: false, code: 'NOT_PROBED' }, anchor: { ok: false, mode: 'absent' } },
     lastScan: null,
@@ -109,6 +113,7 @@ export async function apply(ctx, config) {
     if (internals.live) internals.live.bump()
     if (internals.hub) internals.hub.broadcast()
     if (internals.poller) internals.poller.refresh().catch(() => {})
+    if (internals.db) internals.waiters.wake(maxCursor(internals.db))
     return internals.lastScan
   }
 
@@ -167,7 +172,11 @@ export async function apply(ctx, config) {
       if (internals.live) internals.live.bump()
       if (internals.hub) internals.hub.broadcast()
       if (internals.poller) internals.poller.refresh().catch(() => {})
+      if (internals.db) internals.waiters.wake(maxCursor(internals.db))
     },
+    waitFor: (cursor, timeoutMs) => internals.waiters.wait(cursor, timeoutMs),
+    proposalsEnabled: () => configReader.get().proposalsEnabled !== false,
+    proposals: () => propose({ tasks: internals.live ? internals.live.snapshot().tasks : [] }),
     watchRows: () => (internals.watch ? internals.watch.rows : []),
     liveSessions: () => (internals.live
       ? internals.live.sessionSummary(internals.capability.anchor.mode)
@@ -252,6 +261,7 @@ export async function apply(ctx, config) {
       disposeRoutes()
       disposeTools()
       if (internals.watch) internals.watch.dispose()
+      if (internals.waiters) internals.waiters.wake(Number.MAX_SAFE_INTEGER)
       if (internals.poller) internals.poller.dispose()
       if (internals.hub) internals.hub.dispose()
       closeDb(internals.db)

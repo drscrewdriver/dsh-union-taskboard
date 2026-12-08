@@ -13,7 +13,7 @@ test('入口导出 name / inject / Config / apply', () => {
   assert.ok(entry.Config, '缺少设置卡指南针 Config')
 })
 
-test('apply 注册 8 条路由 + 6 个工具，scanOnOpen 导入计划卡，dispose 后清空', async () => {
+test('apply 注册 9 条路由 + 6 个工具，scanOnOpen 导入计划卡，dispose 后清空', async () => {
   const dataDir = tempDir('utb-apply-')
   const workspace = tempDir('utb-ws-')
   try {
@@ -25,7 +25,7 @@ test('apply 注册 8 条路由 + 6 个工具，scanOnOpen 导入计划卡，disp
     const host = mockHost({ agents: [{ session: { header: { cwd: workspace } } }] })
     await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: true })
 
-    assert.equal(host.webServer.routes.size, 8)
+    assert.equal(host.webServer.routes.size, 9)
     const registeredNames = host.tools.registered.map(tool => tool.definition.name).sort()
     assert.deepEqual(registeredNames, ['union_taskboard_create', 'union_taskboard_get', 'union_taskboard_link', 'union_taskboard_list', 'union_taskboard_update', 'union_taskboard_watch'])
 

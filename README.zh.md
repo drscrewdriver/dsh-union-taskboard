@@ -93,3 +93,7 @@ npm run check:locales
 - 会话子进度（percent/stale/ETA）尚未上卡：线形契约 0.3.0 冻结、徽标 0.4.0。
 - 尚无写路由与 `create`/`update`/`link` 工具，卡目前只能由计划导入产生。
 - 设置卡对 `dbPath`、`streamThrottleMs`、`sseMaxClients` 不热生效，需重启。
+
+## 只读面：本插件不是 watcher
+
+`GET /union-taskboard/state?cursor=&waitMs=` 与工具 `union_taskboard_watch` 同语义：有新事件前挂起（上限 25s），超时返回当前快照并带 `timedOut:true`；`GET /union-taskboard/proposals` 只读给出五条建议（`MISSING_DOD` / `PLAN_COMPLETE_STUCK` / `SESSION_STALE` / `SESSION_OFFLINE` / `READY_TO_ACCEPT`）。本插件不派发、不决策、不替人收尾——决策权始终在人。
