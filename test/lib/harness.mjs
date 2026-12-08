@@ -83,6 +83,8 @@ export async function callRoute(webServer, target, options = {}) {
   const entry = webServer.routes.get(url.pathname)
   if (!entry) return { status: 404, headers: {}, text: '', json: () => ({}) }
   const req = { method: options.method || 'GET', url: target, on() {}, off() {} }
+  // Handlers read req.body first, so a route can be exercised without a socket.
+  if (options.body !== undefined) req.body = options.body
   const mock = mockResponse()
   entry.handler(req, mock.res)
   await new Promise(resolve => setTimeout(resolve, 25))

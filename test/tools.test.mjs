@@ -1,0 +1,115 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
+import { mockHost, tempDir } from './lib/harness.mjs'
+import { publicToolName, TOOL_SUFFIXES } from '../src/tools.js'
+
+const entry = await import('../index.js')
+
+async function buildHost(config = {}) {
+  const dataDir = tempDir('utb-tools-data-')
+  const workspace = tempDir('utb-tools-ws-')
+  const host = mockHost({ agents: [{ session: { header: { cwd: workspace } } }] })
+  await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: false, ...config })
+  return {
+    host,
+    cleanup() {
+      host.disposeAll()
+      fs.rmSync(dataDir, { recursive: true, force: true })
+      fs.rmSync(workspace, { recursive: true, force: true })
+    },
+  }
+}
+
+function toolOf(host, suffix) {
+  return host.tools.registered.find(item => item.definition.name === publicToolName(suffix))
+}
+
+test('工具面放出 6 个，名字全部来自 publicToolName', async () => {
+  const built = await buildHost()
+  try {
+    const names = built.host.tools.registered.map(item => item.definition.name).sort()
+    const expected = TOOL_SUFFIXES.map(suffix => publicToolName(suffix)).sort()
+    assert.deepEqual(names, expected)
+    assert.equal(names.length, 6)
+  } finally {
+    built.cleanup()
+  }
+})
+
+test('子代理只见 list/get；谓词抛错时仍然注册（fail-open）', async () => {
+  const built = await buildHost()
+  try {
+    const subagent = { agent: { session: { header: { origin: 'subagent' } } } }
+    const visible = built.host.tools.registered
+      .filter(item => item.registrationOptions.when(subagent))
+      .map(item => item.definition.name)
+      .sort()
+    assert.deepEqual(visible, [publicToolName('get'), publicToolName('list')].sort())
+
+    const hostile = { get agent() { throw new Error('boom') } }
+    for (const item of built.host.tools.registered) {
+      assert.equal(item.registrationOptions.when(hostile), true, item.definition.name + ' 谓词必须 fail-open')
+    }
+  } finally {
+    built.cleanup()
+  }
+})
+
+test('create 工具建卡落在概念区；update 工具补字段', async () => {
+  const built = await buildHost()
+  try {
+    const create = toolOf(built.host, 'create').definition
+    const created = await create.execute({ title: '工具建的卡' })
+    assert.equal(created.ok, true)
+    assert.equal(created.task.stage, 'concept')
+
+    const update = toolOf(built.host, 'update').definition
+    const patched = await update.execute({ id: created.task.id, objective: '把写面补齐到可用' })
+    assert.equal(patched.ok, true)
+    assert.equal(patched.task.stage, 'concept')
+  } finally {
+    built.cleanup()
+  }
+})
+
+test('update 推进 done：手工卡 HUMAN_ONLY，被拒时返回 missing 且卡不动', async () => {
+  const built = await buildHost()
+  try {
+    const create = toolOf(built.host, 'create').definition
+    const update = toolOf(built.host, 'update').definition
+    const created = await create.execute({ title: '手工卡', objective: '目标写清楚一点', requirements: '需求', acceptance: '验收' })
+    const rejected = await update.execute({ id: created.task.id, stage: 'done' })
+    assert.equal(rejected.ok, false)
+    assert.equal(rejected.error.code, 'HUMAN_ONLY')
+    const get = toolOf(built.host, 'get').definition
+    const after = await get.execute({ id: created.task.id })
+    assert.equal(after.task.stage, 'concept')
+  } finally {
+    built.cleanup()
+  }
+})
+
+test('link 工具绑定/解绑会话；watch 工具超时即返回且只读', async () => {
+  const built = await buildHost()
+  try {
+    const create = toolOf(built.host, 'create').definition
+    const link = toolOf(built.host, 'link').definition
+    const created = await create.execute({ title: '绑定卡' })
+    const bound = await link.execute({ id: created.task.id, sessionId: 'sess-9', sessionTitle: '九号会话' })
+    assert.equal(bound.ok, true)
+    assert.equal(bound.bindings.length, 1)
+    const unbound = await link.execute({ id: created.task.id, sessionId: 'sess-9', action: 'unbind' })
+    assert.equal(unbound.removed, true)
+    assert.equal(unbound.bindings.length, 0)
+
+    const watch = toolOf(built.host, 'watch').definition
+    const tick = await watch.execute({ cursor: 999_999, timeoutMs: 0 })
+    assert.equal(tick.ok, true)
+    assert.equal(tick.timedOut, true)
+    assert.ok(Array.isArray(tick.events))
+  } finally {
+    built.cleanup()
+  }
+})

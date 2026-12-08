@@ -199,9 +199,50 @@ test('/stream 首帧即快照，超限返回 503', async () => {
 test('dispose 后路由全部消失', async () => {
   const board = await buildBoard()
   try {
-    assert.equal(board.webServer.routes.size, 7)
+    assert.equal(board.webServer.routes.size, 8)
     board.dispose()
     assert.equal(board.webServer.routes.size, 0)
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('写路由：POST /task 建卡 200；门槛拒绝 409 带 missing 且卡不变', async () => {
+  const board = await buildBoard()
+  try {
+    const created = await callRoute(board.webServer, '/union-taskboard/task', {
+      method: 'POST',
+      body: { action: 'create', title: '路由建的卡' },
+    })
+    assert.equal(created.status, 200)
+    const createdBody = created.json()
+    assert.equal(createdBody.ok, true)
+    assert.equal(createdBody.task.stage, 'concept')
+    assert.equal(createdBody.viewRev, board.live.viewRev)
+
+    const rejected = await callRoute(board.webServer, '/union-taskboard/task', {
+      method: 'POST',
+      body: { action: 'stage', id: createdBody.task.id, to: 'requirements' },
+    })
+    assert.equal(rejected.status, 409)
+    const rejectedBody = rejected.json()
+    assert.equal(rejectedBody.ok, false)
+    assert.ok(rejectedBody.missing.some(item => item.field === 'objective'), '409 必须带 missing')
+
+    const state = await callRoute(board.webServer, '/union-taskboard/state')
+    const card = state.json().tasks.find(task => task.id === createdBody.task.id)
+    assert.equal(card.stage, 'concept', '被拒的迁移不得改列')
+
+    const invalid = await callRoute(board.webServer, '/union-taskboard/task', {
+      method: 'POST',
+      body: { action: 'explode' },
+    })
+    assert.equal(invalid.status, 400)
+    assert.equal(invalid.json().error.code, 'INVALID_ACTION')
+
+    const wrongMethod = await callRoute(board.webServer, '/union-taskboard/task', { method: 'GET' })
+    assert.equal(wrongMethod.status, 405)
+    assert.equal(wrongMethod.headers.allow, 'POST')
   } finally {
     board.cleanup()
   }

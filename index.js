@@ -158,6 +158,11 @@ export async function apply(ctx, config) {
     lastScan: () => internals.lastScan,
     listSessions: listSessionsNow,
     scan: scanNow,
+    config: () => configReader.get(),
+    notifyWrite: () => {
+      if (internals.live) internals.live.bump()
+      if (internals.hub) internals.hub.broadcast()
+    },
     localeDir: path.join(PLUGIN_ROOT, 'locale'),
   }
 

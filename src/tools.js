@@ -1,4 +1,5 @@
 import { findTaskRow, getPlanCache, readEvents, serializeTask } from './ledger.js'
+import { applyWrite, cardWithBindings } from './writes.js'
 import { STAGES } from './schema.js'
 
 /** Tool namespace. Public names are always `${TOOL_PREFIX}_${suffix}`. */
@@ -43,6 +44,9 @@ export function toolWhen(suffix) {
 
 const LIMIT_DEFAULT = 20
 const LIMIT_MAX = 200
+
+/** Long-poll ceiling for `union_taskboard_watch` (25 s, per the plan). */
+const WATCH_CAP_MS = 25_000
 
 function compactCard(task) {
   return {
@@ -161,6 +165,169 @@ export function registerTools(options = {}) {
       }
     },
   }, { when: toolWhen('get') }))
+
+  disposers.push(tools.register({
+    name: publicToolName('create'),
+    description: '在大任务板建卡（总是落在概念区，来源=手工）。计划卡由扫描 .agents/plans 自动建，不用这个工具。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        title: { type: 'string', description: '卡标题（必填）' },
+        objective: { type: 'string', description: '目标：要解决什么问题（至少 8 个字才能进需求区）' },
+        requirements: { type: 'string', description: '需求边界' },
+        acceptance: { type: 'string', description: '验收标准' },
+        workspace: { type: 'string', description: '相关工作区绝对路径' },
+      },
+      required: ['title'],
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean' }, task: { type: 'object', additionalProperties: true } } },
+      render: renderText,
+    },
+    async execute(args = {}) {
+      const db = services.db ? services.db() : null
+      if (!db) return unavailable()
+      const result = applyWrite(db, 'create', { ...args, actor: 'model' })
+      if (!result.ok) return result
+      if (services.notifyWrite) services.notifyWrite('create')
+      return { ok: true, task: compactCard(serializeTask(findTaskRow(db, result.task.id))), cursor: result.cursor }
+    },
+  }, { when: toolWhen('create') }))
+
+  disposers.push(tools.register({
+    name: publicToolName('update'),
+    description: '改卡字段或推进分区。推进要过五区硬门槛，被拒时返回 missing[] 并保持卡不动；手工卡的 done 只能由人确认。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string', description: '卡的 id 或可读编号（UT-1）' },
+        revision: { type: 'integer', description: '乐观并发：不匹配返回 CONFLICT 且不改任何列' },
+        title: { type: 'string' },
+        objective: { type: 'string' },
+        requirements: { type: 'string' },
+        acceptance: { type: 'string' },
+        stage: { type: 'string', enum: [...STAGES], description: '目标分区；给定时走门槛检查' },
+        confirm: { type: 'string', description: '人工验收备注（阶段=done 时由人填写依据）' },
+      },
+      required: ['id'],
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean' }, task: { type: 'object', additionalProperties: true }, missing: { type: 'array', items: { type: 'object', additionalProperties: true } } } },
+      render: renderText,
+    },
+    async execute(args = {}) {
+      const db = services.db ? services.db() : null
+      if (!db) return unavailable()
+      const row = findTaskRow(db, args.id)
+      if (!row) return { ok: false, error: { code: 'NOT_FOUND', message: '找不到卡 ' + String(args.id) } }
+      const cfg = services.config ? services.config() : {}
+      if (args.stage !== undefined && cfg && cfg.allowModelStageMove === false) {
+        return { ok: false, error: { code: 'MODEL_MOVE_DISABLED', message: '设置里关闭了模型推进；请由人在看板上拖动' } }
+      }
+      if (args.stage !== undefined) {
+        const result = applyWrite(db, 'stage', {
+          id: row.id,
+          to: String(args.stage),
+          actor: 'model',
+          confirm: args.confirm,
+          revisionNote: undefined,
+        })
+        if (!result.ok) {
+          return {
+            ok: false,
+            error: result.error,
+            missing: (result.gate && result.gate.missing) || (result.error && result.error.missing) || [],
+            stage: row.stage,
+          }
+        }
+        if (services.notifyWrite) services.notifyWrite('stage')
+        return { ok: true, task: compactCard(serializeTask(findTaskRow(db, row.id))), cursor: result.cursor }
+      }
+      const patched = applyWrite(db, 'update', {
+        id: row.id,
+        expectedRevision: args.revision,
+        actor: 'model',
+        title: args.title,
+        objective: args.objective,
+        requirements: args.requirements,
+        acceptance: args.acceptance,
+      })
+      if (!patched.ok) return patched
+      if (services.notifyWrite) services.notifyWrite('update')
+      return { ok: true, task: compactCard(serializeTask(findTaskRow(db, row.id))), changed: patched.changed, cursor: patched.cursor }
+    },
+  }, { when: toolWhen('update') }))
+
+  disposers.push(tools.register({
+    name: publicToolName('link'),
+    description: '把会话绑定到卡（或解绑）。执行区门槛要求至少一条绑定且有 progress-union 活动。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        id: { type: 'string', description: '卡的 id 或可读编号（UT-1）' },
+        sessionId: { type: 'string', description: '会话 id' },
+        sessionTitle: { type: 'string', description: '会话标题（展示用）' },
+        action: { type: 'string', enum: ['bind', 'unbind'], description: '默认 bind' },
+      },
+      required: ['id', 'sessionId'],
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean' }, binding: { type: 'object', additionalProperties: true } } },
+      render: renderText,
+    },
+    async execute(args = {}) {
+      const db = services.db ? services.db() : null
+      if (!db) return unavailable()
+      const verb = String(args.action || 'bind')
+      const result = applyWrite(db, verb === 'unbind' ? 'unbind' : 'bind', {
+        id: args.id,
+        sessionId: args.sessionId,
+        sessionTitle: args.sessionTitle,
+        actor: 'model',
+      })
+      if (!result.ok) return result
+      if (services.notifyWrite) services.notifyWrite(verb)
+      const task = cardWithBindings(db, args.id)
+      return { ok: true, binding: result.binding ?? null, existed: result.existed === true, removed: result.removed === true, bindings: task ? task.bindings : [], cursor: result.cursor }
+    },
+  }, { when: toolWhen('link') }))
+
+  disposers.push(tools.register({
+    name: publicToolName('watch'),
+    description: '只读长轮询：等到 cursor 之后有新事件或超时（上限 25s）就返回。本插件不是 watcher，不派发任何动作。',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        cursor: { type: 'integer', minimum: 0, description: '上次看到的游标（默认 0）' },
+        timeoutMs: { type: 'integer', minimum: 0, maximum: WATCH_CAP_MS, description: '最长等待毫秒（默认 25000，上限 25000）' },
+        limit: { type: 'integer', minimum: 1, maximum: LIMIT_MAX, description: '一次最多返回多少事件（默认 50）' },
+      },
+    },
+    output: {
+      schema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean' }, cursor: { type: 'number' }, events: { type: 'array', items: { type: 'object', additionalProperties: true } } } },
+      render: renderText,
+    },
+    async execute(args = {}) {
+      const db = services.db ? services.db() : null
+      if (!db) return unavailable()
+      const since = Math.max(0, Number(args.cursor) || 0)
+      const limit = Math.min(LIMIT_MAX, Math.max(1, Number(args.limit) || 50))
+      const timeout = Math.min(WATCH_CAP_MS, Math.max(0, Number(args.timeoutMs) || WATCH_CAP_MS))
+      const deadline = Date.now() + timeout
+      for (;;) {
+        const events = readEvents(db, { since, limit })
+        const cursor = events.length > 0 ? events[events.length - 1].cursor : since
+        if (events.length > 0 || Date.now() >= deadline) {
+          return { ok: true, cursor, events, timedOut: events.length === 0 }
+        }
+        await new Promise(resolve => setTimeout(resolve, 250))
+      }
+    },
+  }, { when: toolWhen('watch') }))
 
   return () => {
     const pending = disposers.splice(0, disposers.length)

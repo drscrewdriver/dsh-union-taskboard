@@ -9,7 +9,11 @@
   "contributes": {
     "tools": [
       "union_taskboard_list",
-      "union_taskboard_get"
+      "union_taskboard_get",
+      "union_taskboard_create",
+      "union_taskboard_update",
+      "union_taskboard_link",
+      "union_taskboard_watch"
     ],
     "skills": []
   },

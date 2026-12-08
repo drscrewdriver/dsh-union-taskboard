@@ -156,6 +156,8 @@ export function checkGate(task, target, context = {}) {
  */
 export function checkModelAuthority(task, target, context = {}) {
   if (String(target) !== 'done') return { ok: true, code: 'OK', missing: [] }
+  // Only the model is barred; a human closes a manual card with `confirm`.
+  if (String(context?.actor ?? 'model') !== 'model') return { ok: true, code: 'OK', missing: [] }
   const isPlanCard = String(task?.source ?? '') === 'plan' || Boolean(String(task?.planSlug ?? '').trim())
   if (isPlanCard) return { ok: true, code: 'OK', missing: [] }
   return reject('HUMAN_ONLY', 'actor', '手工卡的 done 只能由人确认')

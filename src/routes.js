@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { maxCursor, readEvents } from './ledger.js'
+import { applyWrite, cardWithBindings } from './writes.js'
 
 /**
  * Frozen route names. Once 0.1.0 ships these strings never change; new
@@ -15,7 +16,19 @@ export const ROUTES = Object.freeze({
   locale: '/union-taskboard/locale',
   stream: '/union-taskboard/stream',
   scan: '/union-taskboard/scan',
+  task: '/union-taskboard/task',
 })
+
+/** Gate rejections answer 409 with `missing[]`; malformed input answers 400. */
+const CONFLICT_CODES = Object.freeze([
+  'GATE_REJECTED',
+  'STAGE_SKIP',
+  'STAGE_BACKWARD',
+  'FORCE_HUMAN_ONLY',
+  'HUMAN_ONLY',
+  'CONFLICT',
+  'DUPLICATE_PLAN',
+])
 
 /** Languages with a shipped dictionary. Chinese is the source of truth. */
 export const LOCALES = Object.freeze(['zh', 'en', 'ja', 'ko', 'fr', 'de', 'it', 'ru', 'es', 'pt'])
@@ -46,6 +59,31 @@ function intParam(url, name, fallback, min, max) {
   const value = Number(raw.trim())
   if (!Number.isFinite(value)) return { ok: false }
   return { ok: true, value: Math.min(max, Math.max(min, value)) }
+}
+
+async function readJson(req, limit = 64 * 1024) {
+  if (req && req.body !== undefined) return req.body
+  const chunks = []
+  let size = 0
+  await new Promise((resolve, reject) => {
+    req.on('data', chunk => {
+      size += chunk.length
+      if (size > limit) {
+        reject(Object.assign(new Error('请求体超过 64 KiB'), { code: 'BODY_TOO_LARGE' }))
+        return
+      }
+      chunks.push(chunk)
+    })
+    req.on('end', resolve)
+    req.on('error', reject)
+  })
+  const text = Buffer.concat(chunks).toString('utf8').trim()
+  if (!text) return {}
+  try {
+    return JSON.parse(text)
+  } catch {
+    throw Object.assign(new Error('请求体不是合法 JSON'), { code: 'INVALID_JSON' })
+  }
 }
 
 function failure(error) {
@@ -169,6 +207,49 @@ export function registerRoutes(options = {}) {
       return sendJson(res, summary.code === 'SQLITE_UNAVAILABLE' ? 503 : 400, { ok: false, summary })
     }
     sendJson(res, 200, { ok: true, summary, viewRev: services.viewRev ? services.viewRev() : null })
+  })
+
+  register(ROUTES.task, async (req, res) => {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    const db = services.db ? services.db() : null
+    if (!db) return sendJson(res, 503, { ok: false, error: { code: 'SQLITE_UNAVAILABLE', message: '账本未打开' } })
+    let body
+    try {
+      body = await readJson(req)
+    } catch (error) {
+      return sendJson(res, 400, { ok: false, error: failure(error) })
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return sendJson(res, 400, { ok: false, error: { code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' } })
+    }
+    const action = String(body.action ?? '')
+    const input = { ...body, id: body.id ?? body.code ?? '', actor: String(body.actor || 'user') }
+    const result = applyWrite(db, action, input)
+    if (!result.ok) {
+      const code = (result.error && result.error.code) || 'WRITE_FAILED'
+      const status = CONFLICT_CODES.includes(code) ? 409 : code === 'NOT_FOUND' ? 404 : 400
+      return sendJson(res, status, {
+        ok: false,
+        action,
+        error: result.error,
+        gate: result.gate ?? null,
+        missing: (result.gate && result.gate.missing) || (result.error && result.error.missing) || [],
+      })
+    }
+    if (services.notifyWrite) services.notifyWrite(action)
+    const taskId = (result.task && result.task.id) || (result.binding && result.binding.taskId) || input.id
+    sendJson(res, 200, {
+      ok: true,
+      action,
+      task: cardWithBindings(db, taskId),
+      binding: result.binding ?? null,
+      existed: result.existed === true,
+      removed: result.removed === true,
+      changed: result.changed ?? [],
+      gate: result.gate ?? null,
+      cursor: result.cursor ?? null,
+      viewRev: services.viewRev ? services.viewRev() : null,
+    })
   })
 
   return () => {
