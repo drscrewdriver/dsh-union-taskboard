@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.0-rc.0 (2026-12-08)
+
+Release candidate: ten locales, bilingual docs, and the install smoke that proves
+the package works outside this repository. Feature freeze starts here.
+
+### Added
+
+- Ten dictionaries (`locale/{zh,en,ja,ko,fr,de,it,ru,es,pt}.json`, 48 keys each);
+  `scripts/check-locales.mjs` now guards 10 files × 48 keys inside `npm test`.
+- Bilingual README sections for the read-only face ("not a watcher") and the
+  frozen surface (tools / routes / schema / config keys / languages).
+- Install smoke run against a disposable profile built from the shipped web
+  template: `dsh smoke --from-default-profile web` → `dsh plugin add` the packed
+  tarball → `/union-taskboard/state` **200**, `/proposals` **200**,
+  `/locale?lang=ja` **200**; after `dsh plugin remove` and a restart the same
+  routes answer **404**.
+
+### Validation
+
+`npm test` → 96 tests / 96 pass / 0 fail, plus `node scripts/check-file-size.mjs`
+(longest file 413 lines) and `node scripts/check-locales.mjs` (10 × 48).
+
 ## 0.5.0 (2026-12-08)
 
 The external read-only face: a change notification you can poll, and an advice
