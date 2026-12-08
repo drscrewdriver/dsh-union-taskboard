@@ -1,6 +1,6 @@
 {
   "id": "dsh-external/dsh-union-taskboard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "main": "./index.js",
   "description": "大任务板 × progress-union 子进度：五区看板（概念/需求/计划/执行/完成）、SQLite 权威账本、codeplan 计划区导入、执行区会话子进度实时监看。纯监看视图，不是 watcher。",
   "engines": {

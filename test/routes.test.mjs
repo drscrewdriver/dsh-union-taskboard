@@ -32,6 +32,7 @@ async function buildBoard() {
     listPlans: () => scanPlans(workspace),
     lastScan: () => lastScan.value,
     listSessions: async () => ({ mode: 'absent', sessions: [] }),
+    liveSessions: () => live.sessionSummary('absent'),
     scan: () => {
       const summary = importPlans(env.db, { workspaces: [workspace], actor: 'scan' })
       lastScan.value = summary
@@ -243,6 +244,36 @@ test('写路由：POST /task 建卡 200；门槛拒绝 409 带 missing 且卡不
     const wrongMethod = await callRoute(board.webServer, '/union-taskboard/task', { method: 'GET' })
     assert.equal(wrongMethod.status, 405)
     assert.equal(wrongMethod.headers.allow, 'POST')
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('重连补差：/state?cursor=N 只回 N 之后的事件，且卡上带会话子进度', async () => {
+  const board = await buildBoard()
+  try {
+    const first = createTask(board.env.db, { title: '卡一', actor: 'user' })
+    const second = createTask(board.env.db, { title: '卡二', stage: 'execution', actor: 'user' })
+    const { addBinding } = await import('../src/ledger.js')
+    addBinding(board.env.db, { taskId: second.task.id, sessionId: 's1', sessionTitle: '会话一', boundBy: 'user' })
+    board.live.setAnchors({ s1: { board: { summary: { percent: 55, done: 1, total: 2, inFlight: 1 } }, time: { staleMin: 3, etaMin: 4 } } })
+    board.live.bump()
+
+    const all = (await callRoute(board.webServer, '/union-taskboard/state?cursor=0')).json()
+    assert.equal(all.events.length >= 3, true)
+    const cursor = all.events[0].cursor
+    const diff = (await callRoute(board.webServer, '/union-taskboard/state?cursor=' + cursor)).json()
+    assert.equal(diff.events.some(event => event.cursor <= cursor), false, '不得重发 cursor 之前的事件')
+    assert.equal(diff.events.length, all.events.length - 1, '增量必须不重不漏')
+
+    const card = diff.tasks.find(task => task.id === second.task.id)
+    assert.equal(card.sessions.length, 1)
+    assert.equal(card.sessionPercent, 55)
+    assert.equal(card.worstStaleMin, 3)
+    assert.equal(diff.sessions.mode, 'absent')
+    assert.equal(diff.sessions.sessions[0].sessionId, 's1')
+    const unchanged = diff.tasks.find(task => task.id === first.task.id)
+    assert.deepEqual(unchanged.sessions, [], '未绑定卡不得凭空出现子进度')
   } finally {
     board.cleanup()
   }

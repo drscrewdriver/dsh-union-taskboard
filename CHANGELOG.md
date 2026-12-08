@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.3.0 (2026-12-08)
+
+Execution-zone sub-progress goes live. Everything here is in memory: the ledger
+is still only written by user/model actions, never by the poller.
+
+### Added
+
+- `src/live.js` — `aggregateProgress()` merges the anchors of a card's bound
+  sessions (percent average, done/total/in-flight, worst `staleMin`, `etaMin`,
+  absent flag); `buildCard()` attaches it to the card projection.
+- `createProgressPoller()` — targets are exactly execution-zone cards with a
+  binding; an empty execution zone installs **no timer at all** (0 polling), a
+  non-empty one uses a 1 s `list()` fallback plus per-session subscriptions when
+  the anchor plane is an in-process service, and drops targets the moment a card
+  leaves the zone or is deleted.
+- `/state` now carries per-card `sessions[]` and a `sessions` summary, and
+  `?cursor=N` returns exactly the events after N (reconnect diff, no repeats).
+
+### Validation
+
+`npm test` → 86 tests / 86 pass / 0 fail. New suites: anchor (service/http/absent),
+live (aggregation, in-memory-only invariant, 0-poll / 1 s rhythm, absent degrade),
+stream (snapshot frame, throttle, client cap, close cleanup), routes (cursor diff).
+
 ## 0.2.0 (2026-12-08)
 
 Write surface plus the interactive client. Gates stay in `src/zones.js`; the

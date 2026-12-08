@@ -5,7 +5,7 @@ import { createConfigReader } from './src/config.js'
 import { probeCapabilities } from './src/capability.js'
 import { closeDb, openDb } from './src/db.js'
 import { createAnchorClient } from './src/anchor-client.js'
-import { createLiveView } from './src/live.js'
+import { createLiveView, createProgressPoller } from './src/live.js'
 import { createStreamHub } from './src/stream.js'
 import { registerRoutes } from './src/routes.js'
 import { registerTools } from './src/tools.js'
@@ -53,6 +53,7 @@ export async function apply(ctx, config) {
     db: null,
     live: null,
     hub: null,
+    poller: null,
     anchorClient: null,
     capability: { sqlite: { ok: false, code: 'NOT_PROBED' }, anchor: { ok: false, mode: 'absent' } },
     lastScan: null,
@@ -105,6 +106,7 @@ export async function apply(ctx, config) {
     }
     if (internals.live) internals.live.bump()
     if (internals.hub) internals.hub.broadcast()
+    if (internals.poller) internals.poller.refresh().catch(() => {})
     return internals.lastScan
   }
 
@@ -162,7 +164,11 @@ export async function apply(ctx, config) {
     notifyWrite: () => {
       if (internals.live) internals.live.bump()
       if (internals.hub) internals.hub.broadcast()
+      if (internals.poller) internals.poller.refresh().catch(() => {})
     },
+    liveSessions: () => (internals.live
+      ? internals.live.sessionSummary(internals.capability.anchor.mode)
+      : { mode: 'absent', sessions: [] }),
     localeDir: path.join(PLUGIN_ROOT, 'locale'),
   }
 
@@ -197,6 +203,17 @@ export async function apply(ctx, config) {
         throttleMs: cfg.streamThrottleMs,
         maxClients: cfg.sseMaxClients,
       })
+      internals.poller = createProgressPoller({
+        db: internals.db,
+        anchorClient: internals.anchorClient,
+        intervalMs: 1000,
+        onAnchors: (anchors) => {
+          internals.live.setAnchors(anchors)
+          internals.live.bump()
+          if (internals.hub) internals.hub.broadcast()
+        },
+      })
+      internals.poller.start()
     }
 
     try {
@@ -223,6 +240,7 @@ export async function apply(ctx, config) {
       }
       disposeRoutes()
       disposeTools()
+      if (internals.poller) internals.poller.dispose()
       if (internals.hub) internals.hub.dispose()
       closeDb(internals.db)
       internals.db = null

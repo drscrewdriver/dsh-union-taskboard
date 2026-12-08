@@ -1,0 +1,166 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { addBinding, createTask, deleteTask, listTasks } from '../src/ledger.js'
+import { aggregateProgress, buildCard, createLiveView, createProgressPoller } from '../src/live.js'
+import { openTestDb } from './lib/harness.mjs'
+
+const anchorOf = (percent, staleMin) => ({ board: { summary: { percent, done: 1, total: 2, inFlight: 1 } }, time: { staleMin, etaMin: 5 } })
+
+test('卡级子进度：两会话取均值、stale 取最大、缺席有徽标', () => {
+  const bindings = [{ sessionId: 'a' }, { sessionId: 'b' }]
+  const anchors = new Map([['a', anchorOf(40, 3)], ['b', anchorOf(60, 7)]])
+  const merged = aggregateProgress({ id: 't1' }, bindings, anchors)
+  assert.equal(merged.sessionPercent, 50)
+  assert.equal(merged.worstStaleMin, 7)
+  assert.equal(merged.absent, false)
+  assert.deepEqual(merged.sessions.map(session => session.absent), [false, false])
+
+  const missing = aggregateProgress({ id: 't1' }, [{ sessionId: 'a' }], new Map())
+  assert.equal(missing.absent, true)
+  assert.equal(missing.sessionPercent, 0)
+  assert.equal(missing.worstStaleMin, null)
+  assert.equal(missing.sessions[0].absent, true)
+
+  const none = aggregateProgress({ id: 't1' }, [], anchors)
+  assert.equal(none.sessionPercent, null)
+  assert.equal(none.absent, false)
+  assert.deepEqual(none.sessions, [])
+})
+
+test('card 视图把计划进度与子进度拼在一起，且不落库', async () => {
+  const env = await openTestDb()
+  try {
+    const created = createTask(env.db, { title: '执行卡', stage: 'execution', actor: 'user' })
+    addBinding(env.db, { taskId: created.task.id, sessionId: 's1', sessionTitle: '会话一', boundBy: 'user' })
+    const before = JSON.stringify(listTasks(env.db, { limit: 10 }))
+    const card = buildCard(env.db, created.task, [{ sessionId: 's1', sessionTitle: '会话一' }], new Map([['s1', anchorOf(25, 2)]]))
+    assert.equal(card.sessionPercent, 25)
+    assert.equal(card.worstStaleMin, 2)
+    assert.equal(card.anchorAbsent, false)
+    assert.equal(card.sessions.length, 1)
+    assert.equal(JSON.stringify(listTasks(env.db, { limit: 10 })), before, '子进度不得回写账本')
+  } finally {
+    env.cleanup()
+  }
+})
+
+test('内存视图：viewRev 严格递增，锚点注入只在内存', async () => {
+  const env = await openTestDb()
+  try {
+    const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
+    const first = live.viewRev
+    assert.ok(live.bump() > first)
+    assert.equal(live.anchorCount, 0)
+    createTask(env.db, { title: '卡', actor: 'user' })
+    const snapshot = live.snapshot()
+    assert.equal(snapshot.tasks.length, 1)
+    assert.equal(snapshot.counts.concept, 1)
+    live.setAnchors({ s1: anchorOf(10, 1) })
+    assert.equal(live.anchorCount, 1)
+    assert.equal(live.sessionSummary('service').sessions[0].sessionId, 's1')
+    const state = live.state({ cursor: 0, includeEvents: false })
+    assert.equal(state.ok, true)
+    assert.equal(state.events.length, 0)
+  } finally {
+    env.cleanup()
+  }
+})
+
+function fakeTimers() {
+  const scheduled = []
+  const state = { cleared: 0 }
+  return {
+    scheduled,
+    state,
+    setIntervalImpl(fn, ms) {
+      const handle = { fn, ms, id: scheduled.length + 1 }
+      scheduled.push(handle)
+      return handle
+    },
+    clearIntervalImpl() {
+      state.cleared += 1
+    },
+  }
+}
+
+test('执行区为空 → 0 轮询（不装定时器）；有绑定 → 1s list() 兜底；清空即停', async () => {
+  const env = await openTestDb()
+  try {
+    const timers = fakeTimers()
+    const calls = []
+    const anchorClient = {
+      mode: 'service',
+      list: async () => {
+        calls.push('list')
+        return [{ sessionId: 's1', anchor: anchorOf(30, 1) }]
+      },
+      get: async () => anchorOf(30, 1),
+      subscribe: () => () => {},
+    }
+    const received = []
+    const poller = createProgressPoller({
+      db: env.db,
+      anchorClient,
+      onAnchors: anchors => received.push(anchors),
+      setIntervalImpl: timers.setIntervalImpl,
+      clearIntervalImpl: timers.clearIntervalImpl,
+    })
+
+    assert.equal(poller.start(), null)
+    assert.equal(poller.active, false)
+    assert.equal(timers.scheduled.length, 0, '执行区为空不得装定时器')
+    const empty = await poller.refresh()
+    assert.equal(empty.targets, 0)
+    assert.equal(calls.length, 0, '目标为空不得调用 list()')
+
+    const created = createTask(env.db, { title: '执行卡', stage: 'execution', actor: 'user' })
+    addBinding(env.db, { taskId: created.task.id, sessionId: 's1', boundBy: 'user' })
+    poller.start()
+    assert.equal(poller.active, true)
+    assert.equal(timers.scheduled.length, 1)
+    assert.equal(timers.scheduled[0].ms, 1000, '兜底节奏必须是 1s')
+
+    const tick = await poller.refresh()
+    assert.equal(tick.targets, 1)
+    assert.equal(tick.anchors, 1)
+    assert.equal(calls.length, 1)
+    assert.equal(received.at(-1).get('s1').board.summary.percent, 30)
+    assert.equal(poller.timers.subscribed, 1, 'service 模式必须逐会话订阅')
+
+    const before = JSON.stringify(listTasks(env.db, { limit: 10 }))
+    assert.equal(JSON.stringify(listTasks(env.db, { limit: 10 })), before, '轮询不得写账本')
+
+    deleteTask(env.db, { id: created.task.id })
+    const gone = await poller.refresh()
+    assert.equal(gone.targets, 0)
+    assert.equal(poller.active, false)
+    assert.equal(timers.state.cleared, 1, '卡离开执行区必须清定时器')
+    poller.dispose()
+  } finally {
+    env.cleanup()
+  }
+})
+
+test('anchor 缺席降级：不报错、不轮询锚点、视图显示缺席', async () => {
+  const env = await openTestDb()
+  try {
+    const timers = fakeTimers()
+    const created = createTask(env.db, { title: '执行卡', stage: 'execution', actor: 'user' })
+    addBinding(env.db, { taskId: created.task.id, sessionId: 's1', boundBy: 'user' })
+    const received = []
+    const poller = createProgressPoller({
+      db: env.db,
+      anchorClient: { mode: 'absent' },
+      onAnchors: anchors => received.push(anchors),
+      setIntervalImpl: timers.setIntervalImpl,
+      clearIntervalImpl: timers.clearIntervalImpl,
+    })
+    const result = await poller.refresh()
+    assert.equal(result.degraded, true)
+    assert.equal(result.anchors, 0)
+    assert.equal(received.at(-1).size, 0)
+    poller.dispose()
+  } finally {
+    env.cleanup()
+  }
+})

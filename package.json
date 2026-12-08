@@ -1,6 +1,6 @@
 {
   "name": "dsh-union-taskboard",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "description": "Large-task board for DSH: five zones (concept → requirements → plan → execution → done), SQLite as the assignment authority, plan import from .agents/plans, live session sub-progress from progressAnchor. Read-only monitoring view; it is not a watcher.",
   "license": "MIT",
