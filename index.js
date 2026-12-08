@@ -6,6 +6,7 @@ import { probeCapabilities } from './src/capability.js'
 import { closeDb, openDb } from './src/db.js'
 import { createAnchorClient } from './src/anchor-client.js'
 import { createLiveView, createProgressPoller } from './src/live.js'
+import { createExecutionWatch } from './src/watch.js'
 import { createStreamHub } from './src/stream.js'
 import { registerRoutes } from './src/routes.js'
 import { registerTools } from './src/tools.js'
@@ -54,6 +55,7 @@ export async function apply(ctx, config) {
     live: null,
     hub: null,
     poller: null,
+    watch: null,
     anchorClient: null,
     capability: { sqlite: { ok: false, code: 'NOT_PROBED' }, anchor: { ok: false, mode: 'absent' } },
     lastScan: null,
@@ -166,6 +168,7 @@ export async function apply(ctx, config) {
       if (internals.hub) internals.hub.broadcast()
       if (internals.poller) internals.poller.refresh().catch(() => {})
     },
+    watchRows: () => (internals.watch ? internals.watch.rows : []),
     liveSessions: () => (internals.live
       ? internals.live.sessionSummary(internals.capability.anchor.mode)
       : { mode: 'absent', sessions: [] }),
@@ -209,9 +212,17 @@ export async function apply(ctx, config) {
         intervalMs: 1000,
         onAnchors: (anchors) => {
           internals.live.setAnchors(anchors)
+          if (internals.watch) {
+            internals.watch.setAnchors(anchors)
+            internals.watch.sync()
+          }
           internals.live.bump()
           if (internals.hub) internals.hub.broadcast()
         },
+      })
+      internals.watch = createExecutionWatch({
+        tasksProvider: () => internals.live.snapshot().tasks,
+        anchorClient: internals.anchorClient,
       })
       internals.poller.start()
     }
@@ -240,6 +251,7 @@ export async function apply(ctx, config) {
       }
       disposeRoutes()
       disposeTools()
+      if (internals.watch) internals.watch.dispose()
       if (internals.poller) internals.poller.dispose()
       if (internals.hub) internals.hub.dispose()
       closeDb(internals.db)

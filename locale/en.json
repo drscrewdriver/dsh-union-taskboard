@@ -42,5 +42,9 @@
   "detail.save": "Save",
   "detail.saved": "Saved",
   "toast.rejected": "Rejected:",
-  "toast.notAdjacent": "only the next adjacent zone accepts a drop"
+  "toast.notAdjacent": "only the next adjacent zone accepts a drop",
+  "card.state.running": "Running",
+  "card.state.stale": "Stale",
+  "card.state.offline": "Offline",
+  "card.state.finished": "Finished"
 }

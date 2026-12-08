@@ -1,5 +1,6 @@
 import { bindingsByTask, getPlanCache, listTasks, maxCursor, readEvents } from './ledger.js'
 import { STAGES } from './schema.js'
+import { classifySession } from './watch-states.js'
 
 function countByStage(tasks) {
   const counts = Object.fromEntries(STAGES.map(stage => [stage, 0]))
@@ -43,6 +44,7 @@ export function aggregateProgress(task, bindings, anchors) {
         inFlight: 0,
         staleMin: null,
         etaMin: null,
+        state: 'offline',
       })
       continue
     }
@@ -52,6 +54,7 @@ export function aggregateProgress(task, bindings, anchors) {
       sessionId,
       title: binding.sessionTitle || sessionId,
       absent: false,
+      state: classifySession(anchor),
       percent: number(summary.percent),
       done: number(summary.done),
       total: number(summary.total),
@@ -61,8 +64,19 @@ export function aggregateProgress(task, bindings, anchors) {
     })
   }
   const present = list.filter(session => !session.absent)
+  const states = new Set(list.map(session => session.state))
+  const anchorState = list.length === 0
+    ? null
+    : states.has('offline')
+      ? 'offline'
+      : states.has('stale')
+        ? 'stale'
+        : states.has('running')
+          ? 'running'
+          : 'finished'
   return {
     sessions: list,
+    anchorState,
     sessionPercent: present.length === 0
       ? (list.length === 0 ? null : 0)
       : Math.round(present.reduce((sum, session) => sum + number(session.percent), 0) / present.length),
@@ -91,6 +105,7 @@ export function buildCard(db, task, bindings, anchors) {
     sessionPercent: progress.sessionPercent,
     worstStaleMin: progress.worstStaleMin,
     anchorAbsent: progress.absent,
+    anchorState: progress.anchorState,
   }
 }
 

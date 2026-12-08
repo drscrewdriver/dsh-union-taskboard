@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.4.0 (2026-12-08)
+
+In-board execution watch: a four-state activity badge, driven from anchors, kept
+entirely in memory.
+
+### Added
+
+- `src/watch-states.js` — pure `classifySession()`: `running` (<5 stale minutes),
+  `stale` (5–30), `offline` (≥30 or anchor absent, outranks everything),
+  `finished` (done === total > 0 and ≥ 5 stale minutes, outranks `stale`).
+- `src/watch.js` — `createExecutionWatch()` with the inclusion rule
+  "execution zone × at least one binding": `targets()`, `sync()` into memory,
+  `dispose()` releasing per-session subscriptions. It imports no storage layer.
+- Cards carry `anchorState` plus per-session `state`; the client renders a
+  four-state chip, and `/state.watch` exposes the synced rows.
+- Read-only invariant gate: `test/watch.test.mjs` asserts `src/watch.js` imports
+  only the pure state machine and contains no `INSERT|UPDATE|DELETE` literal
+  (adding one makes it red), and that `sync()` leaves every ledger column equal.
+
+### Validation
+
+`npm test` → 93 tests / 93 pass / 0 fail.
+
 ## 0.3.0 (2026-12-08)
 
 Execution-zone sub-progress goes live. Everything here is in memory: the ledger

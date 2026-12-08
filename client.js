@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
        fails when they drift. The host route /union-taskboard/locale serves the
        same files for non-client consumers. */
     const LOCALES = {
-      "zh": {
+      zh: {
         "entry.title": "大任务板",
         "page.title": "大任务板",
         "page.subtitle": "概念 → 需求 → 计划 → 执行 → 完成",
@@ -59,9 +59,13 @@ window.__ModuleLoader__.load({
         "detail.save": "保存",
         "detail.saved": "已保存",
         "toast.rejected": "被拒绝：",
-        "toast.notAdjacent": "只能拖到相邻的下一区"
+        "toast.notAdjacent": "只能拖到相邻的下一区",
+        "card.state.running": "运行中",
+        "card.state.stale": "停滞",
+        "card.state.offline": "离线",
+        "card.state.finished": "已完成"
       },
-      "en": {
+      en: {
         "entry.title": "Task board",
         "page.title": "Task board",
         "page.subtitle": "Concept → Requirements → Plan → Execution → Done",
@@ -105,8 +109,12 @@ window.__ModuleLoader__.load({
         "detail.save": "Save",
         "detail.saved": "Saved",
         "toast.rejected": "Rejected:",
-        "toast.notAdjacent": "only the next adjacent zone accepts a drop"
-      }
+        "toast.notAdjacent": "only the next adjacent zone accepts a drop",
+        "card.state.running": "Running",
+        "card.state.stale": "Stale",
+        "card.state.offline": "Offline",
+        "card.state.finished": "Finished"
+      },
     }
 
     let translate = (key) => key
@@ -298,6 +306,9 @@ window.__ModuleLoader__.load({
         card.sessionPercent === null || card.sessionPercent === undefined
           ? null
           : h('div', { className: 'utb-meta' }, h('span', { className: 'utb-chip' }, t('card.sessions') + ' ' + card.sessionPercent + '%')),
+        card.anchorState
+          ? h('div', { className: 'utb-meta' }, h('span', { className: 'utb-chip' }, t('card.state.' + card.anchorState)))
+          : null,
         bindings.length === 0
           ? null
           : h('div', { className: 'utb-meta' }, h('span', { className: 'utb-chip' }, t('card.bindings') + ' ' + bindings.length)),

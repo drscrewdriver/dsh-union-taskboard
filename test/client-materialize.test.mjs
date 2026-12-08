@@ -289,3 +289,16 @@ test('离线退化：SSE 断开转 5s 轮询，恢复后清定时器（源码级
   assert.ok(/source\.onopen = \(\) => \{\s*setOffline\(false\)\s*\n\s*if \(pollRef\.current\)/.test(clientSource), '恢复后必须清定时器')
   assert.ok(clientSource.includes("offline ? t('page.offline') : t('page.online')"), '页头必须显示离线/实时徽标')
 })
+
+test('卡上渲染会话活性徽标（running/stale/offline/finished）', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { Card, LOCALES } = module.__test
+  for (const state of ['running', 'stale', 'offline', 'finished']) {
+    assert.ok('card.state.' + state in LOCALES.zh, 'zh 缺少 card.state.' + state)
+    assert.ok('card.state.' + state in LOCALES.en, 'en 缺少 card.state.' + state)
+    const tree = Card({ card: { id: 'a', code: 'UT-1', title: '卡', anchorState: state }, t: key => key })
+    const chip = find(tree, element => element.children && element.children[0] === 'card.state.' + state)
+    assert.ok(chip, '缺少活性徽标: ' + state)
+  }
+})

@@ -143,6 +143,7 @@ export function registerRoutes(options = {}) {
     sendJson(res, 200, {
       ...payload,
       plans: services.lastScan ? services.lastScan() : null,
+      watch: services.watchRows ? services.watchRows() : [],
       sessions: services.liveSessions ? services.liveSessions() : { mode: services.anchorMode ? services.anchorMode() : 'absent', sessions: [] },
     })
   })

@@ -42,5 +42,9 @@
   "detail.save": "保存",
   "detail.saved": "已保存",
   "toast.rejected": "被拒绝：",
-  "toast.notAdjacent": "只能拖到相邻的下一区"
+  "toast.notAdjacent": "只能拖到相邻的下一区",
+  "card.state.running": "运行中",
+  "card.state.stale": "停滞",
+  "card.state.offline": "离线",
+  "card.state.finished": "已完成"
 }
