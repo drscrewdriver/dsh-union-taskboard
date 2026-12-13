@@ -8,12 +8,13 @@ export const SOURCES = Object.freeze(['plan', 'manual', 'model'])
  * Monotonic schema version. Forward-only: a DB at a higher version is refused,
  * never downgraded (see `migrate()` in `src/db.js`).
  */
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 /** Audit event kinds. The ledger appends exactly one event per write operation. */
 export const EVENT_KINDS = Object.freeze([
   'task.created',
   'task.updated',
+  'task.archived',
   'task.deleted',
   'stage.moved',
   'stage.rejected',
@@ -78,4 +79,14 @@ export const SCHEMA_V1_STATEMENTS = Object.freeze([
     plan_mtime INTEGER NOT NULL DEFAULT 0,
     scanned_at INTEGER NOT NULL DEFAULT 0
   )`,
+])
+
+/**
+ * V2 — done-zone archiving. `archived_at` is set when a card is moved out of the
+ * done list into `<workspace>/.archive/<slug>`; `archived_path` records where the
+ * plan directory went so the board can still open/restore it.
+ */
+export const SCHEMA_V2_STATEMENTS = Object.freeze([
+  'ALTER TABLE big_task ADD COLUMN archived_at INTEGER',
+  "ALTER TABLE big_task ADD COLUMN archived_path TEXT NOT NULL DEFAULT ''",
 ])

@@ -53,5 +53,12 @@
   "sort.updatedAsc": "Updated ↑",
   "sort.updatedDesc": "Updated ↓",
   "sort.titleAsc": "Name ↑",
-  "sort.titleDesc": "Name ↓"
+  "sort.titleDesc": "Name ↓",
+  "card.archived": "Archived",
+  "card.tasks": "Tasks",
+  "card.checklist": "Checklist",
+  "archive.folder": "Archive",
+  "archive.card": "Archive this card",
+  "archive.restore": "Unarchive",
+  "running.label": "Running sessions"
 }

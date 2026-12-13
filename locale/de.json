@@ -53,5 +53,12 @@
   "sort.updatedAsc": "Aktualisiert ↑",
   "sort.updatedDesc": "Aktualisiert ↓",
   "sort.titleAsc": "Name ↑",
-  "sort.titleDesc": "Name ↓"
+  "sort.titleDesc": "Name ↓",
+  "card.archived": "Archiviert",
+  "card.tasks": "Aufgaben",
+  "card.checklist": "Checkliste",
+  "archive.folder": "Archiv",
+  "archive.card": "Diese Karte archivieren",
+  "archive.restore": "Archivierung aufheben",
+  "running.label": "Laufende Sitzungen"
 }

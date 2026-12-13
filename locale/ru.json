@@ -53,5 +53,12 @@
   "sort.updatedAsc": "Обновлено ↑",
   "sort.updatedDesc": "Обновлено ↓",
   "sort.titleAsc": "Имя ↑",
-  "sort.titleDesc": "Имя ↓"
+  "sort.titleDesc": "Имя ↓",
+  "card.archived": "В архиве",
+  "card.tasks": "Задачи",
+  "card.checklist": "Чек-лист",
+  "archive.folder": "Архив",
+  "archive.card": "Архивировать карточку",
+  "archive.restore": "Вернуть из архива",
+  "running.label": "Активные сеансы"
 }

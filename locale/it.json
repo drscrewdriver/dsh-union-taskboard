@@ -53,5 +53,12 @@
   "sort.updatedAsc": "Aggiornato ↑",
   "sort.updatedDesc": "Aggiornato ↓",
   "sort.titleAsc": "Nome ↑",
-  "sort.titleDesc": "Nome ↓"
+  "sort.titleDesc": "Nome ↓",
+  "card.archived": "Archiviata",
+  "card.tasks": "Attività",
+  "card.checklist": "Elenco",
+  "archive.folder": "Archivio",
+  "archive.card": "Archivia questa scheda",
+  "archive.restore": "Annulla archiviazione",
+  "running.label": "Sessioni attive"
 }

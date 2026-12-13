@@ -13,7 +13,7 @@ test('入口导出 name / inject / Config / apply', () => {
   assert.ok(entry.Config, '缺少设置卡指南针 Config')
 })
 
-test('apply 注册 9 条路由 + 6 个工具，scanOnOpen 导入计划卡，dispose 后清空', async () => {
+test('apply 注册 10 条路由 + 6 个工具，scanOnOpen 导入计划卡，dispose 后清空', async () => {
   const dataDir = tempDir('utb-apply-')
   const workspace = tempDir('utb-ws-')
   try {
@@ -25,7 +25,7 @@ test('apply 注册 9 条路由 + 6 个工具，scanOnOpen 导入计划卡，disp
     const host = mockHost({ agents: [{ session: { header: { cwd: workspace } } }] })
     await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: true })
 
-    assert.equal(host.webServer.routes.size, 9)
+    assert.equal(host.webServer.routes.size, 10)
     const registeredNames = host.tools.registered.map(tool => tool.definition.name).sort()
     assert.deepEqual(registeredNames, ['union_taskboard_create', 'union_taskboard_get', 'union_taskboard_link', 'union_taskboard_list', 'union_taskboard_update', 'union_taskboard_watch'])
 
@@ -160,6 +160,12 @@ test('锚点晚加载：重探后 /state 的 capability 与 sessions 同步为 s
     assert.equal(second.status, 200)
     assert.equal(second.json().capability.anchor.mode, 'service')
     assert.equal(second.json().sessions.mode, 'service')
+    // The census must also pick up the late service: it holds its own client
+    // reference, so a missed swap leaves the header strip permanently empty.
+    assert.ok(
+      second.json().sessions.sessions.some(row => row.sessionId === 's1'),
+      '重探后普查面必须看到晚加载服务的会话：' + JSON.stringify(second.json().sessions),
+    )
   } finally {
     host.disposeAll()
     restoreEnv()
@@ -225,5 +231,32 @@ test('anchorBaseUrl：显式 env > DSH_WEB_URL > DSH_WEB_PORT > getOrigin > 空�
     assert.equal(entry.anchorBaseUrl(hostile), '')
   } finally {
     restoreEnv()
+  }
+})
+
+test('SSE 首帧快照必须带 sessions：否则客户端每次收到帧都会清掉运行中会话条', async () => {
+  const restoreEnv = clearAnchorEnv()
+  const dataDir = tempDir('utb-sse-sessions-')
+  const service = fakeAnchorService()
+  service.put('live-session', { board: { summary: { percent: 33, done: 1, total: 3 } }, time: { staleMin: 0 } })
+  const host = mockHost({ agents: [], anchor: service })
+  try {
+    await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: false })
+    const response = await callRoute(host.webServer, '/union-taskboard/stream')
+    assert.equal(response.status, 200)
+    const frame = String(response.text || '')
+    const line = frame.split('\n').find(row => row.startsWith('data: '))
+    assert.ok(line, '首帧缺少 data 行：' + frame.slice(0, 200))
+    const payload = JSON.parse(line.slice('data: '.length))
+    assert.ok(payload.sessions, 'SSE 快照缺 sessions，客户端会把运行中会话条清空')
+    assert.equal(payload.sessions.mode, 'service')
+    assert.ok(
+      (payload.sessions.sessions || []).some(row => row.sessionId === 'live-session'),
+      'SSE 快照的 sessions 少了锚点会话：' + JSON.stringify(payload.sessions),
+    )
+  } finally {
+    host.disposeAll()
+    restoreEnv()
+    fs.rmSync(dataDir, { recursive: true, force: true })
   }
 })

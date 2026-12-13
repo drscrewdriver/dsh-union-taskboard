@@ -10,6 +10,8 @@ export const DEFAULT_CONFIG = Object.freeze({
   proposalsEnabled: true,
   allowModelStageMove: true,
   maxCards: 500,
+  archiveAfterDays: 30,
+  censusIntervalMs: 10000,
   sseMaxClients: 8,
 })
 
@@ -70,6 +72,8 @@ export function normalizeConfig(raw, env = process.env) {
     proposalsEnabled: readBool(src.proposalsEnabled, DEFAULT_CONFIG.proposalsEnabled),
     allowModelStageMove: readBool(src.allowModelStageMove, DEFAULT_CONFIG.allowModelStageMove),
     maxCards: readInt(src.maxCards, DEFAULT_CONFIG.maxCards, 1, 10_000),
+    archiveAfterDays: readInt(src.archiveAfterDays, DEFAULT_CONFIG.archiveAfterDays, 0, 3650),
+    censusIntervalMs: readInt(src.censusIntervalMs, DEFAULT_CONFIG.censusIntervalMs, 1000, 600_000),
     sseMaxClients: readInt(src.sseMaxClients, DEFAULT_CONFIG.sseMaxClients, 0, 64),
   }
 }

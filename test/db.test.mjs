@@ -23,7 +23,7 @@ test('首次启动建表并让 PRAGMA 生效（回读断言）', async () => {
     for (const name of ['big_task', 'binding', 'event', 'meta', 'plan_cache']) {
       assert.ok(tables.includes(name), `缺少表 ${name}：${tables.join(',')}`)
     }
-    assert.equal(readSchemaVersion(db), 1)
+    assert.equal(readSchemaVersion(db), 2)
   } finally {
     closeDb(db)
     fs.rmSync(dir, { recursive: true, force: true })
@@ -37,7 +37,7 @@ test('迁移幂等：连开两次不重复建表、不丢数据、版本单调',
   closeDb(first)
   const second = await openDb(dbPath)
   try {
-    assert.equal(readSchemaVersion(second), 1)
+    assert.equal(readSchemaVersion(second), 2)
     assert.equal(migrate(second).migrated, false)
     assert.equal(second.prepare("SELECT value FROM meta WHERE key = 'probe'").get().value, 'kept')
   } finally {

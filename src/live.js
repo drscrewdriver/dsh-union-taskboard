@@ -1,6 +1,7 @@
 import { bindingsByTask, getPlanCache, listTasks, maxCursor, readEvents } from './ledger.js'
 import { STAGES } from './schema.js'
 import { classifySession } from './watch-states.js'
+import { runningSessions } from './sessions.js'
 
 function countByStage(tasks) {
   const counts = Object.fromEntries(STAGES.map(stage => [stage, 0]))
@@ -120,6 +121,7 @@ export function createLiveView(options = {}) {
   const configReader = options.configReader
   const now = options.now || Date.now
   const anchors = new Map()
+  let census = []
   let viewRev = 1
 
   function config() {
@@ -142,7 +144,10 @@ export function createLiveView(options = {}) {
     const cfg = config()
     const tasks = listTasks(db, { limit: cfg.maxCards })
     const bindingMap = bindingsByTask(db)
-    const cards = tasks.map(task => buildCard(db, task, bindingMap.get(task.id) ?? [], anchors))
+    const cards = tasks.map(task => {
+      const card = buildCard(db, task, bindingMap.get(task.id) ?? [], anchors)
+      return { ...card, archived: Number(card.archivedAt || 0) > 0 }
+    })
     return {
       viewRev,
       cursor: maxCursor(db),
@@ -183,16 +188,48 @@ export function createLiveView(options = {}) {
     }
   }
 
-  /** Anchor summary for `/state.sessions` and the header badges. */
-  function sessionSummary(mode = 'absent') {
-    return {
-      mode,
-      sessions: [...anchors.entries()].map(([sessionId, anchor]) => ({
+  /**
+   * Replace the whole-plane session census. Kept apart from `anchors`, which only
+   * holds the sessions bound to execution-zone cards: a running-but-unbound
+   * session must still reach the header.
+   */
+  function setCensus(rows) {
+    census = (Array.isArray(rows) ? rows : []).map(row => ({
+      sessionId: String((row && row.sessionId) || ''),
+      percent: number(row && row.percent),
+      staleMin: number(row && row.staleMin),
+    })).filter(row => row.sessionId)
+    return census.length
+  }
+
+  /**
+   * Anchor rows for `/state.sessions`: the census is the base, plus any session
+   * the card poller knows about (a bound session must never be missing just
+   * because the census has not ticked yet).
+   */
+  function sessionRows() {
+    const seen = new Set(census.map(row => row.sessionId))
+    const out = census.slice()
+    for (const [sessionId, anchor] of anchors.entries()) {
+      if (seen.has(sessionId)) continue
+      out.push({
         sessionId,
         percent: number(anchor && anchor.board && anchor.board.summary ? anchor.board.summary.percent : 0),
         staleMin: number(anchor && anchor.time ? anchor.time.staleMin : 0),
-      })),
+      })
     }
+    return out
+  }
+
+  /**
+   * Anchor summary for `/state.sessions` and the header badges. `running` holds
+   * sessions that are active right now but bound to no card yet — without it a
+   * busy, unbound session looked like nothing was happening on the board.
+   */
+  function sessionSummary(mode = 'absent', tasks = null) {
+    const sessions = sessionRows()
+    const cards = tasks ?? snapshot().tasks
+    return { mode, total: sessions.length, sessions, running: runningSessions({ sessions }, cards) }
   }
 
   return {
@@ -202,6 +239,7 @@ export function createLiveView(options = {}) {
     bump,
     state,
     setAnchors,
+    setCensus,
     sessionSummary,
     get anchorCount() { return anchors.size },
   }

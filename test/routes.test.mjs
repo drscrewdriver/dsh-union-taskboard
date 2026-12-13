@@ -9,7 +9,8 @@ import { createLiveView } from '../src/live.js'
 import { createStreamHub } from '../src/stream.js'
 import { createConfigReader } from '../src/config.js'
 import { importPlans, scanPlans } from '../src/plan-scan.js'
-import { createTask } from '../src/ledger.js'
+import { createTask, getTask } from '../src/ledger.js'
+import { archiveSweep, restoreCard } from '../src/archive.js'
 import { createWaiterBus } from '../src/waiter.js'
 import { propose } from '../src/proposals.js'
 
@@ -42,6 +43,16 @@ async function buildBoard() {
       hub.broadcast()
       return summary
     },
+    archiveNow: () => archiveSweep({ db: env.db, windowDays: 30 }),
+    restore: (id) => {
+      const task = live.snapshot().tasks.find(item => item.id === id || item.code === id)
+      if (!task) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
+      if (!Number(task.archivedAt || 0)) return { ok: false, error: { code: 'NOT_ARCHIVED', message: '该卡未归档' } }
+      const result = restoreCard({ db: env.db, task })
+      if (!result.ok) return { ok: false, error: { code: result.reason, message: result.reason } }
+      return { ok: true, task: getTask(env.db, id) }
+    },
+    lastArchive: () => null,
     localeDir: fileURLToPath(new URL('../locale/', import.meta.url)),
   }
   const webServer = mockWebServer()
@@ -202,7 +213,7 @@ test('/stream 首帧即快照，超限返回 503', async () => {
 test('dispose 后路由全部消失', async () => {
   const board = await buildBoard()
   try {
-    assert.equal(board.webServer.routes.size, 9)
+    assert.equal(board.webServer.routes.size, 10)
     board.dispose()
     assert.equal(board.webServer.routes.size, 0)
   } finally {
@@ -276,6 +287,63 @@ test('重连补差：/state?cursor=N 只回 N 之后的事件，且卡上带会�
     assert.equal(diff.sessions.sessions[0].sessionId, 's1')
     const unchanged = diff.tasks.find(task => task.id === first.task.id)
     assert.deepEqual(unchanged.sessions, [], '未绑定卡不得凭空出现子进度')
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('POST /archive：超窗完成卡进 .archive，/state 里带 archived 标记与上一次扫描记录', async () => {
+  const board = await buildBoard()
+  try {
+    const created = createTask(board.env.db, {
+      title: '老的完成卡',
+      objective: '目标文字足够八个字',
+      acceptance: '验收',
+      stage: 'done',
+      source: 'manual',
+      actor: 'human',
+    })
+    assert.equal(created.ok, true)
+    board.env.db.prepare('UPDATE big_task SET done_at = ? WHERE id = ?')
+      .run(Date.now() - 40 * 86_400_000, created.task.id)
+
+    const response = await callRoute(board.webServer, '/union-taskboard/archive', { method: 'POST', body: { op: 'run' } })
+    assert.equal(response.status, 200)
+    const body = response.json()
+    assert.equal(body.ok, true)
+    assert.equal(body.summary.archived.length, 1)
+    assert.equal(body.summary.archived[0].id, created.task.id)
+
+    const state = await callRoute(board.webServer, '/union-taskboard/state')
+    const card = state.json().tasks.find(item => item.id === created.task.id)
+    assert.equal(card.archived, true, '归档后投影必须带 archived 标记，否则客户端无法折叠')
+    assert.ok(card.archivedAt > 0)
+
+    const wrongMethod = await callRoute(board.webServer, '/union-taskboard/archive')
+    assert.equal(wrongMethod.status, 405)
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('POST /archive op=restore：未归档的卡 400 NOT_ARCHIVED；不存在的卡 404', async () => {
+  const board = await buildBoard()
+  try {
+    const created = createTask(board.env.db, {
+      title: '普通卡',
+      objective: '目标文字足够八个字',
+      acceptance: '验收',
+      stage: 'concept',
+      source: 'manual',
+      actor: 'human',
+    })
+    const notArchived = await callRoute(board.webServer, '/union-taskboard/archive', { method: 'POST', body: { op: 'restore', id: created.task.id } })
+    assert.equal(notArchived.status, 400)
+    assert.equal(notArchived.json().error.code, 'NOT_ARCHIVED')
+
+    const missing = await callRoute(board.webServer, '/union-taskboard/archive', { method: 'POST', body: { op: 'restore', id: 'utk_missing' } })
+    assert.equal(missing.status, 404)
+    assert.equal(missing.json().error.code, 'NOT_FOUND')
   } finally {
     board.cleanup()
   }

@@ -16,6 +16,7 @@ export const ROUTES = Object.freeze({
   locale: '/union-taskboard/locale',
   stream: '/union-taskboard/stream',
   scan: '/union-taskboard/scan',
+  archive: '/union-taskboard/archive',
   task: '/union-taskboard/task',
   proposals: '/union-taskboard/proposals',
 })
@@ -167,6 +168,7 @@ export function registerRoutes(options = {}) {
         plans: services.lastScan ? services.lastScan() : null,
         watch: services.watchRows ? services.watchRows() : [],
         sessions: services.liveSessions ? services.liveSessions() : { mode: services.anchorMode ? services.anchorMode() : 'absent', sessions: [] },
+        archive: services.lastArchive ? services.lastArchive() : null,
       })
     }
     return handler()
@@ -238,6 +240,35 @@ export function registerRoutes(options = {}) {
     if (summary && summary.ok === false) {
       return sendJson(res, summary.code === 'SQLITE_UNAVAILABLE' ? 503 : 400, { ok: false, summary })
     }
+    sendJson(res, 200, { ok: true, summary, viewRev: services.viewRev ? services.viewRev() : null })
+  })
+
+  /**
+   * Archive (or restore) aged-out done cards. `run` moves every card past the
+   * window into `<workspace>/.archive/`; `restore` puts one back under
+   * `.agents/plans/`. Both are explicit user actions, never implicit reads.
+   */
+  register(ROUTES.archive, async (req, res) => {
+    if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
+    let body
+    try {
+      body = await readJson(req)
+    } catch (error) {
+      return sendJson(res, 400, { ok: false, error: failure(error) })
+    }
+    const op = String((body && body.op) || 'run')
+    if (op === 'restore') {
+      const result = services.restore
+        ? services.restore(String((body && body.id) || ''))
+        : { ok: false, error: { code: 'NO_ARCHIVER', message: '归档不可用' } }
+      if (!result.ok) {
+        const code = (result.error && result.error.code) || 'ARCHIVE_FAILED'
+        return sendJson(res, code === 'NOT_FOUND' ? 404 : 400, { ok: false, error: result.error })
+      }
+      return sendJson(res, 200, { ok: true, task: result.task })
+    }
+    const summary = services.archiveNow ? services.archiveNow('http') : { ok: false, code: 'NO_ARCHIVER' }
+    if (summary && summary.ok === false) return sendJson(res, 503, { ok: false, summary })
     sendJson(res, 200, { ok: true, summary, viewRev: services.viewRev ? services.viewRev() : null })
   })
 

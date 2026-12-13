@@ -17,11 +17,11 @@ over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
 the progress of already-bound sessions in the execution zone; it does not move
 cards and does not write the ledger.
 
-## Status: `0.7.0-rc.0` — board with sorting, scroll rails and live anchor re-probing
+## Status: `0.7.0-rc.4` — board with sorting, scroll rails, live anchor re-probing and done-zone archiving
 
 | Shipped | Deferred to |
 | --- | --- |
-| SQLite ledger (schema V1, WAL, optimistic `revision`, append-only `event`) | — |
+| SQLite ledger (schema V2, WAL, optimistic `revision`, append-only `event`) | — |
 | `.agents/plans` scan + `tasks.md` / `checklist.md` / `spec.md` parse, `plan_cache` with `mtime` short-circuit | — |
 | Five-zone gate table as pure functions (`src/zones.js`) | — |
 | HTTP read surface: `state`, `events`, `plans`, `sessions`, `locale`, `stream` (SSE first snapshot), `scan` (POST import) | — |
@@ -29,6 +29,9 @@ cards and does not write the ledger.
 | Client: navigation row + main page (footer entry + overlay on older hosts), plan and session progress, detail drawer, SSE with 5s polling fallback | — |
 | Client: global sort selector (sequence / updated / title × asc / desc, persisted) | — |
 | Client: per-column scroll rail (drag or click-to-jump, hidden without overflow) | — |
+| Done-zone archiving: past `archiveAfterDays` (default 30) a card's plan directory moves to `<workspace>/.archive/<slug>` and the card folds into the column's archive group | — |
+| Two progress readings per card: `tasks.md` percentage next to `checklist.md` percentage, because the done gate needs both | — |
+| HTTP write surface gains `POST /archive` (`op: run` sweeps, `op: restore` puts one card back under `.agents/plans/`) | — |
 | Anchor capability re-probed on read, so a late-loaded progress-union stops reading as absent | — |
 | Plan-zone → done cross-zone drag for humans once the plan is ≥85% ticked (checklist still 100%) | — |
 | zh + en inline dictionaries, ten shipped locales, host `/locale` route | — |
@@ -52,7 +55,7 @@ in both directions. The two forms are exclusive: only one is mounted at a time.
 
 ```console
 npm pack
-dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0-rc.0.tgz
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0-rc.4.tgz
 ```
 
 Host compatibility: `engines.dsh` is `>=0.2.0-0 <0.4.0-0`, and the four

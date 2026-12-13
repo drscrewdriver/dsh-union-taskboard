@@ -2,6 +2,16 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
+function collectText(node, out = []) {
+  if (node === null || node === undefined) return out
+  if (typeof node === 'string' || typeof node === 'number') { out.push(String(node)); return out }
+  if (Array.isArray(node)) { node.forEach(child => collectText(child, out)); return out }
+  if (typeof node !== 'object') return out
+  if (node.props && node.props['data-role']) out.push(String(node.props['data-role']))
+  for (const child of node.children || []) collectText(child, out)
+  return out
+}
+
 const PACKAGE_NAME = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).name
 
 const loads = []
@@ -176,8 +186,17 @@ test('卡片同时显示计划进度与会话子进度', () => {
   const module = buildModule()
   applyClient(module)
   const { Card, planProgress } = module.__test
-  assert.deepEqual(planProgress({ ok: true, tasksTotal: 4, tasksDone: 1 }), { total: 4, done: 1, percent: 25 })
+  assert.deepEqual(
+    planProgress({ ok: true, tasksTotal: 4, tasksDone: 1 }),
+    { total: 4, done: 1, percent: 25, chkTotal: 0, chkDone: 0, checkPercent: 0 },
+  )
   assert.equal(planProgress({ ok: false, tasksTotal: 0, tasksDone: 0 }), null)
+  // 任务满勾但清单未满：进度条 100% 与清单区分开显示，不能看着像"已完成"。
+  const mixed = planProgress({ ok: true, tasksTotal: 4, tasksDone: 4, checklistTotal: 10, checklistDone: 7 })
+  assert.equal(mixed.percent, 100)
+  assert.equal(mixed.checkPercent, 70)
+  assert.equal(mixed.chkDone, 7)
+  assert.equal(mixed.chkTotal, 10)
 
   const tree = Card({
     card: {
@@ -507,4 +526,95 @@ test('R4 客户端：plan 区 ≥85% 可 skip 到完成区，其余跨区仍拒'
 
   const other = await attemptMove({ card: { id: 'UT-3', stage: 'requirements' }, toStage: 'execution', submit })
   assert.equal(other.code, 'STAGE_SKIP')
+})
+
+test('计划区卡同时显示任务百分比与清单百分比；清单未满不显示成已完成', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { Card } = module.__test
+  const texts = []
+  const walk = (node) => {
+    if (node === null || node === undefined) return
+    if (typeof node === 'string' || typeof node === 'number') { texts.push(String(node)); return }
+    if (Array.isArray(node)) { node.forEach(walk); return }
+    if (typeof node !== 'object') return
+    const className = node.props && node.props.className
+    if (className) texts.push(String(className))
+    if (node.props && node.props['data-complete']) texts.push('complete=' + node.props['data-complete'])
+    for (const child of node.children || []) walk(child)
+  }
+  walk(Card({
+    t: key => key,
+    card: {
+      id: 'utb_1',
+      code: 'UT-1',
+      stage: 'plan',
+      revision: 2,
+      title: '任务满勾但清单未满',
+      plan: { ok: true, tasksTotal: 10, tasksDone: 10, checklistTotal: 10, checklistDone: 8 },
+      sessionPercent: null,
+    },
+  }))
+  assert.ok(texts.includes('card.tasks 100%'), '任务百分比 chip 缺失：' + JSON.stringify(texts))
+  assert.ok(texts.includes('card.checklist 80%'), '清单百分比 chip 缺失：' + JSON.stringify(texts))
+  assert.ok(texts.includes('complete=false'), '清单未满时不能标 complete=true')
+})
+
+test('完成区列头给出归档折叠入口，归档卡只在展开后出现', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { Column } = module.__test
+  const archived = { id: 'utb_a', code: 'UT-2', stage: 'done', archived: true, title: '归档卡', plan: null }
+  const live = { id: 'utb_b', code: 'UT-3', stage: 'done', title: '在册卡', plan: null }
+  const render = (open) => Column({
+    stage: 'done', cards: [live], archivedCards: [archived], archivedOpen: open,
+    onToggleArchived: () => {}, t: key => key, onArchive: () => {}, onUnarchive: () => {},
+  })
+
+  const collapsed = collectText(render(false))
+  assert.ok(collapsed.includes('archive.folder 1'), '折叠按钮未带归档数：' + JSON.stringify(collapsed))
+  assert.equal(cardIds(render(false)).includes('utb_a'), false, '折叠态不应渲染归档卡')
+
+  const open = render(true)
+  assert.ok(collectText(open).includes('归档卡') === false, '卡是组件元素，标题在 Card 内渲染')
+  const ids = cardIds(open)
+  assert.ok(ids.includes('utb_a'), '展开后必须渲染归档卡：' + JSON.stringify(ids))
+  assert.ok(ids.includes('utb_b'))
+  const group = find(open, element => element.props && element.props.className === 'utb-archived-group')
+  assert.ok(group, '归档分组容器缺失')
+  assert.equal(group.props['data-zone'], 'archived')
+})
+
+/** Card ids of every card element the tree would render, in order. */
+function cardIds(node, out = []) {
+  if (!node || typeof node !== 'object') return out
+  if (Array.isArray(node)) { node.forEach(child => cardIds(child, out)); return out }
+  const card = node.props && node.props.card
+  if (card && card.id) out.push(card.id)
+  for (const child of node.children || []) cardIds(child, out)
+  return out
+}
+
+test('运行中未绑定的会话在头部有条目；绑定过的不重复出现', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { RunningStrip, shortId } = module.__test
+
+  assert.equal(RunningStrip({ running: [], t: key => key }), null, '空列表不占位')
+  assert.equal(RunningStrip({ running: null, t: key => key }), null)
+
+  const tree = RunningStrip({
+    t: key => key,
+    running: [
+      { sessionId: 'session-aaaa1111bbbb', percent: 48, staleMin: 0 },
+      { sessionId: 'sh', percent: 5, staleMin: 1 },
+    ],
+  })
+  assert.equal(tree.props['data-count'], '2')
+  const text = collectText(tree)
+  assert.ok(text.includes('running.label'))
+  assert.ok(text.includes('1111bbbb 48%'), '长 id 截末 8 位：' + JSON.stringify(text))
+  assert.ok(text.includes('sh 5%'), '短 id 原样显示')
+  assert.equal(shortId('session-aaaa1111bbbb'), '1111bbbb')
+  assert.equal(shortId('short'), 'short')
 })

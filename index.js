@@ -14,6 +14,9 @@ import { createStreamHub } from './src/stream.js'
 import { registerRoutes } from './src/routes.js'
 import { registerTools } from './src/tools.js'
 import { importPlans, scanPlans } from './src/plan-scan.js'
+import { archiveSweep, reloadTask, restoreCard } from './src/archive.js'
+import { runningSessions } from './src/sessions.js'
+import { createSessionCensus } from './src/census.js'
 
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
 
@@ -32,6 +35,8 @@ export const Config = z.object({
   proposalsEnabled: z.boolean().default(true).volatile().description('对外建议端点（0.5.0 起生效）'),
   allowModelStageMove: z.boolean().default(true).volatile().description('允许模型在过门槛后推进卡（done 仍受人工验收限制）'),
   maxCards: z.number().step(1).min(1).default(500).volatile().description('一次视图最多组装的卡数'),
+  censusIntervalMs: z.number().step(1000).min(1000).default(10000).volatile().description('会话普查间隔（毫秒）：全量读锚点列表，运行中但未绑定到卡的会话靠它显示'),
+  archiveAfterDays: z.number().step(1).min(0).default(30).volatile().description('完成区卡归档窗口（天）：超窗把计划目录挪到 <workspace>/.archive/ 并移出完成区；0 = 关闭'),
   sseMaxClients: z.number().step(1).min(0).default(8).volatile().description('SSE 并发客户端上限（需重启）'),
 })
 
@@ -80,6 +85,7 @@ export async function apply(ctx, config) {
     live: null,
     hub: null,
     poller: null,
+    census: null,
     watch: null,
     waiters: createWaiterBus(),
     anchorClient: null,
@@ -135,12 +141,56 @@ export async function apply(ctx, config) {
     if (internals.live) internals.live.bump()
     if (internals.hub) internals.hub.broadcast()
     if (internals.poller) internals.poller.refresh().catch(() => {})
-    if (internals.db) internals.waiters.wake(maxCursor(internals.db))
+    if (internals.db) {
+      try {
+        archiveNow('scan')
+      } catch (error) {
+        log('warn', '完成区归档失败', error)
+      }
+      internals.waiters.wake(maxCursor(internals.db))
+    }
     return internals.lastScan
   }
 
-  function listPlansNow() {
-    const plans = []
+  /**
+   * Move aged-out done cards to `<workspace>/.archive/`. Runs after a plan scan
+   * and on demand from the board; a zero window disables it entirely so tests
+   * and users can pin the done list.
+   * @param reason - why the sweep ran (recorded in `lastArchive`)
+   * @returns sweep summary, or `{ok:false, code}` when there is no ledger
+   */
+  function archiveNow(reason) {
+    if (!internals.db) return { ok: false, code: 'SQLITE_UNAVAILABLE' }
+    const cfg = configReader.get()
+    const summary = archiveSweep({ db: internals.db, windowDays: cfg.archiveAfterDays })
+    internals.lastArchive = { ok: true, at: Date.now(), reason, windowDays: cfg.archiveAfterDays, ...summary }
+    if (summary.archived.length > 0) {
+      if (internals.live) internals.live.bump()
+      if (internals.hub) internals.hub.broadcast()
+      if (internals.poller) internals.poller.refresh().catch(() => {})
+      internals.waiters.wake(maxCursor(internals.db))
+    }
+    return internals.lastArchive
+  }
+
+  /**
+   * Put one archived card back under `.agents/plans/` and out of the archive list.
+   * @param id - card id or `UT-<seq>`
+   * @returns `{ok, task}` or an error value
+   */
+  function restoreNow(id) {
+    if (!internals.db) return { ok: false, error: { code: 'SQLITE_UNAVAILABLE', message: '账本未打开' } }
+    const task = internals.live ? internals.live.snapshot().tasks.find(item => item.id === id || item.code === id) : null
+    if (!task) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
+    if (!Number(task.archivedAt || 0)) return { ok: false, error: { code: 'NOT_ARCHIVED', message: '该卡未归档' } }
+    const result = restoreCard({ db: internals.db, task })
+    if (!result.ok) return { ok: false, error: { code: result.reason, message: result.error || result.reason } }
+    if (internals.live) internals.live.bump()
+    if (internals.hub) internals.hub.broadcast()
+    return { ok: true, task: reloadTask(internals.db, task.id) }
+  }
+
+  function listPlansNow() {    const plans = []
     for (const workspace of workspaces()) {
       try {
         for (const plan of scanPlans(workspace)) {
@@ -161,20 +211,19 @@ export async function apply(ctx, config) {
   }
 
   async function listSessionsNow() {
-    if (!internals.anchorClient) return { mode: 'absent', sessions: [] }
+    if (!internals.anchorClient) return { mode: 'absent', sessions: [], running: [] }
     try {
       const entries = await internals.anchorClient.list()
-      return {
-        mode: internals.anchorClient.mode,
-        sessions: entries.map(entry => ({
-          sessionId: entry.sessionId,
-          percent: Number(entry.anchor?.board?.summary?.percent ?? 0) || 0,
-          staleMin: Number(entry.anchor?.time?.staleMin ?? 0) || 0,
-        })),
-      }
+      const sessions = entries.map(entry => ({
+        sessionId: entry.sessionId,
+        percent: Number(entry.anchor?.board?.summary?.percent ?? 0) || 0,
+        staleMin: Number(entry.anchor?.time?.staleMin ?? 0) || 0,
+      }))
+      const cards = internals.live ? internals.live.snapshot().tasks : []
+      return { mode: internals.anchorClient.mode, sessions, running: runningSessions({ sessions }, cards) }
     } catch (error) {
       log('warn', '读取锚点列表失败', error)
-      return { mode: internals.anchorClient.mode, sessions: [] }
+      return { mode: internals.anchorClient.mode, sessions: [], running: [] }
     }
   }
 
@@ -213,9 +262,13 @@ export async function apply(ctx, config) {
         internals.anchorClient = buildAnchorClient()
         if (internals.poller) internals.poller.setAnchorClient(internals.anchorClient)
         if (internals.watch) internals.watch.setAnchorClient(internals.anchorClient)
+        /* The census holds its own client reference; without this swap a
+           late-loaded progress-union stays invisible to the header strip. */
+        if (internals.census) internals.census.setAnchorClient(internals.anchorClient)
         if (internals.live) internals.live.bump()
         if (internals.hub) internals.hub.broadcast()
         if (internals.poller) internals.poller.refresh().catch(() => {})
+        if (internals.census) internals.census.refresh().catch(() => {})
         log('info', `锚点已就绪：${capability.mode}`)
         return true
       } catch (error) {
@@ -242,6 +295,9 @@ export async function apply(ctx, config) {
     lastScan: () => internals.lastScan,
     listSessions: listSessionsNow,
     scan: scanNow,
+    archiveNow,
+    restore: restoreNow,
+    lastArchive: () => internals.lastArchive || null,
     reprobeAnchor,
     config: () => configReader.get(),
     notifyWrite: () => {
@@ -287,7 +343,13 @@ export async function apply(ctx, config) {
     if (internals.db) {
       internals.live = createLiveView({ db: internals.db, configReader })
       internals.hub = createStreamHub({
-        getSnapshot: () => internals.live.state({ includeEvents: false, capability: internals.capability }),
+        /* The SSE snapshot must carry `sessions` too: the client replaces its
+           whole state from each frame, so a frame without it wipes the running
+           strip and the header silently loses every live session. */
+        getSnapshot: () => ({
+          ...internals.live.state({ includeEvents: false, capability: internals.capability }),
+          sessions: internals.live.sessionSummary(internals.capability.anchor.mode),
+        }),
         throttleMs: cfg.streamThrottleMs,
         maxClients: cfg.sseMaxClients,
       })
@@ -310,6 +372,21 @@ export async function apply(ctx, config) {
         anchorClient: internals.anchorClient,
       })
       internals.poller.start()
+      /* The poller stops when no execution card is bound, which used to hide a
+         running-but-unbound session entirely. The census reads the whole plane on
+         its own slow timer so the header always knows what is running. */
+      internals.census = createSessionCensus({
+        anchorClient: internals.anchorClient,
+        intervalMs: configReader.get().censusIntervalMs,
+        onCensus: (rows) => {
+          if (!internals.live) return
+          internals.live.setCensus(rows)
+          internals.live.bump()
+          if (internals.hub) internals.hub.broadcast()
+        },
+      })
+      internals.census.start()
+      internals.census.refresh().catch(() => {})
     }
 
     try {
@@ -336,6 +413,10 @@ export async function apply(ctx, config) {
       }
       disposeRoutes()
       disposeTools()
+      if (internals.census) {
+        internals.census.dispose()
+        internals.census = null
+      }
       if (internals.watch) internals.watch.dispose()
       if (internals.waiters) internals.waiters.wake(Number.MAX_SAFE_INTEGER)
       if (internals.poller) internals.poller.dispose()

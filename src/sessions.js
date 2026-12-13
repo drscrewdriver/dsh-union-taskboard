@@ -1,0 +1,52 @@
+/**
+ * Live-session projection for the board header.
+ *
+ * A session that is running but bound to no card used to be invisible: the
+ * board only drew sub-progress on cards that already had a binding, so a busy
+ * session looked like nothing was happening. This module keeps the reading
+ * pure so the client can be fed a ready-made list and the rule is assertable.
+ */
+
+/** Stale minutes under which a session counts as running (mirrors watch-states). */
+export const RUNNING_STALE_MIN = 5
+/** Header strip cap; a long tail of stale sessions is noise, not information. */
+export const RUNNING_LIMIT = 8
+
+/** Every session id already referenced by a card binding. */
+export function boundSessionIds(cards) {
+  const out = new Set()
+  for (const card of Array.isArray(cards) ? cards : []) {
+    for (const binding of Array.isArray(card && card.bindings) ? card.bindings : []) {
+      const id = String((binding && binding.sessionId) || '')
+      if (id) out.add(id)
+    }
+  }
+  return out
+}
+
+/**
+ * Sessions worth showing in the header: running (not stale/offline), not bound
+ * to any card yet, freshest and most complete first.
+ *
+ * @param summary - `{mode, sessions:[{sessionId, percent, staleMin}]}`
+ * @param cards - card projections (for the already-bound set)
+ * @param limit - cap, `RUNNING_LIMIT` by default
+ * @returns `[{sessionId, percent, staleMin, bound:false}]`
+ */
+export function runningSessions(summary, cards, limit = RUNNING_LIMIT) {
+  const sessions = summary && Array.isArray(summary.sessions) ? summary.sessions : []
+  const bound = boundSessionIds(cards)
+  const cap = Math.max(1, Number(limit) || RUNNING_LIMIT)
+  return sessions
+    .filter(session => session && session.sessionId)
+    .filter(session => Number(session.staleMin) < RUNNING_STALE_MIN)
+    .filter(session => !bound.has(String(session.sessionId)))
+    .map(session => ({
+      sessionId: String(session.sessionId),
+      percent: Math.max(0, Math.min(100, Math.round(Number(session.percent) || 0))),
+      staleMin: Math.max(0, Math.round(Number(session.staleMin) || 0)),
+      bound: false,
+    }))
+    .sort((a, b) => (b.percent - a.percent) || (a.staleMin - b.staleMin) || a.sessionId.localeCompare(b.sessionId))
+    .slice(0, cap)
+}

@@ -109,6 +109,8 @@ export function serializeTask(row) {
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
     doneAt: row.done_at === null || row.done_at === undefined ? null : Number(row.done_at),
+    archivedAt: row.archived_at === null || row.archived_at === undefined ? null : Number(row.archived_at),
+    archivedPath: row.archived_path || '',
   }
 }
 

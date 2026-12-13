@@ -53,5 +53,12 @@
   "sort.updatedAsc": "업데이트 ↑",
   "sort.updatedDesc": "업데이트 ↓",
   "sort.titleAsc": "이름 ↑",
-  "sort.titleDesc": "이름 ↓"
+  "sort.titleDesc": "이름 ↓",
+  "card.archived": "보관됨",
+  "card.tasks": "작업",
+  "card.checklist": "체크리스트",
+  "archive.folder": "보관함",
+  "archive.card": "이 카드 보관",
+  "archive.restore": "보관 해제",
+  "running.label": "실행 중 세션"
 }

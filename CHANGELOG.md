@@ -1,5 +1,78 @@
 # Changelog
 
+## 0.7.0-rc.4 (2026-12-13)
+
+### Fixed
+
+- The SSE snapshot did not carry `sessions`, while the client replaces its whole
+  state from every frame. So the first stream frame erased the running-session
+  strip that the initial `/state` read had just populated — the header went blank
+  again one tick later. The snapshot now includes `sessions`, and an assertion
+  reads the first frame and demands the anchor rows are in it.
+
+## 0.7.0-rc.3 (2026-12-13)
+
+### Fixed
+
+- The session census kept its own anchor-client reference, so the re-probe that
+  follows a late-loaded progress-union updated the poller and the execution watch
+  but left the census attached to the old (absent) client. The header strip
+  therefore stayed empty forever on hosts where progress-union loads after the
+  board. The re-probe now swaps the census client and refreshes it immediately;
+  an assertion covers the late-load path.
+
+## 0.7.0-rc.2 (2026-12-13)
+
+Same host range as `rc.1`. Two fixes on top of it:
+
+### Added
+
+- **Running-session census.** Card sub-progress only ever polled the sessions
+  bound to execution-zone cards, and stopped entirely when that set was empty —
+  so a session that was *running* but bound to no card was invisible on the
+  board. A 10 s census (`censusIntervalMs`, default 10000) reads the whole anchor
+  plane independently and feeds a header strip: every running, unbound session
+  shows its own percentage. A `setAnchorClient` swap makes a late-loaded
+  progress-union visible without a restart.
+
+### Fixed
+
+- `sessionSummary` merges the census with the bound-session anchors, so a bound
+  session is never missing while the census has not ticked yet.
+
+## 0.7.0-rc.1 (2026-12-13)
+
+Second candidate on the same host range. `0.7.0-rc.0` covered sorting, rails and
+anchor re-probing; this one adds done-zone archiving plus an explicit checklist
+reading. `latest` stays on `0.6.1` — the formal gate (host `0.3.0` re-check,
+re-pack) is still pending.
+
+### Added
+
+- **Done-zone archiving.** A card in `done` older than `archiveAfterDays`
+  (default 30, `0` disables) has its plan directory moved to
+  `<workspace>/.archive/<slug>` and is recorded in the ledger
+  (`archived_at` / `archived_path`, event `task.archived`). The board keeps the
+  card out of the live done list and folds it into a per-column archive group
+  that expands on demand; each card also carries an archive/unarchive button.
+  Manual cards without a plan directory archive flag-only, so they stop crowding
+  the list too. `POST /archive` exposes the same two operations over HTTP
+  (`op: run` sweeps, `op: restore` moves one card back under `.agents/plans/`).
+- **Checklist percentage per card.** The bar still tracks `tasks.md`, but every
+  card now shows the `checklist.md` Must/Should Pass percentage beside it,
+  flagged when incomplete. A card at 100% tasks with an unfinished checklist used
+  to look finished while the done gate would refuse it; both numbers are now
+  visible so the plan zone reads honestly.
+- Schema V2: `big_task.archived_at` and `big_task.archived_path`, with a
+  forward-only migration from V1. Existing ledgers migrate on open and keep their
+  data.
+
+### Fixed
+
+- Migration no longer re-runs the V1 DDL on every open; V1 is applied only for a
+  fresh database and V2 only below V2.
+
+
 ## 0.7.0-rc.0 (2026-12-13)
 
 Release candidate for `0.7.0`. Host range is now `>=0.2.0-0 <0.4.0-0` in

@@ -53,5 +53,12 @@
   "sort.updatedAsc": "Actualizado ↑",
   "sort.updatedDesc": "Actualizado ↓",
   "sort.titleAsc": "Nombre ↑",
-  "sort.titleDesc": "Nombre ↓"
+  "sort.titleDesc": "Nombre ↓",
+  "card.archived": "Archivada",
+  "card.tasks": "Tareas",
+  "card.checklist": "Lista",
+  "archive.folder": "Archivo",
+  "archive.card": "Archivar esta tarjeta",
+  "archive.restore": "Desarchivar",
+  "running.label": "Sesiones activas"
 }

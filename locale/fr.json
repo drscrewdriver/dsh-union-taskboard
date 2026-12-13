@@ -53,5 +53,12 @@
   "sort.updatedAsc": "Mise à jour ↑",
   "sort.updatedDesc": "Mise à jour ↓",
   "sort.titleAsc": "Nom ↑",
-  "sort.titleDesc": "Nom ↓"
+  "sort.titleDesc": "Nom ↓",
+  "card.archived": "Archivée",
+  "card.tasks": "Tâches",
+  "card.checklist": "Liste",
+  "archive.folder": "Archives",
+  "archive.card": "Archiver cette carte",
+  "archive.restore": "Désarchiver",
+  "running.label": "Sessions actives"
 }

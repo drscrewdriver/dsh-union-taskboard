@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { SCHEMA_VERSION, SCHEMA_V1_STATEMENTS } from './schema.js'
+import { SCHEMA_VERSION, SCHEMA_V1_STATEMENTS, SCHEMA_V2_STATEMENTS } from './schema.js'
 
 let sqliteModule
 
@@ -81,9 +81,14 @@ export function migrate(db) {
     for (const statement of SCHEMA_V1_STATEMENTS) db.exec(statement)
     return { version: current, migrated: false }
   }
+  // V1 is idempotent (`CREATE ... IF NOT EXISTS`); V2 adds columns, so it only
+  // ever runs for a DB that is below it.
+  const steps = []
+  if (current === 0) steps.push(...SCHEMA_V1_STATEMENTS)
+  if (current < 2) steps.push(...SCHEMA_V2_STATEMENTS)
   db.exec('BEGIN IMMEDIATE')
   try {
-    for (const statement of SCHEMA_V1_STATEMENTS) db.exec(statement)
+    for (const statement of steps) db.exec(statement)
     writeSchemaVersion(db, SCHEMA_VERSION)
     db.exec('COMMIT')
   } catch (error) {

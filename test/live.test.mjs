@@ -164,3 +164,26 @@ test('anchor 缺席降级：不报错、不轮询锚点、视图显示缺席', a
     env.cleanup()
   }
 })
+
+test('普查面：运行中但未绑定到卡的会话也能进 sessionSummary.running', async () => {
+  const env = await openTestDb()
+  try {
+    const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
+    live.setCensus([
+      { sessionId: 'running-unbound', percent: 48, staleMin: 0 },
+      { sessionId: 'stale-one', percent: 90, staleMin: 900 },
+    ])
+    const bound = createTask(env.db, { title: '执行卡', stage: 'execution', actor: 'user' })
+    assert.equal(bound.ok, true)
+    const linked = addBinding(env.db, { taskId: bound.task.id, sessionId: 'bound-session', actor: 'user' })
+    assert.equal(linked.ok, true)
+    live.setAnchors({ 'bound-session': anchorOf(70, 1) })
+
+    const summary = live.sessionSummary('service')
+    assert.deepEqual(summary.sessions.map(row => row.sessionId).sort(), ['bound-session', 'running-unbound', 'stale-one'])
+    assert.deepEqual(summary.running.map(row => row.sessionId), ['running-unbound'], '未绑定且运行中的才进 running')
+    assert.equal(summary.total, 3)
+  } finally {
+    env.cleanup()
+  }
+})

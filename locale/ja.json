@@ -53,5 +53,12 @@
   "sort.updatedAsc": "更新日時 ↑",
   "sort.updatedDesc": "更新日時 ↓",
   "sort.titleAsc": "名前 ↑",
-  "sort.titleDesc": "名前 ↓"
+  "sort.titleDesc": "名前 ↓",
+  "card.archived": "アーカイブ済み",
+  "card.tasks": "タスク",
+  "card.checklist": "チェックリスト",
+  "archive.folder": "アーカイブ",
+  "archive.card": "このカードをアーカイブ",
+  "archive.restore": "アーカイブ解除",
+  "running.label": "実行中のセッション"
 }
