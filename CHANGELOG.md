@@ -2,6 +2,8 @@
 
 ## 0.7.0-rc.4 (2026-12-13)
 
+Published to npm as `next`: `dist-tags` = `{latest: 0.6.1, next: 0.7.0-rc.4}`.
+
 ### Fixed
 
 - The SSE snapshot did not carry `sessions`, while the client replaces its whole
