@@ -29,6 +29,21 @@ cards and does not write the ledger.
 | Client: five-column overlay page + sidebar footer entry, plan progress, SSE with 5s polling fallback | session sub-progress, drag-and-drop, detail drawer |
 | zh + en dictionaries, host `/locale` route | eight more languages in `0.6.0` |
 
+## Entry: navigation row + full main page
+
+When the host declares the `sidebar.panellist` and `main` seats, the board uses the
+**plugin-page** entry: a "Task board" row in the sidebar (`order: 8`, between the
+official "Plugins" row at 0 and "Scheduled tasks" at 10) that opens a full-page
+board in the main pane. The row id, the `main` key and the panel id are all
+`union-taskboard`; closing goes through `layout.selectPanel(null)` (header "Close"
+and `Esc` share that path).
+
+When either seat is absent (older hosts) the plugin falls back to the
+`sidebar.footer.action` button + `shell.overlay` overlay. The form is decided by
+`slots.inject` seat callbacks and **never by a host version check** — the same minor
+version exposes different seats in different deployment shapes, so version tests lie
+in both directions. The two forms are exclusive: only one is mounted at a time.
+
 ## Install
 
 ```console

@@ -66,12 +66,16 @@ function buildModule() {
   })
 }
 
-function applyClient(module) {
+function applyClient(module, options = {}) {
+  const seats = options.seats === undefined ? null : new Set(options.seats)
   const slots = []
   const locales = []
   const ctx = {
     effect(fn) {
       return fn()
+    },
+    get(name) {
+      return name === 'slots' ? ctx.slots : undefined
     },
     locale: {
       register(namespace, dict) {
@@ -84,6 +88,8 @@ function applyClient(module) {
     },
     slots: {
       inject(seat, register) {
+        // Absent seats never fire, exactly like the host probe.
+        if (seats !== null && !seats.has(seat)) return () => {}
         register()
         return () => {}
       },
@@ -102,19 +108,53 @@ test('客户端 id 等于包名（改错名测试必红）', () => {
   assert.equal(loads[0].id, PACKAGE_NAME)
 })
 
-test('两个槽位均已注册且 id 稳定', () => {
+test('席位在场：注册导航行 + 主栏整页（不学参考的底栏浮层）', () => {
   const module = buildModule()
-  const { slots } = applyClient(module)
-  assert.equal(slots.length, 2)
-  const names = slots.map(entry => entry.definition.name).sort()
-  assert.deepEqual(names, ['shell.overlay', 'sidebar.footer.action'])
+  const { slots } = applyClient(module, { seats: ['sidebar.panellist', 'main'] })
+  assert.deepEqual(slots.map(entry => entry.definition.name).sort(), ['main', 'sidebar.panellist'])
+
+  const row = slots.find(entry => entry.definition.name === 'sidebar.panellist')
+  const page = slots.find(entry => entry.definition.name === 'main')
+  assert.equal(row.definition.id, 'union-taskboard')
+  assert.equal(row.definition.order, 8)
+  assert.equal(row.definition.locale, 'unionTaskboard')
+  assert.equal(typeof row.definition.label, 'function')
+  assert.equal(row.definition.label(), 'entry.title')
+  assert.equal(row.component, module.__test.TaskboardIcon, '导航行挂的就是图标组件')
+  assert.equal(row.component({ size: 18 }).type, 'svg')
+  assert.equal(row.component({ size: 18 }).props.width, 18, '图标跟随宿主给的尺寸')
+
+  assert.equal(page.definition.key, 'union-taskboard')
+  const pageElement = page.component()
+  assert.equal(pageElement.type, module.__test.Page, '整页席位挂 Page')
+  assert.equal(typeof pageElement.props.onClose, 'function', '整页需要真实关闭通道')
+  const tree = module.__test.Page(pageElement.props)
+  assert.equal(tree.props.className, 'utb-page')
+  const inner = tree.children[0]
+  assert.ok(String(inner.props.className).includes('utb-page-panel'))
+  assert.equal(inner.children[0].type, module.__test.Board, '整页仍用同一个 Board')
+
+  assert.ok(styles.some(element => element.id === 'dsh-union-taskboard-style'))
+})
+
+test('席位缺席：退回底栏按钮 + shell.overlay 浮层', () => {
+  const module = buildModule()
+  const { slots } = applyClient(module, { seats: ['shell.overlay', 'sidebar.footer.action'] })
+  assert.deepEqual(slots.map(entry => entry.definition.name).sort(), ['shell.overlay', 'sidebar.footer.action'])
   const page = slots.find(entry => entry.definition.name === 'shell.overlay')
   const navigation = slots.find(entry => entry.definition.name === 'sidebar.footer.action')
   assert.equal(page.definition.id, 'union-taskboard.page')
   assert.equal(navigation.definition.id, 'union-taskboard.navigation')
   assert.equal(typeof page.component, 'function')
   assert.equal(typeof navigation.component, 'function')
-  assert.ok(styles.some(element => element.id === 'dsh-union-taskboard-style'))
+})
+
+test('两种入口形态互斥：任一时刻只挂一套', () => {
+  const clientSource = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  assert.ok(/const PANEL_SEAT = 'sidebar\.panellist'/.test(clientSource), '导航行席位必须是 sidebar.panellist')
+  assert.ok(/const MAIN_SEAT = 'main'/.test(clientSource), '整页席位必须是 main')
+  assert.ok(/const want = rowSeat && mainSeat \? 'page' : 'overlay'/.test(clientSource), '形态选择必须由席位探测决定')
+  assert.ok(/if \(mode === want\) return/.test(clientSource), '同一形态不得重复注册')
 })
 
 test('五列看板渲染标题与卡计数', () => {
@@ -159,16 +199,21 @@ test('卡片同时显示计划进度与会话子进度', () => {
   assert.equal(code.children[0], 'UT-2')
 })
 
-test('侧栏入口按钮可打开并切换看板', () => {
+test('退路形态：底栏按钮可打开并切换浮层，图标随行字色', () => {
   const module = buildModule()
-  applyClient(module)
-  const { FooterEntry, isOpen } = module.__test
+  applyClient(module, { seats: ['shell.overlay', 'sidebar.footer.action'] })
+  const { FooterEntry, TaskboardIcon, isOpen } = module.__test
   assert.equal(isOpen(), false)
   const button = FooterEntry()
   assert.equal(button.type, 'button')
   assert.equal(button.props['aria-pressed'], 'false')
   button.props.onClick()
   assert.equal(isOpen(), true)
+
+  const icon = TaskboardIcon({})
+  assert.equal(icon.type, 'svg')
+  assert.equal(icon.props.width, 16)
+  assert.equal(icon.props.viewBox, '0 0 16 16')
 })
 
 test('卡详情抽屉：三段编辑区 + 计划选择 + 会话绑定 + 事件时间线', () => {

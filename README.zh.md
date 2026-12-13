@@ -24,6 +24,17 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 | 客户端：五列浮层页 + 侧栏入口、计划进度、SSE 断线退化为 5s 轮询 | 会话子进度、拖拽、详情抽屉 |
 | zh + en 语言包 + 宿主 `/locale` 路由 | 其余八语在 `0.6.0` |
 
+## 入口：导航行 + 主栏整页
+
+宿主声明了 `sidebar.panellist` 与 `main` 两个席位时，看板走**插件页式**入口：侧栏
+多一行「大任务板」（`order: 8`，落在官方「插件」0 与「自动化任务」10 之间），点开
+占满主栏整页。导航行 id / `main` key / 面板 id 同为 `union-taskboard`，关闭走
+`layout.selectPanel(null)`（页头「关闭」与 `Esc` 同源）。
+
+席位缺席（旧宿主）时退回 `sidebar.footer.action` 底栏按钮 + `shell.overlay` 浮层。
+形态由 `slots.inject` 的席位回调决定，**不读宿主版本号**；同一 minor 版本在不同部署
+形态下暴露的席位不同，版本判定两个方向都会说谎。两种形态互斥，任一时刻只挂一套。
+
 ## 安装
 
 ```console

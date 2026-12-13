@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.6.1 (2026-12-13)
+
+### Changed
+
+- Client entry: the board now registers into the host's plugin-page seats — a
+  `sidebar.panellist` navigation row (`id`/`order` = `union-taskboard` / 8, between
+  the official "Plugins" row at 0 and "Scheduled tasks" at 10) plus the
+  `main` full page (`key` = `union-taskboard`) — instead of only the
+  `sidebar.footer.action` button and the `shell.overlay` overlay. Closing the page
+  goes through `layout.selectPanel(null)`, shared by the header button and `Esc`.
+- The form is chosen by seat probing (`slots.inject`), never by a host version
+  check; when either seat is missing the footer button + overlay pair remains the
+  fallback and the two forms never mount at the same time.
+- `Board` takes an `onClose` prop so one board implementation serves both forms.
+
+### Validation
+
+- `npm test` → 98 tests / 98 pass / 0 fail, including the two new assertions:
+  seats present → registrations are `['main', 'sidebar.panellist']` (row component
+  renders the icon, page wraps the same `Board` with a real close channel);
+  seats absent → `['shell.overlay', 'sidebar.footer.action']`.
+
 ## 0.6.0 (2026-12-08)
 
 Promotes `0.6.0-rc.0` to latest: identical code, full frozen surface. Only

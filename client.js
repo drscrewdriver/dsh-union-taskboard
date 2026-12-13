@@ -11,6 +11,14 @@ window.__ModuleLoader__.load({
     const STYLE_ID = 'dsh-union-taskboard-style'
     const POLL_MS = 5000
 
+    /* 插件页式入口（宿主 ≥0.1.7 声明）：导航行 id / main key / 面板 id 同值。
+       order 8 落在官方「插件」(0) 与「自动化任务」(10) 之间，避开已占用的
+       0 / 2 / 5 / 6 / 7 / 10 / 20（插件、连接器、搜索索引、会话管理、记忆库、自动化任务、上下文洞察）。 */
+    const PANEL_ID = 'union-taskboard'
+    const ENTRY_ORDER = 8
+    const PANEL_SEAT = 'sidebar.panellist'
+    const MAIN_SEAT = 'main'
+
     /* Dictionaries mirror locale/zh.json and locale/en.json ; test/locale.test.mjs
        fails when they drift. The host route /union-taskboard/locale serves the
        same files for non-client consumers. */
@@ -166,6 +174,8 @@ window.__ModuleLoader__.load({
       '.utb-foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(127,127,127,.18);font-size:11px;opacity:.72;flex-wrap:wrap}',
       '.utb-err{color:#b23b3b}',
       '.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}',
+      '.utb-page{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}',
+      '.utb-page-panel{flex:1 1 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;box-shadow:none;background:transparent}',
       '.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}',
       '.utb-card[data-dragging="true"]{opacity:.55}',
       '.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}',
@@ -440,7 +450,8 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Board({ t }) {
+    function Board({ t, onClose }) {
+      const close = typeof onClose === 'function' ? onClose : () => setBoardOpen(false)
       const [state, setState] = useState(null)
       const [error, setError] = useState(null)
       const [offline, setOffline] = useState(false)
@@ -616,7 +627,7 @@ window.__ModuleLoader__.load({
           plansFound === null ? null : h('span', { className: 'utb-badge' }, t('page.plansFound') + ' ' + plansFound),
           h('button', { type: 'button', className: 'utb-btn', onClick: scan, disabled: scanning }, scanning ? t('page.scanning') : t('page.scan')),
           h('button', { type: 'button', className: 'utb-btn', onClick: load }, t('page.refresh')),
-          h('button', { type: 'button', className: 'utb-btn', onClick: () => setBoardOpen(false) }, t('page.close')),
+          h('button', { type: 'button', className: 'utb-btn', onClick: close }, t('page.close')),
         ),
         state === null
           ? h('div', { className: 'utb-body' }, h('div', { className: 'utb-empty' }, t('page.loading')))
@@ -651,7 +662,26 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Page() {
+    /* 主栏整页形态（`main` 席位）：看板占满主栏，关闭走 layout.selectPanel(null)。
+       与浮层形态共用 Board —— 区别只在容器与关闭通道，不复制看板逻辑。 */
+    function Page({ onClose }) {
+      const fallbackClose = useCallback(() => setBoardOpen(false), [])
+      const close = typeof onClose === 'function' ? onClose : fallbackClose
+      useEffect(() => {
+        if (typeof window === 'undefined') return undefined
+        const onKey = (event) => {
+          if (event && event.key === 'Escape') close()
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+      }, [close])
+      return h('div', { className: 'utb-page' },
+        h('div', { className: 'utb-panel utb-page-panel' },
+          h(Board, { t: translate, onClose: close })))
+    }
+
+    /* 浮层形态（旧宿主 / 席位缺席时的退路）：`sidebar.footer.action` 按钮切换。 */
+    function OverlayPage() {
       const open = useBoardOpen()
       useEffect(() => {
         if (!open || typeof window === 'undefined') return undefined
@@ -682,11 +712,30 @@ window.__ModuleLoader__.load({
       }, h('span', { 'aria-hidden': 'true' }, '\u25a4'))
     }
 
+    /* 导航行图标（`sidebar.panellist` 席位只渲染组件 + label 选项）：
+       五列看板轮廓，随行字色，不写死颜色。 */
+    function TaskboardIcon({ size }) {
+      const edge = size === undefined ? 16 : size
+      return h('svg', {
+        width: edge,
+        height: edge,
+        viewBox: '0 0 16 16',
+        fill: 'none',
+        'aria-hidden': 'true',
+      },
+        h('rect', { x: 1.6, y: 2.6, width: 12.8, height: 10.8, rx: 2, stroke: 'currentColor', strokeWidth: 1.4 }),
+        h('path', { d: 'M4.4 5.6v5', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }),
+        h('path', { d: 'M8 5.6v5', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }),
+        h('path', { d: 'M11.6 5.6v2.6', stroke: 'currentColor', strokeWidth: 1.2, strokeLinecap: 'round' }),
+      )
+    }
+
     /* Render seam for test/client-materialize.test.mjs: the host ignores extra
        module keys, and these let the suite assert real element trees without a
        DOM renderer. */
     const __test = {
-      Board, Column, Card, Detail, Page, FooterEntry, planProgress, fetchState, LOCALES, STAGES,
+      Board, Column, Card, Detail, Page, OverlayPage, FooterEntry, TaskboardIcon,
+      planProgress, fetchState, LOCALES, STAGES,
       canAdvance, attemptMove, missingText, submitWrite,
       isOpen: () => boardOpen,
       setBoardOpen,
@@ -717,20 +766,110 @@ window.__ModuleLoader__.load({
         }
         ensureStyle()
 
-        safeEffect('page', () => ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-          name: 'shell.overlay',
-          id: 'union-taskboard.page',
-          order: 40,
-          locale: NS,
-        }, Page)))
+        /* 入口形态由**席位探测**决定，不判宿主版本（同一版本不同部署形态暴露的席位不同）：
+           宿主声明了 `sidebar.panellist` 导航行 + `main` 整页两个席位 → 注册「插件页式」入口
+           （与 dsh-search-index 同款：行 id/key = PANEL_ID，点行由宿主调 layout.selectPanel）；
+           席位缺席 → 退回 `sidebar.footer.action` + `shell.overlay` 浮层。
+           两个席位都在 apply 期挂、都在 effect 里撤；后到/消失时就地切换，不双注册。 */
+        safeEffect('entry', () => {
+          const slots = ctx.get('slots')
+          if (slots === undefined || typeof slots.inject !== 'function') return () => {}
 
-        safeEffect('navigation', () => ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
-          name: 'sidebar.footer.action',
-          id: 'union-taskboard.navigation',
-          order: 40,
-          label: () => translate('entry.title'),
-          locale: NS,
-        }, FooterEntry)))
+          let rowSeat = false
+          let mainSeat = false
+          let wired = false
+          let mode = null
+          let teardown = null
+
+          const closePage = () => {
+            try {
+              const layout = ctx.get('layout')
+              if (layout && typeof layout.selectPanel === 'function') layout.selectPanel(null)
+            } catch {
+              // Navigation belongs to the host; a refused close is not ours to repair.
+            }
+          }
+
+          const mountPage = () => {
+            // 导航行的组件就是图标本身：宿主经 `sidebar.panel.icon` 工厂槽把
+            // `{size, active}` 透传进来（官方「自动化任务」同款写法）。
+            const row = slots.inject(PANEL_SEAT, () => slots.register({
+              name: PANEL_SEAT,
+              id: PANEL_ID,
+              order: ENTRY_ORDER,
+              label: () => translate('entry.title'),
+              locale: NS,
+            }, TaskboardIcon))
+            const page = slots.inject(MAIN_SEAT, () => slots.register({
+              name: MAIN_SEAT,
+              key: PANEL_ID,
+              locale: NS,
+            }, () => h(Page, { onClose: closePage })))
+            return () => { page(); row() }
+          }
+
+          const mountOverlay = () => {
+            const overlay = slots.inject('shell.overlay', () => slots.register({
+              name: 'shell.overlay',
+              id: 'union-taskboard.page',
+              order: 40,
+              locale: NS,
+            }, OverlayPage))
+            const footer = slots.inject('sidebar.footer.action', () => slots.register({
+              name: 'sidebar.footer.action',
+              id: 'union-taskboard.navigation',
+              order: 40,
+              label: () => translate('entry.title'),
+              locale: NS,
+            }, FooterEntry))
+            return () => { footer(); overlay() }
+          }
+
+          const sync = () => {
+            if (!wired) return
+            const want = rowSeat && mainSeat ? 'page' : 'overlay'
+            if (mode === want) return
+            if (teardown !== null) {
+              const off = teardown
+              teardown = null
+              off()
+            }
+            mode = want
+            teardown = want === 'page' ? mountPage() : mountOverlay()
+          }
+
+          const onSeat = () => { if (wired) sync() }
+
+          const offRowSeat = slots.inject(PANEL_SEAT, () => {
+            rowSeat = true
+            onSeat()
+            return () => {
+              rowSeat = false
+              onSeat()
+            }
+          })
+          const offMainSeat = slots.inject(MAIN_SEAT, () => {
+            mainSeat = true
+            onSeat()
+            return () => {
+              mainSeat = false
+              onSeat()
+            }
+          })
+          wired = true
+          sync()
+
+          return () => {
+            wired = false
+            try { offRowSeat() } catch { /* seat already gone */ }
+            try { offMainSeat() } catch { /* seat already gone */ }
+            if (teardown !== null) {
+              const off = teardown
+              teardown = null
+              off()
+            }
+          }
+        })
       },
     }
   },
