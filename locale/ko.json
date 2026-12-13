@@ -60,5 +60,10 @@
   "archive.folder": "보관함",
   "archive.card": "이 카드 보관",
   "archive.restore": "보관 해제",
-  "running.label": "실행 중 세션"
+  "running.label": "실행 중 세션",
+  "exec.title": "실행 중 세션",
+  "exec.todos": "할 일",
+  "exec.eta": "예상",
+  "exec.bound": "연결됨",
+  "exec.unbound": "미연결"
 }

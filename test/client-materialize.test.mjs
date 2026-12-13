@@ -618,3 +618,64 @@ test('运行中未绑定的会话在头部有条目；绑定过的不重复出�
   assert.equal(shortId('session-aaaa1111bbbb'), '1111bbbb')
   assert.equal(shortId('short'), 'short')
 })
+
+test('执行区道：有读数就渲染行，空列表不占位；绑定/未绑定各有徽标', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { LiveLane } = module.__test
+
+  assert.equal(LiveLane({ lane: [], t: key => key }), null)
+  assert.equal(LiveLane({ lane: null, t: key => key }), null)
+
+  const tree = LiveLane({
+    t: key => key,
+    lane: [
+      { sessionId: 'session-live1234', percent: 61, done: 11, total: 18, todoDone: 3, todoTotal: 9, staleMin: 0, etaMin: 4, state: 'running', objective: '完成计划', step: 'task_7: 实现', bound: true },
+      { sessionId: 'session-open5678', percent: 12, done: 1, total: 4, todoDone: 0, todoTotal: 0, staleMin: 1, etaMin: null, state: 'stale', objective: '', step: '', bound: false },
+    ],
+  })
+  assert.equal(tree.props['data-count'], '2')
+  const text = collectText(tree)
+  assert.ok(text.includes('exec.title'), '道有标题')
+  assert.ok(text.includes('61%'), '第一行带百分比')
+  assert.ok(text.includes('exec.todos 3/9'), '待办读数在行里')
+  assert.ok(text.includes('exec.bound'), '绑定的有徽标')
+  assert.ok(text.includes('exec.unbound'), '未绑定的有徽标')
+  assert.ok(text.includes('card.state.running') && text.includes('card.state.stale'), '状态徽标随行')
+  assert.ok(text.includes('task_7: 实现'), '当前步展示')
+
+  const rows = []
+  const walk = node => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach(walk)
+    if (node.props && node.props['data-session']) rows.push(node.props)
+    for (const child of node.children || []) walk(child)
+  }
+  walk(tree)
+  assert.equal(rows.length, 2)
+  assert.equal(rows[0]['data-state'], 'running')
+  assert.equal(rows[1]['data-percent'], '12')
+})
+
+test('执行区列把实时道放在卡列表之前，其他区没有道', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { Column } = module.__test
+  /* Function components are elements until React renders them; expand them
+     here so the assertion sees what a browser would. */
+  const render = node => {
+    if (!node || typeof node !== 'object') return node
+    if (Array.isArray(node)) return node.map(render)
+    if (typeof node.type === 'function') return render(node.type({ ...node.props, children: node.children }))
+    return { ...node, children: (node.children || []).map(render) }
+  }
+
+  const lane = [{ sessionId: 'session-live9999', percent: 50, done: 1, total: 2, state: 'running', bound: false }]
+  const execution = render(Column({ stage: 'execution', cards: [], lane, t: key => key }))
+  const text = collectText(execution)
+  assert.ok(text.includes('exec.title'), '执行区渲染实时道：' + JSON.stringify(text))
+  assert.ok(text.includes('50%'))
+
+  const plan = render(Column({ stage: 'plan', cards: [], t: key => key }))
+  assert.ok(!collectText(plan).includes('exec.title'), '计划区不受影响')
+})

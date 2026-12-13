@@ -60,5 +60,10 @@
   "archive.folder": "Archive",
   "archive.card": "Archive this card",
   "archive.restore": "Unarchive",
-  "running.label": "Running sessions"
+  "running.label": "Running sessions",
+  "exec.title": "Live sessions",
+  "exec.todos": "Todos",
+  "exec.eta": "ETA",
+  "exec.bound": "Bound",
+  "exec.unbound": "Unbound"
 }

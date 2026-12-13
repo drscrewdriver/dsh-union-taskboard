@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CENSUS_INTERVAL_MS, createSessionCensus } from '../src/census.js'
+import { CENSUS_INTERVAL_MS, censusRow, createSessionCensus } from '../src/census.js'
 
 function fakeTimers() {
   const scheduled = []
@@ -54,9 +54,9 @@ test('census：读出 sessionId/percent/staleMin，丢掉没有 id 的行', asyn
     onCensus: rows => seen.push(rows),
   })
   assert.deepEqual(await census.refresh(), { polled: true, sessions: 2 })
-  assert.deepEqual(seen[0], [
-    { sessionId: 's1', percent: 48, staleMin: 0 },
-    { sessionId: 's2', percent: 0, staleMin: 0 },
+  assert.deepEqual(seen[0].map(row => [row.sessionId, row.percent, row.staleMin, row.state]), [
+    ['s1', 48, 0, 'running'],
+    ['s2', 0, 0, 'offline'],
   ])
 })
 
@@ -68,5 +68,56 @@ test('census：setAnchorClient 换客户端后立刻读新面（晚加载的 pro
 
   census.setAnchorClient({ mode: 'service', list: async () => [{ sessionId: 'late', anchor: { board: { summary: { percent: 7 } } } }] })
   await census.refresh()
-  assert.deepEqual(seen[1], [{ sessionId: 'late', percent: 7, staleMin: 0 }])
+  assert.deepEqual(seen[1].map(row => [row.sessionId, row.percent]), [['late', 7]])
+})
+
+test('censusRow：一个锚点 → 一行执行区可用的读数（含状态/计划/待办/当前步）', () => {
+  const row = censusRow('s1', {
+    board: { enabled: true, summary: { percent: 61, done: 11, total: 18 }, inFlight: [{ title: 'task_7: 实现' }], segment: { objective: '完成计划' } },
+    time: { staleMin: 1, etaMin: 4, todoDone: 3, todoTotal: 9 },
+  })
+  assert.equal(row.sessionId, 's1')
+  assert.equal(row.percent, 61)
+  assert.equal(row.done, 11)
+  assert.equal(row.total, 18)
+  assert.equal(row.todoDone, 3)
+  assert.equal(row.todoTotal, 9)
+  assert.equal(row.state, 'running')
+  assert.equal(row.plan, true)
+  assert.equal(row.objective, '完成计划')
+  assert.equal(row.step, 'task_7: 实现')
+
+  assert.equal(censusRow('s2', null).state, 'offline', '没有锚点即离线')
+  assert.equal(censusRow('s3', { board: { enabled: false, summary: {} }, time: { staleMin: 40 } }).state, 'offline', '≥30 分钟优先判离线')
+  assert.equal(censusRow('s4', { board: { summary: { done: 5, total: 5 } }, time: { staleMin: 9 } }).state, 'finished')
+  assert.equal(censusRow('s5', { board: { summary: { percent: 10 } }, time: { staleMin: 12 } }).state, 'stale')
+})
+
+test('census：service 模式下订阅已知会话，锚点一跳就立刻重读（不等 10s 定时器）', async () => {
+  const seen = []
+  const listeners = new Map()
+  const timers = fakeTimers()
+  let percent = 10
+  const census = createSessionCensus({
+    anchorClient: {
+      mode: 'service',
+      subscribe: (fn, sessionId) => { listeners.set(sessionId, fn); return () => listeners.delete(sessionId) },
+      list: async () => [{ sessionId: 's1', anchor: { board: { summary: { percent } }, time: { staleMin: 0 } } }],
+    },
+    onCensus: rows => seen.push(rows),
+    setIntervalImpl: timers.setIntervalImpl,
+    clearIntervalImpl: timers.clearIntervalImpl,
+  })
+  census.start()
+  await census.refresh()
+  assert.equal(census.subscribed, 1, '已知会话被订阅')
+  assert.equal(seen[seen.length - 1][0].percent, 10)
+
+  percent = 42
+  listeners.get('s1')()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(seen[seen.length - 1][0].percent, 42, '锚点 tick 立刻反映，而不是等下一个 10s 周期')
+
+  census.dispose()
+  assert.equal(census.subscribed, 0, 'dispose 退订干净')
 })

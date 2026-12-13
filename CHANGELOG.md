@@ -1,3 +1,24 @@
+## 0.7.0-rc.5 (2026-12-13)
+
+The execution zone stopped being a parking lot for cards: it now shows *who is
+running* and at what progress, refreshed at the progress plane's own cadence
+instead of on a 10 s poll.
+
+- `/state.execution.sessions` — an execution-zone live lane: every session that
+  carries a plan (an anchor with a task total) appears whether or not a card is
+  bound to it, plus every bound session; offline sessions drop out, ordering is
+  stale then percent then id. Each row carries percent, tasks done/total, todo
+  done/total, ETA, state, the current in-flight step and the bound card id.
+- The session census now **subscribes** to the anchor plane when it is an
+  in-process service: one anchor tick re-reads the census immediately, so the
+  lane follows `progress_update` in real time. The 10 s interval stays as the
+  fallback for the HTTP mode.
+- The execution column renders the lane above its cards, with running / stale /
+  finished tinting and bound / unbound badges; five new locale keys added to
+  all ten dictionaries so `check:locales` stays green.
+
+`npm test`: 138 tests, 0 failures.
+
 # Changelog
 
 ## 0.7.0-rc.4 (2026-12-13)

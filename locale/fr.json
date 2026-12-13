@@ -60,5 +60,10 @@
   "archive.folder": "Archives",
   "archive.card": "Archiver cette carte",
   "archive.restore": "Désarchiver",
-  "running.label": "Sessions actives"
+  "running.label": "Sessions actives",
+  "exec.title": "Sessions actives",
+  "exec.todos": "À faire",
+  "exec.eta": "ETA",
+  "exec.bound": "Liée",
+  "exec.unbound": "Non liée"
 }

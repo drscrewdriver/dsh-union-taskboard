@@ -60,5 +60,10 @@
   "archive.folder": "归档",
   "archive.card": "归档此卡",
   "archive.restore": "取消归档",
-  "running.label": "运行中会话"
+  "running.label": "运行中会话",
+  "exec.title": "执行中会话",
+  "exec.todos": "待办",
+  "exec.eta": "预计",
+  "exec.bound": "已绑定",
+  "exec.unbound": "未绑定"
 }

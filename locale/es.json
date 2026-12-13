@@ -60,5 +60,10 @@
   "archive.folder": "Archivo",
   "archive.card": "Archivar esta tarjeta",
   "archive.restore": "Desarchivar",
-  "running.label": "Sesiones activas"
+  "running.label": "Sesiones activas",
+  "exec.title": "Sesiones activas",
+  "exec.todos": "Pendientes",
+  "exec.eta": "ETA",
+  "exec.bound": "Vinculada",
+  "exec.unbound": "Sin vincular"
 }

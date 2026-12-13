@@ -60,5 +60,10 @@
   "archive.folder": "Архив",
   "archive.card": "Архивировать карточку",
   "archive.restore": "Вернуть из архива",
-  "running.label": "Активные сеансы"
+  "running.label": "Активные сеансы",
+  "exec.title": "Активные сессии",
+  "exec.todos": "Задачи",
+  "exec.eta": "Оценка",
+  "exec.bound": "Связана",
+  "exec.unbound": "Не связана"
 }

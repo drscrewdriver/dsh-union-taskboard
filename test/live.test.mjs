@@ -187,3 +187,49 @@ test('普查面：运行中但未绑定到卡的会话也能进 sessionSummary.r
     env.cleanup()
   }
 })
+
+test('执行区实时道：带计划的运行中会话即使没绑定卡也进道，绑定的带上卡 id', async () => {
+  const env = await openTestDb()
+  try {
+    const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
+    live.setCensus([
+      { sessionId: 'plan-unbound', percent: 61, done: 11, total: 18, todoDone: 3, todoTotal: 9, staleMin: 1, etaMin: 4, state: 'running', plan: true, objective: '完成计划', step: 'task_7: 实现' },
+      { sessionId: 'bound-session', percent: 20, done: 2, total: 10, staleMin: 2, state: 'running', plan: true },
+      { sessionId: 'idle-no-plan', percent: 0, staleMin: 0, state: 'running', plan: false },
+      { sessionId: 'gone', percent: 90, staleMin: 40, state: 'offline', plan: true },
+    ])
+    const card = createTask(env.db, { title: '执行卡', stage: 'execution', actor: 'user' })
+    assert.equal(card.ok, true)
+    addBinding(env.db, { taskId: card.task.id, sessionId: 'bound-session', actor: 'user' })
+
+    const lane = live.executionLane()
+    const ids = lane.map(row => row.sessionId).sort()
+    assert.deepEqual(ids, ['bound-session', 'plan-unbound'], '无计划且未绑定的不进道，离线的不进道')
+    const unboundRow = lane.find(row => row.sessionId === 'plan-unbound')
+    assert.equal(unboundRow.bound, false)
+    assert.equal(unboundRow.cardId, null)
+    assert.equal(unboundRow.percent, 61)
+    assert.equal(unboundRow.todoDone, 3)
+    assert.equal(unboundRow.step, 'task_7: 实现')
+    const boundRow = lane.find(row => row.sessionId === 'bound-session')
+    assert.equal(boundRow.bound, true)
+    assert.equal(boundRow.cardId, card.task.id, '绑定了就有卡 id 可跳转')
+    assert.equal(boundRow.stage, 'execution')
+  } finally {
+    env.cleanup()
+  }
+})
+
+test('/state 带 execution.sessions，执行区道随 /state 一并下发', async () => {
+  const env = await openTestDb()
+  try {
+    const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
+    live.setCensus([{ sessionId: 'live-one', percent: 33, done: 3, total: 9, staleMin: 0, state: 'running', plan: true }])
+    const state = live.state({ includeEvents: false, capability: null })
+    assert.equal(Array.isArray(state.execution.sessions), true)
+    assert.deepEqual(state.execution.sessions.map(row => row.sessionId), ['live-one'])
+    assert.equal(state.execution.sessions[0].percent, 33)
+  } finally {
+    env.cleanup()
+  }
+})

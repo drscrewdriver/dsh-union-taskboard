@@ -181,6 +181,7 @@ export function createLiveView(options = {}) {
       cursor: snapshotValue.cursor,
       tasks: snapshotValue.tasks,
       counts: snapshotValue.counts,
+      execution: { sessions: executionLane(snapshotValue.tasks) },
       events,
       generatedAt: snapshotValue.generatedAt,
       capability: params.capability ?? null,
@@ -197,9 +198,64 @@ export function createLiveView(options = {}) {
     census = (Array.isArray(rows) ? rows : []).map(row => ({
       sessionId: String((row && row.sessionId) || ''),
       percent: number(row && row.percent),
+      done: number(row && row.done),
+      total: number(row && row.total),
+      todoDone: number(row && row.todoDone),
+      todoTotal: number(row && row.todoTotal),
       staleMin: number(row && row.staleMin),
+      etaMin: row && row.etaMin !== undefined && row.etaMin !== null ? number(row.etaMin) : null,
+      state: String((row && row.state) || 'offline'),
+      plan: row && row.plan === true,
+      objective: String((row && row.objective) || ''),
+      step: String((row && row.step) || ''),
     })).filter(row => row.sessionId)
     return census.length
+  }
+
+  /**
+   * The execution-zone live lane: every session that carries a plan (an anchor
+   * with a task total) whether or not a card is bound to it, plus every session
+   * a card is bound to. A plan-backed session used to be visible only after it
+   * was dragged into the execution zone, so a plan running in the plan zone read
+   * as idle. Ordering is stable and never depends on map iteration.
+   *
+   * @param tasks - card projections, for the `cardId` back-reference
+   * @returns `[{sessionId, percent, ..., cardId, bound}]`
+   */
+  function executionLane(tasks = null) {
+    const cards = Array.isArray(tasks) ? tasks : snapshot().tasks
+    const bySession = new Map()
+    for (const card of cards) {
+      for (const binding of Array.isArray(card.bindings) ? card.bindings : []) {
+        const id = String(binding.sessionId || '')
+        if (id) bySession.set(id, { cardId: card.id, stage: card.stage })
+      }
+    }
+    const rows = new Map(sessionRows().map(row => [row.sessionId, row]))
+    const out = []
+    for (const [sessionId, row] of rows) {
+      const binding = bySession.get(sessionId) || null
+      const planBacked = row.plan === true || number(row.total) > 0
+      if (!planBacked && !binding) continue
+      if (row.state === 'offline') continue
+      out.push({
+        sessionId,
+        percent: Math.max(0, Math.min(100, Math.round(number(row.percent)))),
+        done: number(row.done),
+        total: number(row.total),
+        todoDone: number(row.todoDone),
+        todoTotal: number(row.todoTotal),
+        staleMin: number(row.staleMin),
+        etaMin: row.etaMin === undefined ? null : row.etaMin,
+        state: String(row.state || 'offline'),
+        objective: String(row.objective || ''),
+        step: String(row.step || ''),
+        cardId: binding ? String(binding.cardId) : null,
+        bound: Boolean(binding),
+        stage: binding ? String(binding.stage) : null,
+      })
+    }
+    return out.sort((a, b) => (a.staleMin - b.staleMin) || (b.percent - a.percent) || a.sessionId.localeCompare(b.sessionId))
   }
 
   /**
@@ -212,10 +268,22 @@ export function createLiveView(options = {}) {
     const out = census.slice()
     for (const [sessionId, anchor] of anchors.entries()) {
       if (seen.has(sessionId)) continue
+      const summary = (anchor && anchor.board && anchor.board.summary) || {}
+      const time = (anchor && anchor.time) || {}
+      const inFlight = Array.isArray(anchor?.board?.inFlight) ? anchor.board.inFlight[0] : null
       out.push({
         sessionId,
-        percent: number(anchor && anchor.board && anchor.board.summary ? anchor.board.summary.percent : 0),
-        staleMin: number(anchor && anchor.time ? anchor.time.staleMin : 0),
+        percent: number(summary.percent),
+        done: number(summary.done),
+        total: number(summary.total),
+        todoDone: number(time.todoDone),
+        todoTotal: number(time.todoTotal),
+        staleMin: number(time.staleMin),
+        etaMin: time.etaMin === undefined || time.etaMin === null ? null : number(time.etaMin),
+        state: classifySession(anchor),
+        plan: Boolean(anchor && anchor.board && anchor.board.enabled) && number(summary.total) > 0,
+        objective: String(anchor?.board?.segment?.objective || ''),
+        step: inFlight ? String(inFlight.title || '') : '',
       })
     }
     return out
@@ -241,6 +309,7 @@ export function createLiveView(options = {}) {
     setAnchors,
     setCensus,
     sessionSummary,
+    executionLane,
     get anchorCount() { return anchors.size },
   }
 }

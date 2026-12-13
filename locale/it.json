@@ -60,5 +60,10 @@
   "archive.folder": "Archivio",
   "archive.card": "Archivia questa scheda",
   "archive.restore": "Annulla archiviazione",
-  "running.label": "Sessioni attive"
+  "running.label": "Sessioni attive",
+  "exec.title": "Sessioni attive",
+  "exec.todos": "Da fare",
+  "exec.eta": "ETA",
+  "exec.bound": "Collegata",
+  "exec.unbound": "Non collegata"
 }

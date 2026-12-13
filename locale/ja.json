@@ -60,5 +60,10 @@
   "archive.folder": "アーカイブ",
   "archive.card": "このカードをアーカイブ",
   "archive.restore": "アーカイブ解除",
-  "running.label": "実行中のセッション"
+  "running.label": "実行中のセッション",
+  "exec.title": "実行中のセッション",
+  "exec.todos": "ToDo",
+  "exec.eta": "見込み",
+  "exec.bound": "紐付け済み",
+  "exec.unbound": "未紐付け"
 }
