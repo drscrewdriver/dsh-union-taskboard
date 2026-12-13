@@ -184,6 +184,26 @@ test('已 service 时 /state 不重探：getOrigin 零新增调用', async () =>
   }
 })
 
+test('重探 in-flight 去重：并发 /state 只探一次', async () => {
+  const restoreEnv = clearAnchorEnv()
+  const dataDir = tempDir('utb-dedupe-')
+  const host = mockHost({ agents: [] })
+  try {
+    await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: false })
+    const before = host.webServer.stats.originCalls
+    await Promise.all([
+      callRoute(host.webServer, '/union-taskboard/state'),
+      callRoute(host.webServer, '/union-taskboard/state'),
+    ])
+    const probes = host.webServer.stats.originCalls - before
+    assert.equal(probes, 1, 'two concurrent reads must share one in-flight probe, got ' + probes)
+  } finally {
+    host.disposeAll()
+    restoreEnv()
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
 test('anchorBaseUrl：显式 env > DSH_WEB_URL > DSH_WEB_PORT > getOrigin > 空串', () => {
   const restoreEnv = clearAnchorEnv()
   const ctx = { webServer: { getOrigin: () => 'http://127.0.0.1:7549' } }
