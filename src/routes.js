@@ -147,6 +147,18 @@ export function registerRoutes(options = {}) {
         const before = readEvents(services.db ? services.db() : null, { since: cursor.value, limit: 1 })
         if (before.length === 0) await services.waitFor(cursor.value, waitMs.value)
       }
+      // The anchor plane can appear after this plugin loaded, so a read is the
+      // one moment worth re-probing: the board repaints right after it anyway.
+      if (services.reprobeAnchor && services.capability) {
+        const capability = services.capability()
+        if (capability && capability.anchor && capability.anchor.mode === 'absent') {
+          try {
+            await services.reprobeAnchor()
+          } catch {
+            // A failed probe must never fail the state read.
+          }
+        }
+      }
       const payload = live.state({ cursor: cursor.value, limit: limit.value, capability: services.capability ? services.capability() : null })
       sendJson(res, 200, {
         ...payload,

@@ -46,5 +46,12 @@
   "card.state.running": "Running",
   "card.state.stale": "Stale",
   "card.state.offline": "Offline",
-  "card.state.finished": "Finished"
+  "card.state.finished": "Finished",
+  "sort.label": "Sort",
+  "sort.seqAsc": "Sequence ↑",
+  "sort.seqDesc": "Sequence ↓",
+  "sort.updatedAsc": "Updated ↑",
+  "sort.updatedDesc": "Updated ↓",
+  "sort.titleAsc": "Name ↑",
+  "sort.titleDesc": "Name ↓"
 }

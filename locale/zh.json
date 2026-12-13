@@ -46,5 +46,12 @@
   "card.state.running": "运行中",
   "card.state.stale": "停滞",
   "card.state.offline": "离线",
-  "card.state.finished": "已完成"
+  "card.state.finished": "已完成",
+  "sort.label": "排序",
+  "sort.seqAsc": "编号 ↑",
+  "sort.seqDesc": "编号 ↓",
+  "sort.updatedAsc": "更新时间 ↑",
+  "sort.updatedDesc": "更新时间 ↓",
+  "sort.titleAsc": "名称 ↑",
+  "sort.titleDesc": "名称 ↓"
 }

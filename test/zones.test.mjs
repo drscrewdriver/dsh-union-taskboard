@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkGate, checkModelAuthority, isAdjacentForward, nextStage } from '../src/zones.js'
+import { DONE_PROGRESS_THRESHOLD, checkGate, checkModelAuthority, isAdjacentForward, nextStage, planRatio } from '../src/zones.js'
 
 const READY_FOR_REQUIREMENTS = {
   stage: 'concept',
@@ -115,4 +115,57 @@ test('跳区与回退：无 force 拒绝；force 仅人可用', () => {
   const backward = checkGate({ ...card, stage: 'plan' }, 'concept', { actor: 'user' })
   assert.equal(backward.ok, false)
   assert.equal(backward.code, 'STAGE_BACKWARD')
+})
+
+const PLAN_85 = { ok: true, tasksTotal: 20, tasksDone: 17, checklistTotal: 2, checklistDone: 2 }
+const PLAN_80 = { ok: true, tasksTotal: 20, tasksDone: 16, checklistTotal: 2, checklistDone: 2 }
+const PLAN_85_CHECKLIST_OPEN = { ok: true, tasksTotal: 20, tasksDone: 18, checklistTotal: 3, checklistDone: 2 }
+const PLAN_CARD = { ...READY_FOR_REQUIREMENTS, stage: 'plan', source: 'plan', planSlug: 'demo', planRoot: '/plans/demo' }
+
+test('R4：人 + 计划进度 ≥85% 允许 plan→done，结果带 relaxed', () => {
+  const result = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: PLAN_85 })
+  assert.equal(result.ok, true)
+  assert.equal(result.relaxed, true)
+  assert.deepEqual(result.missing, [])
+})
+
+test('R4：<85% 拒；checklist Must Pass 未满时即使 ≥85% 也拒', () => {
+  // Below the threshold the skip is not relaxed at all: plain STAGE_SKIP.
+  const low = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: PLAN_80 })
+  assert.equal(low.ok, false)
+  assert.equal(low.code, 'STAGE_SKIP')
+  assert.equal(low.relaxed, undefined)
+
+  const checklist = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: PLAN_85_CHECKLIST_OPEN })
+  assert.equal(checklist.ok, false)
+  assert.deepEqual(checklist.missing.map(item => item.field), ['checklist.md'])
+})
+
+test('R4：模型跨区仍拒；手工卡与 execution→done 不放松', () => {
+  const model = checkGate(PLAN_CARD, 'done', { actor: 'model', planCache: PLAN_85 })
+  assert.equal(model.ok, false)
+  assert.equal(model.code, 'STAGE_SKIP')
+
+  const manual = { ...READY_FOR_REQUIREMENTS, stage: 'plan', source: 'manual' }
+  const manualSkip = checkGate(manual, 'done', { actor: 'user', planCache: PLAN_CACHE_OK })
+  assert.equal(manualSkip.ok, false)
+  assert.equal(manualSkip.code, 'STAGE_SKIP')
+
+  const execution = { ...PLAN_CARD, stage: 'execution' }
+  const strict = checkGate(execution, 'done', { actor: 'user', planCache: PLAN_80 })
+  assert.equal(strict.ok, false)
+  assert.deepEqual(strict.missing.map(item => item.field), ['tasks.md'])
+  assert.equal(strict.relaxed, undefined)
+
+  // Full progress keeps the original strict path with no relaxing marker.
+  const full = checkGate(execution, 'done', { actor: 'user', planCache: PLAN_CACHE_OK })
+  assert.equal(full.ok, true)
+  assert.equal(full.relaxed, undefined)
+})
+
+test('R4：planRatio 与阈值常量', () => {
+  assert.equal(planRatio({ tasksTotal: 20, tasksDone: 17 }), 0.85)
+  assert.equal(planRatio({ tasksTotal: 0, tasksDone: 0 }), 0)
+  assert.equal(planRatio(null), 0)
+  assert.equal(DONE_PROGRESS_THRESHOLD, 0.85)
 })

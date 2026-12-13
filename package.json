@@ -1,6 +1,6 @@
 {
   "name": "dsh-union-taskboard",
-  "version": "0.6.1",
+  "version": "0.7.0-rc.0",
   "type": "module",
   "description": "Large-task board for DSH: five zones (concept → requirements → plan → execution → done), SQLite as the assignment authority, plan import from .agents/plans, live session sub-progress from progressAnchor. Read-only monitoring view; it is not a watcher.",
   "license": "MIT",
@@ -13,10 +13,10 @@
     "@deepseek-ai/schemastery": "~3.18.4"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-client-locale": ">=0.2.0-0 <0.3.0-0",
-    "@deepseek-ai/dsh-client-ui-layout": ">=0.2.0-0 <0.3.0-0",
-    "@deepseek-ai/dsh-client-ui-sidebar": ">=0.2.0-0 <0.3.0-0",
-    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.0-0 <0.3.0-0"
+    "@deepseek-ai/dsh-client-locale": ">=0.2.0-0 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-layout": ">=0.2.0-0 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-sidebar": ">=0.2.0-0 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.0-0 <0.4.0-0"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-client-locale": { "optional": true },
@@ -50,7 +50,7 @@
   },
   "engines": {
     "node": ">=22.19.0",
-    "dsh": ">=0.2.0-0 <0.3.0-0"
+    "dsh": ">=0.2.0-0 <0.4.0-0"
   },
   "dsh": {
     "bundle": {

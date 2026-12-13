@@ -24,11 +24,23 @@ export async function openTestDb() {
   }
 }
 
-/** Minimal webServer.register surface that keeps handlers addressable. */
-export function mockWebServer() {
+/**
+ * Minimal webServer.register surface that keeps handlers addressable.
+ * `getOrigin` is optional host surface: when `origin` is given it answers like a
+ * real server and counts calls, which lets tests prove a re-probe did (or did
+ * not) happen.
+ */
+export function mockWebServer(options = {}) {
   const routes = new Map()
+  const origin = options.origin === undefined ? '' : String(options.origin)
+  const stats = { originCalls: 0 }
   return {
     routes,
+    stats,
+    getOrigin() {
+      stats.originCalls += 1
+      return origin
+    },
     register({ kind, path: routePath, handler }) {
       routes.set(routePath, { kind, handler })
       return () => routes.delete(routePath)
@@ -104,16 +116,19 @@ export function mockHost(options = {}) {
       }
     },
   }
-  const webServer = mockWebServer()
+  const webServer = mockWebServer({ origin: options.origin })
   const effects = []
-  const anchor = options.anchor ?? null
+  let anchor = options.anchor ?? null
   const agents = options.agents ?? []
   const ctx = {
     tools,
     webServer,
     get(name) {
       if (name === 'agents') return { list: () => agents }
+      // The anchor service is resolved through `get`, so it can be swapped at
+      // runtime — that is exactly the late-load ordering we need to test.
       if (name === 'progressAnchor') return anchor
+      if (name === 'webServer') return webServer
       return null
     },
     effect(fn) {
@@ -127,6 +142,11 @@ export function mockHost(options = {}) {
     tools,
     webServer,
     effects,
+    /** Install (or remove, with `null`) the progress-union anchor service. */
+    setAnchor(next) {
+      anchor = next ?? null
+      return anchor
+    },
     disposeAll() {
       for (const dispose of effects.splice(0, effects.length)) {
         try {

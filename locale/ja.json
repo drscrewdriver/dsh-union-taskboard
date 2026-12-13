@@ -46,5 +46,12 @@
   "card.state.running": "実行中",
   "card.state.stale": "停滞",
   "card.state.offline": "オフライン",
-  "card.state.finished": "完了"
+  "card.state.finished": "完了",
+  "sort.label": "並び替え",
+  "sort.seqAsc": "番号 ↑",
+  "sort.seqDesc": "番号 ↓",
+  "sort.updatedAsc": "更新日時 ↑",
+  "sort.updatedDesc": "更新日時 ↓",
+  "sort.titleAsc": "名前 ↑",
+  "sort.titleDesc": "名前 ↓"
 }

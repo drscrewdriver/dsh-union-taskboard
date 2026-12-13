@@ -2,7 +2,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import z from '@deepseek-ai/schemastery'
 import { createConfigReader } from './src/config.js'
-import { probeCapabilities } from './src/capability.js'
+import { probeAnchor, probeCapabilities } from './src/capability.js'
 import { closeDb, openDb } from './src/db.js'
 import { createAnchorClient } from './src/anchor-client.js'
 import { createLiveView, createProgressPoller } from './src/live.js'
@@ -35,13 +35,35 @@ export const Config = z.object({
   sseMaxClients: z.number().step(1).min(0).default(8).volatile().description('SSE 并发客户端上限（需重启）'),
 })
 
-function anchorBaseUrl() {
+/**
+ * Base URL for the anchor HTTP fallback.
+ *
+ * Order: explicit env → `DSH_WEB_URL` → `DSH_WEB_PORT` → the host web server's
+ * own origin. The origin matters on hosts that start the web server from code
+ * instead of stamping the environment, which is exactly the shape where
+ * "progress-union is working but the board says absent" used to happen.
+ *
+ * @param ctx - host context (`webServer` injected, `ctx.get` or direct property)
+ * @returns origin string, or `''` when nothing is known
+ */
+export function anchorBaseUrl(ctx) {
   const explicit = process.env.DSH_UNION_TASKBOARD_ANCHOR_BASE
   if (explicit) return explicit
   const url = process.env.DSH_WEB_URL
   if (url) return url
   const port = process.env.DSH_WEB_PORT
-  return port ? `http://127.0.0.1:${port}` : ''
+  if (port) return `http://127.0.0.1:${port}`
+  try {
+    const direct = ctx && ctx.webServer
+    const server = direct || (ctx && typeof ctx.get === 'function' ? ctx.get('webServer') : null)
+    if (server && typeof server.getOrigin === 'function') {
+      const origin = server.getOrigin()
+      if (origin && typeof origin === 'string') return origin
+    }
+  } catch {
+    // `getOrigin` is optional host surface; absence degrades to no base URL.
+  }
+  return ''
 }
 
 /**
@@ -156,6 +178,59 @@ export async function apply(ctx, config) {
     }
   }
 
+  function buildAnchorClient() {
+    return createAnchorClient({
+      ctx,
+      baseUrl: anchorBaseUrl(ctx),
+      mode: internals.capability.anchor.mode,
+    })
+  }
+
+  let anchorReprobe = null
+
+  /**
+   * Re-probe the anchor plane on demand.
+   *
+   * The host may load `progressUnion`'s anchor service *after* this plugin, in
+   * which case the apply-time probe says `absent` forever and the board claims
+   * "not detected" while progress-union is busy. Re-probing is therefore driven
+   * by reads (`/state`), not by a timer: no clock, no window, deterministic in
+   * tests, and zero I/O when there is nothing to look for.
+   *
+   * Only `mode === 'absent'` triggers work; concurrent callers share one
+   * in-flight probe so a burst of `/state` requests cannot stack probes.
+   *
+   * @returns `true` when a client was rebuilt and injected
+   */
+  async function reprobeAnchor() {
+    if (internals.capability.anchor.mode !== 'absent') return false
+    if (anchorReprobe) return anchorReprobe
+    const run = (async () => {
+      try {
+        const capability = await probeAnchor(ctx, { baseUrl: anchorBaseUrl(ctx) })
+        if (!capability || capability.mode === 'absent') return false
+        internals.capability = { ...internals.capability, anchor: capability, at: Date.now() }
+        internals.anchorClient = buildAnchorClient()
+        if (internals.poller) internals.poller.setAnchorClient(internals.anchorClient)
+        if (internals.watch) internals.watch.setAnchorClient(internals.anchorClient)
+        if (internals.live) internals.live.bump()
+        if (internals.hub) internals.hub.broadcast()
+        if (internals.poller) internals.poller.refresh().catch(() => {})
+        log('info', `锚点已就绪：${capability.mode}`)
+        return true
+      } catch (error) {
+        log('warn', '锚点重探失败', error)
+        return false
+      }
+    })()
+    anchorReprobe = run
+    try {
+      return await run
+    } finally {
+      if (anchorReprobe === run) anchorReprobe = null
+    }
+  }
+
   const services = {
     db: () => internals.db,
     live: () => internals.live,
@@ -167,6 +242,7 @@ export async function apply(ctx, config) {
     lastScan: () => internals.lastScan,
     listSessions: listSessionsNow,
     scan: scanNow,
+    reprobeAnchor,
     config: () => configReader.get(),
     notifyWrite: () => {
       if (internals.live) internals.live.bump()
@@ -189,7 +265,7 @@ export async function apply(ctx, config) {
 
   try {
     const cfg = configReader.get()
-    internals.capability = await probeCapabilities(ctx, { baseUrl: anchorBaseUrl() })
+    internals.capability = await probeCapabilities(ctx, { baseUrl: anchorBaseUrl(ctx) })
 
     if (internals.capability.sqlite.ok) {
       try {
@@ -206,7 +282,7 @@ export async function apply(ctx, config) {
       log('warn', 'node:sqlite 不可用，看板降级')
     }
 
-    internals.anchorClient = createAnchorClient({ ctx, baseUrl: anchorBaseUrl(), mode: internals.capability.anchor.mode })
+    internals.anchorClient = buildAnchorClient()
 
     if (internals.db) {
       internals.live = createLiveView({ db: internals.db, configReader })

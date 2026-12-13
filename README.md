@@ -17,17 +17,21 @@ over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
 the progress of already-bound sessions in the execution zone; it does not move
 cards and does not write the ledger.
 
-## Status: `0.1.0-rc.0` — read-only board
+## Status: `0.7.0-rc.0` — board with sorting, scroll rails and live anchor re-probing
 
 | Shipped | Deferred to |
 | --- | --- |
 | SQLite ledger (schema V1, WAL, optimistic `revision`, append-only `event`) | — |
 | `.agents/plans` scan + `tasks.md` / `checklist.md` / `spec.md` parse, `plan_cache` with `mtime` short-circuit | — |
-| Five-zone gate table as pure functions (`src/zones.js`) | write routes/tools in `0.2.0` |
-| HTTP read surface: `state`, `events`, `plans`, `sessions`, `locale`, `stream` (SSE first snapshot), `scan` (POST import) | `proposals` in `0.5.0` |
-| Tools `union_taskboard_list` / `union_taskboard_get` | `create`/`update`/`link`/`watch` in `0.2.0`–`0.5.0` |
-| Client: five-column overlay page + sidebar footer entry, plan progress, SSE with 5s polling fallback | session sub-progress, drag-and-drop, detail drawer |
-| zh + en dictionaries, host `/locale` route | eight more languages in `0.6.0` |
+| Five-zone gate table as pure functions (`src/zones.js`) | — |
+| HTTP read surface: `state`, `events`, `plans`, `sessions`, `locale`, `stream` (SSE first snapshot), `scan` (POST import) | — |
+| Tools `union_taskboard_list` / `union_taskboard_get` / `create` / `update` / `link` / `watch` | — |
+| Client: navigation row + main page (footer entry + overlay on older hosts), plan and session progress, detail drawer, SSE with 5s polling fallback | — |
+| Client: global sort selector (sequence / updated / title × asc / desc, persisted) | — |
+| Client: per-column scroll rail (drag or click-to-jump, hidden without overflow) | — |
+| Anchor capability re-probed on read, so a late-loaded progress-union stops reading as absent | — |
+| Plan-zone → done cross-zone drag for humans once the plan is ≥85% ticked (checklist still 100%) | — |
+| zh + en inline dictionaries, ten shipped locales, host `/locale` route | — |
 
 ## Entry: navigation row + full main page
 
@@ -48,8 +52,12 @@ in both directions. The two forms are exclusive: only one is mounted at a time.
 
 ```console
 npm pack
-dsh plugin --profile <name> add ./dsh-union-taskboard-0.1.0-rc.0.tgz
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0-rc.0.tgz
 ```
+
+Host compatibility: `engines.dsh` is `>=0.2.0-0 <0.4.0-0`, and the four
+optional `@deepseek-ai/dsh-client-*` peers carry the same string — the plugin
+installs on the `0.3.0-rc.1` host line as well as on `0.2.x`.
 
 The board state lives in `$DSH_HOME/union-taskboard/board.sqlite` (WAL). Two
 host processes sharing `$DSH_HOME` can both read it; writes use short

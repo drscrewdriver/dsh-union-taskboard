@@ -46,5 +46,12 @@
   "card.state.running": "Выполняется",
   "card.state.stale": "Приостановлено",
   "card.state.offline": "Офлайн",
-  "card.state.finished": "Готово"
+  "card.state.finished": "Готово",
+  "sort.label": "Сортировка",
+  "sort.seqAsc": "Номер ↑",
+  "sort.seqDesc": "Номер ↓",
+  "sort.updatedAsc": "Обновлено ↑",
+  "sort.updatedDesc": "Обновлено ↓",
+  "sort.titleAsc": "Имя ↑",
+  "sort.titleDesc": "Имя ↓"
 }

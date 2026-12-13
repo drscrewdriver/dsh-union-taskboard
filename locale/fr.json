@@ -46,5 +46,12 @@
   "card.state.running": "En cours",
   "card.state.stale": "En veille",
   "card.state.offline": "Hors ligne",
-  "card.state.finished": "Terminé"
+  "card.state.finished": "Terminé",
+  "sort.label": "Tri",
+  "sort.seqAsc": "Numéro ↑",
+  "sort.seqDesc": "Numéro ↓",
+  "sort.updatedAsc": "Mise à jour ↑",
+  "sort.updatedDesc": "Mise à jour ↓",
+  "sort.titleAsc": "Nom ↑",
+  "sort.titleDesc": "Nom ↓"
 }

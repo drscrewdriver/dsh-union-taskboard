@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.7.0-rc.0 (2026-12-13)
+
+Release candidate for `0.7.0`. Host range is now `>=0.2.0-0 <0.4.0-0` in
+`engines.dsh` and in all four optional `@deepseek-ai/dsh-client-*` peers, so the
+same package installs on the `0.3.0-rc.1` line as well as on `0.2.x`. Floor is
+unchanged.
+
+### Added
+
+- **Global sort selector** in the board header: default (sequence), updated time
+  and title, ascending or descending, applied to all five columns. The choice is
+  persisted in `localStorage` under `dsh-union-taskboard:sort:v1`; title ordering
+  uses a Chinese collation and equal keys fall back to sequence.
+- **Per-column scroll rail**: a thin draggable thumb that mirrors `scrollTop`,
+  supports click-to-jump, and hides itself when the column does not overflow.
+  Thumb geometry and pointer→`scrollTop` mapping are pure functions.
+- **Plan-zone → done cross-zone drag (R4)**: a *human* may drag a plan card
+  straight into `done` once its plan is at least 85% ticked. The `checklist.md`
+  Must Pass gate still requires 100%, the model still gets `STAGE_SKIP`, and
+  `execution → done` keeps its 100% rule.
+
+### Fixed
+
+- The board no longer reports "progress-union not detected" when that service
+  loads after this plugin. The anchor capability is re-probed on read (`/state`)
+  while it is `absent`, with in-flight de-duplication; a hit updates the
+  capability, rebuilds the anchor client, re-injects it into the poller and the
+  execution watch, and repaints. The HTTP fallback base URL also falls back to
+  `webServer.getOrigin()` when no environment variable is set.
+
+### Validation
+
+- `npm test` → 112 tests / 112 pass / 0 fail (file-size gate: `client.js` 988
+  lines; locale gate: 10 files × 55 keys).
+- Gate check on a real host: packed tarball added to the `0.3.0-rc.1` farm cell
+  returns `added` with no "incompatible with this host" and no plugin-blocked
+  entry.
+- Install smoke on the `0.3.0-rc.1` farm cell (packed tarball, real browser):
+  header sort switches from `seq:asc` to `title:desc` and keeps that value
+  across a reload (`localStorage` = `{"mode":"title","dir":"desc"}`); the plan
+  column with 20 cards shows `data-visible="true"` on its rail, a 70 px thumb
+  drag maps to `scrollTop` 172 and setting `scrollTop` moves the thumb; the
+  capability reads `anchor: {ok: true, mode: "service"}` so no
+  "progress-union not detected" badge is rendered; dragging the 18/20 plan card
+  onto `done` highlights it as `data-drop="skip"` and records
+  `stage.moved {from: "plan", to: "done", actor: "user", forced: false}`, while a
+  12/20 card gets no skip target.
+
 ## 0.6.1 (2026-12-13)
 
 ### Changed

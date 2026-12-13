@@ -24,104 +24,34 @@ window.__ModuleLoader__.load({
        same files for non-client consumers. */
     const LOCALES = {
       zh: {
-        "entry.title": "大任务板",
-        "page.title": "大任务板",
-        "page.subtitle": "概念 → 需求 → 计划 → 执行 → 完成",
-        "page.close": "关闭",
-        "page.refresh": "刷新",
-        "page.scan": "重新扫描计划目录",
-        "page.scanning": "扫描中…",
-        "page.offline": "离线（SSE 断开，5s 轮询）",
-        "page.online": "实时",
-        "page.loading": "加载中…",
-        "page.empty": "暂无卡片",
-        "page.revision": "视图版本",
-        "page.capability.sqliteMissing": "SQLite 不可用：账本降级",
-        "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用",
-        "page.plansFound": "已发现计划",
-        "zone.concept": "概念区",
-        "zone.requirements": "需求区",
-        "zone.plan": "计划区",
-        "zone.execution": "执行区",
-        "zone.done": "完成区",
-        "card.planProgress": "计划进度",
-        "card.currentPhase": "当前阶段",
-        "card.noPlan": "无计划文件",
-        "card.sessions": "会话",
-        "card.source.plan": "导入",
-        "card.source.manual": "手工",
-        "card.source.model": "模型",
-        "card.next": "下一步",
-        "card.updated": "更新于",
-        "card.bindings": "绑定",
-        "detail.objective": "目标",
-        "detail.requirements": "需求",
-        "detail.acceptance": "验收",
-        "detail.plan": "计划目录",
-        "detail.noPlan": "不绑定计划",
-        "detail.sessions": "会话绑定",
-        "detail.none": "暂无",
-        "detail.bind": "绑定",
-        "detail.unbind": "解绑",
-        "detail.timeline": "事件时间线",
-        "detail.save": "保存",
-        "detail.saved": "已保存",
-        "toast.rejected": "被拒绝：",
-        "toast.notAdjacent": "只能拖到相邻的下一区",
-        "card.state.running": "运行中",
-        "card.state.stale": "停滞",
-        "card.state.offline": "离线",
-        "card.state.finished": "已完成"
+        "entry.title": "大任务板", "page.title": "大任务板", "page.subtitle": "概念 → 需求 → 计划 → 执行 → 完成", "page.close": "关闭",
+        "page.refresh": "刷新", "page.scan": "重新扫描计划目录", "page.scanning": "扫描中…", "page.offline": "离线（SSE 断开，5s 轮询）",
+        "page.online": "实时", "page.loading": "加载中…", "page.empty": "暂无卡片", "page.revision": "视图版本",
+        "page.capability.sqliteMissing": "SQLite 不可用：账本降级", "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用", "page.plansFound": "已发现计划", "zone.concept": "概念区",
+        "zone.requirements": "需求区", "zone.plan": "计划区", "zone.execution": "执行区", "zone.done": "完成区",
+        "card.planProgress": "计划进度", "card.currentPhase": "当前阶段", "card.noPlan": "无计划文件", "card.sessions": "会话",
+        "card.source.plan": "导入", "card.source.manual": "手工", "card.source.model": "模型", "card.next": "下一步",
+        "card.updated": "更新于", "card.bindings": "绑定", "detail.objective": "目标", "detail.requirements": "需求",
+        "detail.acceptance": "验收", "detail.plan": "计划目录", "detail.noPlan": "不绑定计划", "detail.sessions": "会话绑定",
+        "detail.none": "暂无", "detail.bind": "绑定", "detail.unbind": "解绑", "detail.timeline": "事件时间线",
+        "detail.save": "保存", "detail.saved": "已保存", "toast.rejected": "被拒绝：", "toast.notAdjacent": "只能拖到相邻的下一区",
+        "card.state.running": "运行中", "card.state.stale": "停滞", "card.state.offline": "离线", "card.state.finished": "已完成",
+        "sort.label": "排序", "sort.seqAsc": "编号 ↑", "sort.seqDesc": "编号 ↓", "sort.updatedAsc": "更新时间 ↑", "sort.updatedDesc": "更新时间 ↓", "sort.titleAsc": "名称 ↑", "sort.titleDesc": "名称 ↓",
       },
       en: {
-        "entry.title": "Task board",
-        "page.title": "Task board",
-        "page.subtitle": "Concept → Requirements → Plan → Execution → Done",
-        "page.close": "Close",
-        "page.refresh": "Refresh",
-        "page.scan": "Rescan plan directories",
-        "page.scanning": "Scanning…",
-        "page.offline": "Offline (SSE down, 5s polling)",
-        "page.online": "Live",
-        "page.loading": "Loading…",
-        "page.empty": "No cards yet",
-        "page.revision": "View revision",
-        "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded",
-        "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable",
-        "page.plansFound": "Plans found",
-        "zone.concept": "Concept",
-        "zone.requirements": "Requirements",
-        "zone.plan": "Plan",
-        "zone.execution": "Execution",
-        "zone.done": "Done",
-        "card.planProgress": "Plan progress",
-        "card.currentPhase": "Current phase",
-        "card.noPlan": "No plan file",
-        "card.sessions": "Sessions",
-        "card.source.plan": "Imported",
-        "card.source.manual": "Manual",
-        "card.source.model": "Model",
-        "card.next": "Next",
-        "card.updated": "Updated",
-        "card.bindings": "Bindings",
-        "detail.objective": "Objective",
-        "detail.requirements": "Requirements",
-        "detail.acceptance": "Acceptance",
-        "detail.plan": "Plan directory",
-        "detail.noPlan": "No plan",
-        "detail.sessions": "Session bindings",
-        "detail.none": "None yet",
-        "detail.bind": "Bind",
-        "detail.unbind": "Unbind",
-        "detail.timeline": "Event timeline",
-        "detail.save": "Save",
-        "detail.saved": "Saved",
-        "toast.rejected": "Rejected:",
-        "toast.notAdjacent": "only the next adjacent zone accepts a drop",
-        "card.state.running": "Running",
-        "card.state.stale": "Stale",
-        "card.state.offline": "Offline",
-        "card.state.finished": "Finished"
+        "entry.title": "Task board", "page.title": "Task board", "page.subtitle": "Concept → Requirements → Plan → Execution → Done", "page.close": "Close",
+        "page.refresh": "Refresh", "page.scan": "Rescan plan directories", "page.scanning": "Scanning…", "page.offline": "Offline (SSE down, 5s polling)",
+        "page.online": "Live", "page.loading": "Loading…", "page.empty": "No cards yet", "page.revision": "View revision",
+        "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded", "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable", "page.plansFound": "Plans found", "zone.concept": "Concept",
+        "zone.requirements": "Requirements", "zone.plan": "Plan", "zone.execution": "Execution", "zone.done": "Done",
+        "card.planProgress": "Plan progress", "card.currentPhase": "Current phase", "card.noPlan": "No plan file", "card.sessions": "Sessions",
+        "card.source.plan": "Imported", "card.source.manual": "Manual", "card.source.model": "Model", "card.next": "Next",
+        "card.updated": "Updated", "card.bindings": "Bindings", "detail.objective": "Objective", "detail.requirements": "Requirements",
+        "detail.acceptance": "Acceptance", "detail.plan": "Plan directory", "detail.noPlan": "No plan", "detail.sessions": "Session bindings",
+        "detail.none": "None yet", "detail.bind": "Bind", "detail.unbind": "Unbind", "detail.timeline": "Event timeline",
+        "detail.save": "Save", "detail.saved": "Saved", "toast.rejected": "Rejected:", "toast.notAdjacent": "only the next adjacent zone accepts a drop",
+        "card.state.running": "Running", "card.state.stale": "Stale", "card.state.offline": "Offline", "card.state.finished": "Finished",
+        "sort.label": "Sort", "sort.seqAsc": "Sequence ↑", "sort.seqDesc": "Sequence ↓", "sort.updatedAsc": "Updated ↑", "sort.updatedDesc": "Updated ↓", "sort.titleAsc": "Name ↑", "sort.titleDesc": "Name ↓",
       },
     }
 
@@ -146,48 +76,7 @@ window.__ModuleLoader__.load({
     }
 
     const CSS = [
-      '.utb-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:stretch;justify-content:center;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}',
-      '.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden;position:relative}',
-      '.utb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(127,127,127,.22);flex-wrap:wrap}',
-      '.utb-title{font-size:15px;font-weight:650}',
-      '.utb-sub{font-size:12px;opacity:.62}',
-      '.utb-spacer{flex:1}',
-      '.utb-btn{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}',
-      '.utb-btn[disabled]{opacity:.5;cursor:default}',
-      '.utb-badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(127,127,127,.3)}',
-      '.utb-badge.on{color:#0a7f4b;border-color:rgba(10,127,75,.5)}',
-      '.utb-badge.off{color:#a55200;border-color:rgba(165,82,0,.5)}',
-      '.utb-body{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px;overflow:auto}',
-      '.utb-col{display:flex;flex-direction:column;min-width:0;background:rgba(127,127,127,.06);border-radius:10px;overflow:hidden}',
-      '.utb-col-head{display:flex;align-items:center;gap:6px;padding:9px 10px;font-size:12px;font-weight:600;border-bottom:1px solid rgba(127,127,127,.16)}',
-      '.utb-col-count{margin-left:auto;font-weight:500;opacity:.6}',
-      '.utb-col-body{display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;min-height:64px}',
-      '.utb-empty{font-size:11px;opacity:.5;padding:6px 4px}',
-      '.utb-card{background:var(--dsw-alias-surface,#fff);border:1px solid rgba(127,127,127,.2);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px}',
-      '.utb-card-top{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.7}',
-      '.utb-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}',
-      '.utb-card-title{font-size:12.5px;line-height:1.35;font-weight:560;word-break:break-word}',
-      '.utb-bar{height:5px;border-radius:999px;background:rgba(127,127,127,.24);overflow:hidden}',
-      '.utb-bar-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e)}',
-      '.utb-meta{display:flex;align-items:center;gap:6px;font-size:10.5px;opacity:.72;flex-wrap:wrap}',
-      '.utb-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(127,127,127,.14)}',
-      '.utb-foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(127,127,127,.18);font-size:11px;opacity:.72;flex-wrap:wrap}',
-      '.utb-err{color:#b23b3b}',
-      '.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}',
-      '.utb-page{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}',
-      '.utb-page-panel{flex:1 1 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;box-shadow:none;background:transparent}',
-      '.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}',
-      '.utb-card[data-dragging="true"]{opacity:.55}',
-      '.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}',
-      '.utb-toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);max-width:min(680px,90%);padding:9px 12px;border-radius:10px;background:#2b1d1d;color:#ffd9d4;border:1px solid rgba(178,59,59,.6);font-size:12px;z-index:3}',
-      '.utb-detail{position:absolute;inset:0;display:flex;background:rgba(8,10,14,.35);z-index:2}',
-      '.utb-drawer{margin-left:auto;width:min(520px,100%);height:100%;overflow:auto;background:var(--dsw-alias-surface,#fff);border-left:1px solid rgba(127,127,127,.25);padding:14px;display:flex;flex-direction:column;gap:12px}',
-      '.utb-drawer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}',
-      '.utb-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px}',
-      '.utb-field textarea,.utb-field select{font:inherit;font-size:12px;padding:6px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}',
-      '.utb-timeline{display:flex;flex-direction:column;gap:4px;font-size:11px;max-height:180px;overflow:auto}',
-      '.utb-timeline-row{display:flex;gap:8px;opacity:.82}',
-      '@media (max-width:860px){.utb-body{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+      '.utb-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:stretch;justify-content:center;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden;position:relative}.utb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(127,127,127,.22);flex-wrap:wrap}.utb-title{font-size:15px;font-weight:650}.utb-sub{font-size:12px;opacity:.62}.utb-spacer{flex:1}.utb-btn{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}.utb-btn[disabled]{opacity:.5;cursor:default}.utb-badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(127,127,127,.3)}.utb-badge.on{color:#0a7f4b;border-color:rgba(10,127,75,.5)}.utb-badge.off{color:#a55200;border-color:rgba(165,82,0,.5)}.utb-body{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px;overflow:auto}.utb-col{display:flex;flex-direction:column;min-width:0;background:rgba(127,127,127,.06);border-radius:10px;overflow:hidden}.utb-col-head{display:flex;align-items:center;gap:6px;padding:9px 10px;font-size:12px;font-weight:600;border-bottom:1px solid rgba(127,127,127,.16)}.utb-col-count{margin-left:auto;font-weight:500;opacity:.6}.utb-col-body{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;min-height:64px;scrollbar-width:none}.utb-col-scroll{position:relative;display:flex;flex:1;min-height:0}.utb-rail{position:absolute;top:4px;right:3px;bottom:4px;width:8px;border-radius:999px;opacity:0;transition:opacity .15s ease;touch-action:none}.utb-col-scroll:hover .utb-rail[data-visible="true"]{opacity:1}.utb-rail[data-visible="false"]{display:none}.utb-rail-thumb{position:absolute;left:1px;right:1px;border-radius:999px;background:rgba(127,127,127,.5);cursor:grab}.utb-sort{display:inline-flex;align-items:center;gap:6px}.utb-select{font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-empty{font-size:11px;opacity:.5;padding:6px 4px}.utb-card{background:var(--dsw-alias-surface,#fff);border:1px solid rgba(127,127,127,.2);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px}.utb-card-top{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.7}.utb-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.utb-card-title{font-size:12.5px;line-height:1.35;font-weight:560;word-break:break-word}.utb-bar{height:5px;border-radius:999px;background:rgba(127,127,127,.24);overflow:hidden}.utb-bar-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e)}.utb-meta{display:flex;align-items:center;gap:6px;font-size:10.5px;opacity:.72;flex-wrap:wrap}.utb-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(127,127,127,.14)}.utb-foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(127,127,127,.18);font-size:11px;opacity:.72;flex-wrap:wrap}.utb-err{color:#b23b3b}.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}.utb-page{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}.utb-page-panel{flex:1 1 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;box-shadow:none;background:transparent}.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}.utb-card[data-dragging="true"]{opacity:.55}.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}.utb-col[data-drop="skip"]{outline:2px dashed rgba(34,197,94,.6);outline-offset:-2px}.utb-toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);max-width:min(680px,90%);padding:9px 12px;border-radius:10px;background:#2b1d1d;color:#ffd9d4;border:1px solid rgba(178,59,59,.6);font-size:12px;z-index:3}.utb-detail{position:absolute;inset:0;display:flex;background:rgba(8,10,14,.35);z-index:2}.utb-drawer{margin-left:auto;width:min(520px,100%);height:100%;overflow:auto;background:var(--dsw-alias-surface,#fff);border-left:1px solid rgba(127,127,127,.25);padding:14px;display:flex;flex-direction:column;gap:12px}.utb-drawer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.utb-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px}.utb-field textarea,.utb-field select{font:inherit;font-size:12px;padding:6px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-timeline{display:flex;flex-direction:column;gap:4px;font-size:11px;max-height:180px;overflow:auto}.utb-timeline-row{display:flex;gap:8px;opacity:.82}@media (max-width:860px){.utb-body{grid-template-columns:repeat(2,minmax(0,1fr))}}',
     ].join('')
 
     function ensureStyle() {
@@ -213,12 +102,120 @@ window.__ModuleLoader__.load({
     }
 
 
-    /* Drag & drop: only the adjacent next zone is a legal target. A rejected
-       transition answers with `missing[]` and a toast — never a silent bounce. */
+    /* Global column sort: pure, client-side, no API contract change. `seq` is
+       the server's own ordering (the default); `updated` compares numeric
+       `updatedAt`; `title` uses a zh collation. Ties always fall back to `seq`. */
+    const SORT_KEY = 'dsh-union-taskboard:sort:v1'
+    const SORT_MODES = ['seq', 'updated', 'title']
+    const SORT_OPTIONS = [
+      { value: 'seq:asc', key: 'sort.seqAsc' },
+      { value: 'seq:desc', key: 'sort.seqDesc' },
+      { value: 'updated:desc', key: 'sort.updatedDesc' },
+      { value: 'updated:asc', key: 'sort.updatedAsc' },
+      { value: 'title:asc', key: 'sort.titleAsc' },
+      { value: 'title:desc', key: 'sort.titleDesc' },
+    ]
+
+    function sortCards(cards, mode, dir) {
+      const list = Array.isArray(cards) ? cards.slice() : []
+      const key = SORT_MODES.indexOf(mode) >= 0 ? mode : 'seq'
+      const sign = dir === 'desc' ? -1 : 1
+      const seqOf = (card) => Number(card && card.seq) || 0
+      list.sort((a, b) => {
+        let delta = 0
+        if (key === 'updated') delta = (Number(a && a.updatedAt) || 0) - (Number(b && b.updatedAt) || 0)
+        else if (key === 'title') delta = String((a && a.title) || '').localeCompare(String((b && b.title) || ''), 'zh')
+        else delta = seqOf(a) - seqOf(b)
+        if (delta !== 0) return delta * sign
+        const tie = seqOf(a) - seqOf(b)
+        return tie !== 0 ? tie : String((a && a.id) || '').localeCompare(String((b && b.id) || ''))
+      })
+      return list
+    }
+
+    function readSort() {
+      const fallback = { mode: 'seq', dir: 'asc' }
+      try {
+        if (typeof localStorage === 'undefined' || !localStorage) return fallback
+        const raw = localStorage.getItem(SORT_KEY)
+        if (!raw) return fallback
+        const parsed = JSON.parse(raw)
+        const mode = parsed && SORT_MODES.indexOf(parsed.mode) >= 0 ? parsed.mode : 'seq'
+        return { mode, dir: parsed && parsed.dir === 'desc' ? 'desc' : 'asc' }
+      } catch {
+        return fallback
+      }
+    }
+
+    function writeSort(next) {
+      const mode = next && SORT_MODES.indexOf(next.mode) >= 0 ? next.mode : 'seq'
+      const dir = next && next.dir === 'desc' ? 'desc' : 'asc'
+      try {
+        if (typeof localStorage === 'undefined' || !localStorage) return { mode, dir }
+        localStorage.setItem(SORT_KEY, JSON.stringify({ mode, dir }))
+      } catch {
+        // Private mode / quota: the in-memory choice still applies this session.
+      }
+      return { mode, dir }
+    }
+
+    function parseSort(value) {
+      const parts = String(value || '').split(':')
+      return writeSort({ mode: parts[0], dir: parts[1] })
+    }
+
+    /* Column scroll rail: geometry is pure so it can be asserted in node, and
+       the DOM write is a single `transform` on the thumb — never a re-render. */
+    const RAIL_MIN_THUMB = 24
+
+    function railGeometry(input) {
+      const viewport = Math.max(0, Number(input && input.viewport) || 0)
+      const content = Math.max(0, Number(input && input.content) || 0)
+      const minThumb = Math.max(1, Number(input && input.thumbMin) || RAIL_MIN_THUMB)
+      if (!(content > viewport) || viewport <= 0) {
+        return { visible: false, trackHeight: viewport, thumbHeight: viewport, ratio: viewport > 0 ? 1 : 0 }
+      }
+      const ratio = viewport / content
+      const thumbHeight = Math.min(viewport, Math.max(minThumb, Math.round(viewport * ratio)))
+      return { visible: true, trackHeight: viewport, thumbHeight, ratio }
+    }
+
+    function railScrollFromPointer(input) {
+      const viewport = Math.max(0, Number(input && input.viewport) || 0)
+      const content = Math.max(0, Number(input && input.content) || 0)
+      const trackHeight = Math.max(0, Number(input && input.trackHeight) || 0)
+      const thumbHeight = Math.max(0, Number(input && input.thumbHeight) || 0)
+      const pointerY = Math.max(0, Number(input && input.pointerY) || 0)
+      const grabOffset = Math.max(0, Number(input && input.grabOffset) || 0)
+      const travel = trackHeight - thumbHeight
+      const maxScroll = Math.max(0, content - viewport)
+      if (travel <= 0 || maxScroll <= 0) return 0
+      const top = Math.min(Math.max(0, pointerY - grabOffset), travel)
+      return Math.round((top / travel) * maxScroll)
+    }
+
+    /** Paint the thumb from the body's current scroll; no state, no render. */
+    function paintThumb(node, thumb, geo) {
+      if (!node || !thumb || !geo || !geo.visible) return
+      const maxScroll = Math.max(0, (node.scrollHeight || 0) - (node.clientHeight || 0))
+      const travel = Math.max(0, geo.trackHeight - geo.thumbHeight)
+      const top = maxScroll > 0 && travel > 0 ? Math.round((node.scrollTop / maxScroll) * travel) : 0
+      thumb.style.transform = 'translateY(' + top + 'px)'
+    }
+
+
     function canAdvance(fromStage, toStage) {
       const from = STAGES.indexOf(String(fromStage || ''))
       const to = STAGES.indexOf(String(toStage || ''))
       return from >= 0 && to === from + 1
+    }
+
+    /* R4: a human dragging a plan card may land straight in `done` once the
+       plan is ≥85% ticked. The server still re-checks the checklist. */
+    function canSkipToDone(card) {
+      if (!card || card.stage !== 'plan') return false
+      const progress = planProgress(card.plan)
+      return Boolean(progress && progress.percent >= 85)
     }
 
     async function submitWrite(body) {
@@ -246,7 +243,7 @@ window.__ModuleLoader__.load({
       if (STAGES.indexOf(toStage) < STAGES.indexOf(fromStage)) {
         return { ok: false, code: 'STAGE_BACKWARD', missing: [{ field: 'stage', why: '不能拖回上一区' }] }
       }
-      if (!canAdvance(fromStage, toStage)) {
+      if (!canAdvance(fromStage, toStage) && !(toStage === 'done' && canSkipToDone(card))) {
         return { ok: false, code: 'STAGE_SKIP', missing: [{ field: 'stage', why: '只能拖到相邻的下一区' }] }
       }
       let body
@@ -325,10 +322,84 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /* A column is header + scroll body + a thin rail. The rail mirrors
+       `scrollTop` and can be dragged or clicked to jump; with no overflow it
+       hides itself (`data-visible="false"`). */
     function Column({ stage, cards, t, onOpen, onDragStart, onDrop, dropTarget }) {
+      const bodyRef = useRef(null)
+      const thumbRef = useRef(null)
+      const releaseRef = useRef(null)
+      const [rail, setRail] = useState({ visible: false, trackHeight: 0, thumbHeight: 0, ratio: 0 })
+      const dropKind = dropTarget === true ? 'advance' : dropTarget || undefined
+
+      const measure = useCallback(() => {
+        const node = bodyRef.current
+        if (!node) return
+        const next = railGeometry({ viewport: node.clientHeight, content: node.scrollHeight })
+        setRail(previous => (
+          previous.visible === next.visible
+          && previous.trackHeight === next.trackHeight
+          && previous.thumbHeight === next.thumbHeight
+            ? previous
+            : next
+        ))
+        paintThumb(node, thumbRef.current, next)
+      }, [])
+
+      useEffect(() => {
+        measure()
+        return () => {
+          if (releaseRef.current) {
+            releaseRef.current()
+            releaseRef.current = null
+          }
+        }
+      }, [measure, cards.length])
+
+      const onScroll = useCallback(() => {
+        paintThumb(bodyRef.current, thumbRef.current, rail)
+      }, [rail])
+
+      const startDrag = useCallback((event, fromThumb) => {
+        const node = bodyRef.current
+        if (!node || !rail.visible) return
+        if (event && typeof event.preventDefault === 'function') event.preventDefault()
+        const rect = typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : { top: 0 }
+        const maxScroll = Math.max(0, node.scrollHeight - node.clientHeight)
+        const travel = Math.max(0, rail.trackHeight - rail.thumbHeight)
+        const thumbTop = maxScroll > 0 && travel > 0 ? (node.scrollTop / maxScroll) * travel : 0
+        const pointerY = Number(event && event.clientY) || 0
+        const grabOffset = fromThumb ? Math.max(0, pointerY - (rect.top + thumbTop)) : 0
+        const move = (moveEvent) => {
+          node.scrollTop = railScrollFromPointer({
+            pointerY: (Number(moveEvent && moveEvent.clientY) || 0) - rect.top,
+            grabOffset,
+            thumbHeight: rail.thumbHeight,
+            trackHeight: rail.trackHeight,
+            content: node.scrollHeight,
+            viewport: node.clientHeight,
+          })
+          paintThumb(node, thumbRef.current, rail)
+        }
+        if (releaseRef.current) releaseRef.current()
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+          move(event)
+          return
+        }
+        const up = () => {
+          window.removeEventListener('pointermove', move)
+          window.removeEventListener('pointerup', up)
+          if (releaseRef.current === up) releaseRef.current = null
+        }
+        window.addEventListener('pointermove', move)
+        window.addEventListener('pointerup', up)
+        releaseRef.current = up
+        move(event)
+      }, [rail])
+
       return h('div', {
         className: 'utb-col',
-        'data-drop': dropTarget ? 'advance' : undefined,
+        'data-drop': dropKind,
         onDragOver: (event) => {
           if (!dropTarget || !event) return
           if (typeof event.preventDefault === 'function') event.preventDefault()
@@ -348,11 +419,48 @@ window.__ModuleLoader__.load({
           h('span', null, t('zone.' + stage)),
           h('span', { className: 'utb-col-count' }, String(cards.length)),
         ),
-        h('div', { className: 'utb-col-body' },
-          cards.length === 0
-            ? h('div', { className: 'utb-empty' }, t('page.empty'))
-            : cards.map(card => h(Card, { key: card.id, card, t, onOpen, onDragStart })),
+        h('div', { className: 'utb-col-scroll' },
+          h('div', { className: 'utb-col-body', ref: bodyRef, onScroll },
+            cards.length === 0
+              ? h('div', { className: 'utb-empty' }, t('page.empty'))
+              : cards.map(card => h(Card, { key: card.id, card, t, onOpen, onDragStart })),
+          ),
+          h('div', {
+            className: 'utb-rail',
+            'data-visible': rail.visible ? 'true' : 'false',
+            'aria-hidden': 'true',
+            onPointerDown: (event) => startDrag(event, false),
+          }, h('div', {
+            className: 'utb-rail-thumb',
+            ref: thumbRef,
+            style: { height: Math.max(0, rail.thumbHeight) + 'px' },
+            onPointerDown: (event) => {
+              // The rail also listens; without this the thumb starts two drags
+              // and the track's grabOffset=0 wins the last write.
+              if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+              startDrag(event, true)
+            },
+          })),
         ),
+      )
+    }
+
+    /* Global sort selector: one `<select>` for all five columns, six choices. */
+    function SortSelect({ sort, onChange, t }) {
+      const mode = sort && SORT_MODES.indexOf(sort.mode) >= 0 ? sort.mode : 'seq'
+      const dir = sort && sort.dir === 'desc' ? 'desc' : 'asc'
+      const value = mode + ':' + dir
+      return h('label', { className: 'utb-sort' },
+        h('span', { className: 'utb-sub' }, t('sort.label')),
+        h('select', {
+          className: 'utb-select',
+          value,
+          'aria-label': t('sort.label'),
+          onChange: (event) => {
+            const next = event && event.target ? event.target.value : value
+            if (onChange) onChange(next)
+          },
+        }, SORT_OPTIONS.map(option => h('option', { key: option.value, value: option.value }, t(option.key)))),
       )
     }
 
@@ -464,6 +572,7 @@ window.__ModuleLoader__.load({
       const [detailPlans, setDetailPlans] = useState([])
       const [detailSessions, setDetailSessions] = useState([])
       const [detailEvents, setDetailEvents] = useState([])
+      const [sort, setSort] = useState(readSort)
 
       const applyState = useCallback((next) => {
         if (!next || !next.ok) return
@@ -603,12 +712,19 @@ window.__ModuleLoader__.load({
       }, [state, load])
 
       const tasks = state && Array.isArray(state.tasks) ? state.tasks : []
+      const dropKindFor = (stage) => {
+        if (!dragging) return undefined
+        if (canAdvance(dragging.stage, stage)) return 'advance'
+        if (stage === 'done' && canSkipToDone(dragging)) return 'skip'
+        return undefined
+      }
       const byStage = {}
       for (const stage of STAGES) byStage[stage] = []
       for (const card of tasks) {
         if (!byStage[card.stage]) byStage[card.stage] = []
         byStage[card.stage].push(card)
       }
+      for (const stage of STAGES) byStage[stage] = sortCards(byStage[stage], sort.mode, sort.dir)
       const sqliteOk = !state || !state.capability || !state.capability.sqlite || state.capability.sqlite.ok !== false
       const anchorMode = state && state.capability && state.capability.anchor ? state.capability.anchor.mode : 'absent'
       const plansFound = state && state.plans && Array.isArray(state.plans.plans) ? state.plans.plans.length : null
@@ -621,6 +737,14 @@ window.__ModuleLoader__.load({
             h('div', { className: 'utb-sub' }, t('page.subtitle')),
           ),
           h('div', { className: 'utb-spacer' }),
+          h(SortSelect, {
+            sort,
+            t,
+            onChange: (value) => {
+              const next = parseSort(value)
+              setSort(next)
+            },
+          }),
           h('span', { className: 'utb-badge ' + (offline ? 'off' : 'on') }, offline ? t('page.offline') : t('page.online')),
           sqliteOk ? null : h('span', { className: 'utb-badge off' }, t('page.capability.sqliteMissing')),
           anchorMode === 'absent' ? h('span', { className: 'utb-badge off' }, t('page.capability.anchorMissing')) : null,
@@ -637,9 +761,9 @@ window.__ModuleLoader__.load({
             cards: byStage[stage] || [],
             t,
             onOpen: openDetail,
-            onDragStart: (card) => setDragging(card && card.stage ? { id: card.id, stage: card.stage } : null),
+            onDragStart: (card) => setDragging(card || null),
             onDrop: handleDrop,
-            dropTarget: Boolean(dragging) && canAdvance(dragging.stage, stage),
+            dropTarget: dropKindFor(stage),
           }))),
         h('div', { className: 'utb-foot' },
           h('span', null, t('page.revision') + ' ' + (state ? state.viewRev : 0)),
@@ -736,7 +860,9 @@ window.__ModuleLoader__.load({
     const __test = {
       Board, Column, Card, Detail, Page, OverlayPage, FooterEntry, TaskboardIcon,
       planProgress, fetchState, LOCALES, STAGES,
-      canAdvance, attemptMove, missingText, submitWrite,
+      canAdvance, canSkipToDone, attemptMove, missingText, submitWrite,
+      sortCards, readSort, writeSort, parseSort, SortSelect, SORT_OPTIONS, SORT_KEY,
+      railGeometry, railScrollFromPointer, paintThumb, RAIL_MIN_THUMB,
       isOpen: () => boardOpen,
       setBoardOpen,
     }
@@ -753,7 +879,6 @@ window.__ModuleLoader__.load({
             return () => {}
           }
         }, 'union-taskboard: ' + label)
-
         safeEffect('locale', () => ctx.locale.register(NS, LOCALES))
         const t = ctx.locale.bind(NS)
         translate = (key) => {
@@ -765,7 +890,6 @@ window.__ModuleLoader__.load({
           }
         }
         ensureStyle()
-
         /* 入口形态由**席位探测**决定，不判宿主版本（同一版本不同部署形态暴露的席位不同）：
            宿主声明了 `sidebar.panellist` 导航行 + `main` 整页两个席位 → 注册「插件页式」入口
            （与 dsh-search-index 同款：行 id/key = PANEL_ID，点行由宿主调 layout.selectPanel）；
@@ -774,13 +898,11 @@ window.__ModuleLoader__.load({
         safeEffect('entry', () => {
           const slots = ctx.get('slots')
           if (slots === undefined || typeof slots.inject !== 'function') return () => {}
-
           let rowSeat = false
           let mainSeat = false
           let wired = false
           let mode = null
           let teardown = null
-
           const closePage = () => {
             try {
               const layout = ctx.get('layout')
@@ -789,7 +911,6 @@ window.__ModuleLoader__.load({
               // Navigation belongs to the host; a refused close is not ours to repair.
             }
           }
-
           const mountPage = () => {
             // 导航行的组件就是图标本身：宿主经 `sidebar.panel.icon` 工厂槽把
             // `{size, active}` 透传进来（官方「自动化任务」同款写法）。
@@ -807,7 +928,6 @@ window.__ModuleLoader__.load({
             }, () => h(Page, { onClose: closePage })))
             return () => { page(); row() }
           }
-
           const mountOverlay = () => {
             const overlay = slots.inject('shell.overlay', () => slots.register({
               name: 'shell.overlay',
@@ -824,7 +944,6 @@ window.__ModuleLoader__.load({
             }, FooterEntry))
             return () => { footer(); overlay() }
           }
-
           const sync = () => {
             if (!wired) return
             const want = rowSeat && mainSeat ? 'page' : 'overlay'
@@ -837,9 +956,7 @@ window.__ModuleLoader__.load({
             mode = want
             teardown = want === 'page' ? mountPage() : mountOverlay()
           }
-
           const onSeat = () => { if (wired) sync() }
-
           const offRowSeat = slots.inject(PANEL_SEAT, () => {
             rowSeat = true
             onSeat()
@@ -858,7 +975,6 @@ window.__ModuleLoader__.load({
           })
           wired = true
           sync()
-
           return () => {
             wired = false
             try { offRowSeat() } catch { /* seat already gone */ }

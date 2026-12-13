@@ -218,7 +218,7 @@ export function createLiveView(options = {}) {
  */
 export function createProgressPoller(options = {}) {
   const db = options.db
-  const anchorClient = options.anchorClient || null
+  let anchorClient = options.anchorClient || null
   const intervalMs = Math.max(100, Number(options.intervalMs) || 1000)
   const onAnchors = typeof options.onAnchors === 'function' ? options.onAnchors : () => {}
   const setIntervalImpl = options.setIntervalImpl || setInterval
@@ -257,6 +257,22 @@ export function createProgressPoller(options = {}) {
         timers.subscribed += 1
       }
     }
+  }
+
+  /**
+   * Swap the anchor client at runtime (the host may load `progressAnchor`
+   * after this plugin). Drops every subscription taken against the old client,
+   * because those closures belong to the old service instance.
+   * @param next - new client, or `null` to go dark
+   * @returns the client now in use
+   */
+  function setAnchorClient(next) {
+    for (const off of subscriptions.values()) {
+      try { off() } catch { /* a broken subscription must not block the swap */ }
+    }
+    subscriptions.clear()
+    anchorClient = next || null
+    return anchorClient
   }
 
   async function refresh() {
@@ -318,7 +334,9 @@ export function createProgressPoller(options = {}) {
     start,
     stop,
     dispose,
+    setAnchorClient,
     timers,
     get active() { return Boolean(timer) },
+    get mode() { return anchorClient ? anchorClient.mode : 'absent' },
   }
 }

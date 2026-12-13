@@ -12,17 +12,21 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 因此不会对它所展示的计划持有写权。板内的 watch 子功能（0.4.0）只同步「已进入执行区
 且已绑定」的会话进度，不挪卡、不回写账本。
 
-## 状态：`0.1.0-rc.0` — 只读看板
+## 状态：`0.7.0-rc.0` — 带排序、列滑轨与锚点按需重探的看板
 
 | 已交付 | 后续版本 |
 | --- | --- |
 | SQLite 账本（schema V1、WAL、乐观 `revision`、追加式 `event`） | — |
 | `.agents/plans` 扫描 + `tasks.md`/`checklist.md`/`spec.md` 解析、`plan_cache` `mtime` 短路 | — |
-| 五区门槛纯函数（`src/zones.js`） | 写路由/工具在 `0.2.0` |
-| 只读 HTTP 面：`state`/`events`/`plans`/`sessions`/`locale`/`stream`（SSE 首帧快照）/`scan`（POST 导入） | `proposals` 在 `0.5.0` |
-| 工具 `union_taskboard_list` / `union_taskboard_get` | `create`/`update`/`link`/`watch` 在 `0.2.0`–`0.5.0` |
-| 客户端：五列浮层页 + 侧栏入口、计划进度、SSE 断线退化为 5s 轮询 | 会话子进度、拖拽、详情抽屉 |
-| zh + en 语言包 + 宿主 `/locale` 路由 | 其余八语在 `0.6.0` |
+| 五区门槛纯函数（`src/zones.js`） | — |
+| HTTP 面：`state`/`events`/`plans`/`sessions`/`locale`/`stream`（SSE 首帧快照）/`scan`（POST 导入） | — |
+| 工具 `union_taskboard_list`/`get`/`create`/`update`/`link`/`watch` | — |
+| 客户端：导航行 + 主栏整页（旧宿主退底栏按钮 + 浮层）、计划/会话进度、详情抽屉、SSE 断线退 5s 轮询 | — |
+| 客户端：头部全局排序（编号/更新时间/名称 × 升/降，持久化） | — |
+| 客户端：每列滚动滑轨（拖动或点击跳转，无溢出隐藏） | — |
+| 锚点能力按需重探：progress-union 晚加载不再一直显示「未检测到」 | — |
+| 计划区 → 完成区跨区直拖：人操作且计划 ≥85% 勾选即可（checklist 仍须 100%） | — |
+| zh + en 内联字典、十语 locale、宿主 `/locale` 路由 | — |
 
 ## 入口：导航行 + 主栏整页
 
@@ -39,8 +43,11 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 
 ```console
 npm pack
-dsh plugin --profile <name> add ./dsh-union-taskboard-0.1.0-rc.0.tgz
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0-rc.0.tgz
 ```
+
+宿主兼容面：`engines.dsh` 为 `>=0.2.0-0 <0.4.0-0`，4 条可选 peer
+`@deepseek-ai/dsh-client-*` 同串 —— 除 `0.2.x` 外也可装在 `0.3.0-rc.1` 宿主线上。
 
 账本位于 `$DSH_HOME/union-taskboard/board.sqlite`（WAL）。多个宿主进程共用
 `$DSH_HOME` 时均可读；写路径走短事务 + `busy_timeout=3000`。

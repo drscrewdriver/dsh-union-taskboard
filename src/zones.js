@@ -22,6 +22,20 @@ export function isAdjacentForward(from, to) {
   return stageIndex(to) - stageIndex(from) === 1
 }
 
+/**
+ * Plan progress a **human** needs to drag a plan card straight from `plan` to
+ * `done`, skipping the execution zone. The checklist gate is *not* relaxed.
+ */
+export const DONE_PROGRESS_THRESHOLD = 0.85
+
+/** `done/total` of a parsed plan cache; 0 when unreadable or empty. */
+export function planRatio(cache) {
+  const total = Number(cache?.tasksTotal ?? 0)
+  const done = Number(cache?.tasksDone ?? 0)
+  if (!(total > 0)) return 0
+  return Math.min(1, Math.max(0, done / total))
+}
+
 function reject(code, field, why) {
   return { ok: false, code, missing: [{ field, why }] }
 }
@@ -81,25 +95,37 @@ function gateExecution(task, context) {
   return collect(missing)
 }
 
-function gateDone(task, context) {
+/** A card is plan-backed when it was imported from a codeplan plan directory. */
+function isPlanCard(task) {
+  return String(task?.source ?? '') === 'plan' || Boolean(String(task?.planSlug ?? '').trim())
+}
+
+function gateDone(task, context, options = {}) {
   const missing = []
   const actor = String(context.actor ?? 'model')
-  const isPlanCard = String(task.source ?? '') === 'plan' || Boolean(String(task.planSlug ?? '').trim())
-  if (isPlanCard) {
+  const relaxed = options.relaxed === true
+  if (isPlanCard(task)) {
     const cache = context.planCache
     const total = Number(cache?.tasksTotal ?? 0)
     const done = Number(cache?.tasksDone ?? 0)
+    const ratio = planRatio(cache)
     if (!(total > 0)) {
       missing.push({ field: 'tasks.md', why: '计划进度不可读，无法验收' })
-    } else if (done !== total) {
-      missing.push({ field: 'tasks.md', why: `任务未全部勾选（${done}/${total}）` })
+    } else if (relaxed ? ratio < DONE_PROGRESS_THRESHOLD : done !== total) {
+      missing.push({
+        field: 'tasks.md',
+        why: relaxed
+          ? `计划进度不足（${done}/${total} < ${Math.round(DONE_PROGRESS_THRESHOLD * 100)}%）`
+          : `任务未全部勾选（${done}/${total}）`,
+      })
     }
     const mustTotal = Number(cache?.checklistTotal ?? 0)
     const mustDone = Number(cache?.checklistDone ?? 0)
     if (mustTotal > 0 && mustDone !== mustTotal) {
       missing.push({ field: 'checklist.md', why: `Must Pass 未全部勾选（${mustDone}/${mustTotal}）` })
     }
-    return collect(missing)
+    const result = collect(missing)
+    return result.ok && relaxed ? { ...result, relaxed: true } : result
   }
   if (actor !== 'user') {
     missing.push({ field: 'actor', why: '手工卡只能由人验收（actor=user），模型无权推进 done' })
@@ -131,6 +157,12 @@ export function checkGate(task, target, context = {}) {
     if (actor !== 'user') return reject('FORCE_HUMAN_ONLY', 'force', 'force 只能由人使用')
     return { ok: true, code: 'FORCED', forced: true, missing: [] }
   }
+  // R4: a human may drag a plan card straight to `done` once its plan is at
+  // least 85% ticked. The checklist gate still requires 100%.
+  const skipToDone = from === 'plan' && to === 'done' && actor === 'user' && !force && isPlanCard(task)
+  if (skipToDone && planRatio(context.planCache) >= DONE_PROGRESS_THRESHOLD) {
+    return gateDone(task, context, { relaxed: true })
+  }
   if (delta > 1) {
     if (!force) return reject('STAGE_SKIP', 'stage', `不允许跳区（${from} → ${to}），需逐区推进或由人 force`)
     if (actor !== 'user') return reject('FORCE_HUMAN_ONLY', 'force', 'force 只能由人使用')
@@ -158,7 +190,6 @@ export function checkModelAuthority(task, target, context = {}) {
   if (String(target) !== 'done') return { ok: true, code: 'OK', missing: [] }
   // Only the model is barred; a human closes a manual card with `confirm`.
   if (String(context?.actor ?? 'model') !== 'model') return { ok: true, code: 'OK', missing: [] }
-  const isPlanCard = String(task?.source ?? '') === 'plan' || Boolean(String(task?.planSlug ?? '').trim())
-  if (isPlanCard) return { ok: true, code: 'OK', missing: [] }
+  if (isPlanCard(task)) return { ok: true, code: 'OK', missing: [] }
   return reject('HUMAN_ONLY', 'actor', '手工卡的 done 只能由人确认')
 }

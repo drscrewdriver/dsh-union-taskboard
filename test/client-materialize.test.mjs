@@ -347,3 +347,164 @@ test('卡上渲染会话活性徽标（running/stale/offline/finished）', () =>
     assert.ok(chip, '缺少活性徽标: ' + state)
   }
 })
+
+test('全局排序纯函数：seq/updated/title 升降、tie-break seq、不改入参', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { sortCards, SORT_OPTIONS, SORT_KEY } = module.__test
+  const cards = [
+    { id: 'b', seq: 2, updatedAt: 200, title: '乙' },
+    { id: 'a', seq: 1, updatedAt: 300, title: '甲' },
+    { id: 'c', seq: 3, updatedAt: 100, title: '丙' },
+  ]
+  assert.deepEqual(sortCards(cards, 'seq', 'asc').map(card => card.id), ['a', 'b', 'c'])
+  assert.deepEqual(sortCards(cards, 'seq', 'desc').map(card => card.id), ['c', 'b', 'a'])
+  assert.deepEqual(sortCards(cards, 'updated', 'desc').map(card => card.id), ['a', 'b', 'c'])
+  assert.deepEqual(sortCards(cards, 'updated', 'asc').map(card => card.id), ['c', 'b', 'a'])
+  // zh collation is pinyin: 丙(bing) < 甲(jia) < 乙(yi)
+  assert.deepEqual(sortCards(cards, 'title', 'asc').map(card => card.id), ['c', 'a', 'b'])
+  assert.deepEqual(sortCards(cards, 'title', 'desc').map(card => card.id), ['b', 'a', 'c'])
+  // Equal sort keys fall back to seq, ascending, regardless of direction.
+  const tie = [{ id: 'z', seq: 5, updatedAt: 9 }, { id: 'y', seq: 2, updatedAt: 9 }]
+  assert.deepEqual(sortCards(tie, 'updated', 'desc').map(card => card.id), ['y', 'z'])
+  // Unknown mode falls back to the default ordering; the input array is untouched.
+  assert.deepEqual(sortCards(cards, 'bogus', 'asc').map(card => card.id), ['a', 'b', 'c'])
+  assert.equal(cards[0].id, 'b')
+  assert.equal(SORT_KEY, 'dsh-union-taskboard:sort:v1')
+  assert.equal(SORT_OPTIONS.length, 6)
+})
+
+test('排序选择器：6 个选项、值编码 mode:dir、onChange 回传字面量值', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { SortSelect, SORT_OPTIONS } = module.__test
+  const seen = []
+  const tree = SortSelect({ sort: { mode: 'title', dir: 'desc' }, t: key => key, onChange: value => seen.push(value) })
+  assert.equal(tree.props.className, 'utb-sort')
+  const select = find(tree, element => element.props && element.props.className === 'utb-select')
+  assert.equal(select.props.value, 'title:desc')
+  const options = (select.children || []).flatMap(child => (Array.isArray(child) ? child : [child]))
+  assert.equal(options.length, 6)
+  assert.deepEqual(options.map(option => option.props.value), SORT_OPTIONS.map(option => option.value))
+  assert.deepEqual(options.map(option => option.children[0]), SORT_OPTIONS.map(option => option.key))
+  select.props.onChange({ target: { value: 'updated:asc' } })
+  assert.deepEqual(seen, ['updated:asc'])
+})
+
+test('排序选择持久化：localStorage 读写、坏值回落、无 localStorage 不炸', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { readSort, writeSort, parseSort, SORT_KEY } = module.__test
+  const store = new Map()
+  globalThis.localStorage = {
+    getItem: key => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+  }
+  try {
+    assert.deepEqual(readSort(), { mode: 'seq', dir: 'asc' })
+    assert.deepEqual(writeSort({ mode: 'updated', dir: 'desc' }), { mode: 'updated', dir: 'desc' })
+    assert.deepEqual(JSON.parse(store.get(SORT_KEY)), { mode: 'updated', dir: 'desc' })
+    assert.deepEqual(readSort(), { mode: 'updated', dir: 'desc' })
+    assert.deepEqual(parseSort('title:asc'), { mode: 'title', dir: 'asc' })
+    store.set(SORT_KEY, '{not json')
+    assert.deepEqual(readSort(), { mode: 'seq', dir: 'asc' })
+    store.set(SORT_KEY, JSON.stringify({ mode: 'bogus', dir: 'up' }))
+    assert.deepEqual(readSort(), { mode: 'seq', dir: 'asc' })
+  } finally {
+    delete globalThis.localStorage
+  }
+})
+
+test('滑轨几何：比例/小卡钳到最小拇指/无溢出隐藏/拇指不超过轨道', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { railGeometry } = module.__test
+  const geo = railGeometry({ viewport: 100, content: 400 })
+  assert.deepEqual(geo, { visible: true, trackHeight: 100, thumbHeight: 25, ratio: 0.25 })
+  assert.equal(railGeometry({ viewport: 100, content: 100 }).visible, false)
+  assert.equal(railGeometry({ viewport: 100, content: 99 }).visible, false)
+  assert.equal(railGeometry({ viewport: 0, content: 0 }).visible, false)
+  assert.equal(railGeometry({ viewport: 100, content: 10000, thumbMin: 24 }).thumbHeight, 24)
+  assert.equal(railGeometry({ viewport: 10, content: 20, thumbMin: 40 }).thumbHeight, 10)
+})
+
+test('滑轨指针映射：按比例换算 scrollTop 并钳制到两端', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { railScrollFromPointer } = module.__test
+  const base = { viewport: 100, content: 400, trackHeight: 100, thumbHeight: 25, grabOffset: 0 }
+  assert.equal(railScrollFromPointer({ ...base, pointerY: 0 }), 0)
+  assert.equal(railScrollFromPointer({ ...base, pointerY: 75 }), 300)
+  assert.equal(railScrollFromPointer({ ...base, pointerY: 40, grabOffset: 10 }), 120)
+  assert.equal(railScrollFromPointer({ ...base, pointerY: 500 }), 300)
+  assert.equal(railScrollFromPointer({ ...base, pointerY: -50 }), 0)
+  // No overflow, or a thumb as tall as the track: nothing to map.
+  assert.equal(railScrollFromPointer({ ...base, pointerY: 400, content: 90 }), 0)
+  assert.equal(railScrollFromPointer({ ...base, pointerY: 40, trackHeight: 25 }), 0)
+})
+
+test('列结构：.utb-col-scroll 包裹 body，rail/thumb 初始隐藏且可拖动', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { Column } = module.__test
+  const tree = Column({ stage: 'plan', cards: [{ id: 'a', title: '卡' }], t: key => key })
+  const scroll = find(tree, element => element.props && element.props.className === 'utb-col-scroll')
+  assert.ok(scroll, '缺少 .utb-col-scroll 包裹层')
+  const body = find(scroll, element => element.props && element.props.className === 'utb-col-body')
+  assert.ok(body, '.utb-col-scroll 内缺少 .utb-col-body')
+  assert.equal(typeof body.props.onScroll, 'function')
+  const rail = find(scroll, element => element.props && element.props.className === 'utb-rail')
+  assert.ok(rail, '缺少 .utb-rail')
+  assert.equal(rail.props['data-visible'], 'false')
+  assert.equal(typeof rail.props.onPointerDown, 'function')
+  const thumb = find(rail, element => element.props && element.props.className === 'utb-rail-thumb')
+  assert.ok(thumb, '缺少 .utb-rail-thumb')
+  assert.equal(typeof thumb.props.onPointerDown, 'function')
+  assert.equal(thumb.props.style.height, '0px')
+  // Thumb drag must not bubble into the track handler (double drag).
+  let stopped = false
+  thumb.props.onPointerDown({ clientY: 10, stopPropagation: () => { stopped = true } })
+  assert.equal(stopped, true)
+  // A drop kind drives the outline; `skip` marks the R4 plan→done target.
+  const skip = Column({ stage: 'done', cards: [], t: key => key, dropTarget: 'skip' })
+  assert.equal(skip.props['data-drop'], 'skip')
+  const advance = Column({ stage: 'plan', cards: [], t: key => key, dropTarget: true })
+  assert.equal(advance.props['data-drop'], 'advance')
+})
+
+test('R4 客户端：plan 区 ≥85% 可 skip 到完成区，其余跨区仍拒', async () => {
+  const module = buildModule()
+  applyClient(module)
+  const { canSkipToDone, attemptMove } = module.__test
+  assert.equal(canSkipToDone({ id: 'a', stage: 'plan', plan: { ok: true, tasksTotal: 20, tasksDone: 17 } }), true)
+  assert.equal(canSkipToDone({ id: 'a', stage: 'plan', plan: { ok: true, tasksTotal: 20, tasksDone: 16 } }), false)
+  assert.equal(canSkipToDone({ id: 'a', stage: 'execution', plan: { ok: true, tasksTotal: 20, tasksDone: 20 } }), false)
+  assert.equal(canSkipToDone(null), false)
+
+  const calls = []
+  const submit = async body => {
+    calls.push(body)
+    return { ok: true, task: { id: body.id } }
+  }
+  const allowed = await attemptMove({
+    card: { id: 'UT-1', stage: 'plan', plan: { ok: true, tasksTotal: 20, tasksDone: 18 } },
+    toStage: 'done',
+    submit,
+  })
+  assert.equal(allowed.ok, true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].to, 'done')
+  assert.equal(calls[0].actor, 'user')
+
+  const denied = await attemptMove({
+    card: { id: 'UT-2', stage: 'plan', plan: { ok: true, tasksTotal: 20, tasksDone: 4 } },
+    toStage: 'done',
+    submit,
+  })
+  assert.equal(denied.ok, false)
+  assert.equal(denied.code, 'STAGE_SKIP')
+  assert.equal(calls.length, 1, '被拒时不发写请求')
+
+  const other = await attemptMove({ card: { id: 'UT-3', stage: 'requirements' }, toStage: 'execution', submit })
+  assert.equal(other.code, 'STAGE_SKIP')
+})

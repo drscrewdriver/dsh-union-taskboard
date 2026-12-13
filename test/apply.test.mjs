@@ -97,3 +97,113 @@ test('工具的 when 谓词：子代理只见 list/get，谓词异常时 fail-op
   const hostile = { get agent() { throw new Error('boom') } }
   assert.equal(toolWhen('create')(hostile), true)
 })
+
+// --- anchor re-probe (0.7.0): the service may load after this plugin ---------
+
+/** In-process stand-in for progress-union's `progressAnchor` service. */
+function fakeAnchorService() {
+  const anchors = new Map()
+  return {
+    calls: { get: 0, list: 0, subscribe: 0 },
+    get(sessionId) {
+      this.calls.get += 1
+      return anchors.get(String(sessionId)) ?? null
+    },
+    list() {
+      this.calls.list += 1
+      return [...anchors.entries()].map(([sessionId, anchor]) => ({ sessionId, anchor }))
+    },
+    subscribe() {
+      this.calls.subscribe += 1
+      return () => {}
+    },
+    put(sessionId, anchor) {
+      anchors.set(String(sessionId), anchor)
+    },
+  }
+}
+
+/** Drop the env inputs `anchorBaseUrl` reads, and hand back a restorer. */
+function clearAnchorEnv() {
+  const keys = ['DSH_UNION_TASKBOARD_ANCHOR_BASE', 'DSH_WEB_URL', 'DSH_WEB_PORT']
+  const saved = {}
+  for (const key of keys) {
+    saved[key] = process.env[key]
+    delete process.env[key]
+  }
+  return () => {
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key]
+      else process.env[key] = saved[key]
+    }
+  }
+}
+
+test('锚点晚加载：重探后 /state 的 capability 与 sessions 同步为 service', async () => {
+  const restoreEnv = clearAnchorEnv()
+  const dataDir = tempDir('utb-reprobe-')
+  const host = mockHost({ agents: [] })
+  try {
+    await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: false })
+
+    const first = await callRoute(host.webServer, '/union-taskboard/state')
+    assert.equal(first.status, 200)
+    assert.equal(first.json().capability.anchor.mode, 'absent')
+    assert.equal(first.json().sessions.mode, 'absent')
+
+    // progress-union finishes loading after the board: same ctx, new service.
+    const service = fakeAnchorService()
+    service.put('s1', { board: { summary: { percent: 40, done: 2, total: 5 } }, time: { staleMin: 1 } })
+    host.setAnchor(service)
+
+    const second = await callRoute(host.webServer, '/union-taskboard/state')
+    assert.equal(second.status, 200)
+    assert.equal(second.json().capability.anchor.mode, 'service')
+    assert.equal(second.json().sessions.mode, 'service')
+  } finally {
+    host.disposeAll()
+    restoreEnv()
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('已 service 时 /state 不重探：getOrigin 零新增调用', async () => {
+  const restoreEnv = clearAnchorEnv()
+  const dataDir = tempDir('utb-noreprobe-')
+  const host = mockHost({ agents: [], anchor: fakeAnchorService() })
+  try {
+    await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: false })
+    const before = host.webServer.stats.originCalls
+    const state = await callRoute(host.webServer, '/union-taskboard/state')
+    assert.equal(state.json().capability.anchor.mode, 'service')
+    assert.equal(host.webServer.stats.originCalls, before)
+  } finally {
+    host.disposeAll()
+    restoreEnv()
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})
+
+test('anchorBaseUrl：显式 env > DSH_WEB_URL > DSH_WEB_PORT > getOrigin > 空串', () => {
+  const restoreEnv = clearAnchorEnv()
+  const ctx = { webServer: { getOrigin: () => 'http://127.0.0.1:7549' } }
+  try {
+    assert.equal(entry.anchorBaseUrl(ctx), 'http://127.0.0.1:7549')
+    process.env.DSH_WEB_PORT = '7777'
+    assert.equal(entry.anchorBaseUrl(ctx), 'http://127.0.0.1:7777')
+    process.env.DSH_WEB_URL = 'http://127.0.0.1:9999'
+    assert.equal(entry.anchorBaseUrl(ctx), 'http://127.0.0.1:9999')
+    process.env.DSH_UNION_TASKBOARD_ANCHOR_BASE = 'http://127.0.0.1:8888'
+    assert.equal(entry.anchorBaseUrl(ctx), 'http://127.0.0.1:8888')
+
+    delete process.env.DSH_UNION_TASKBOARD_ANCHOR_BASE
+    delete process.env.DSH_WEB_URL
+    delete process.env.DSH_WEB_PORT
+    assert.equal(entry.anchorBaseUrl({}), '')
+    assert.equal(entry.anchorBaseUrl(null), '')
+    const hostile = { get webServer() { throw new Error('boom') } }
+    assert.equal(entry.anchorBaseUrl(hostile), '')
+  } finally {
+    restoreEnv()
+  }
+})

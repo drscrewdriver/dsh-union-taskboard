@@ -14,7 +14,7 @@ export { classifySession }
  */
 export function createExecutionWatch(options = {}) {
   const tasksProvider = typeof options.tasksProvider === 'function' ? options.tasksProvider : () => []
-  const anchorClient = options.anchorClient || null
+  let anchorClient = options.anchorClient || null
   const unsubscribes = new Map()
   let anchors = new Map()
   let rows = []
@@ -35,6 +35,21 @@ export function createExecutionWatch(options = {}) {
   function setAnchors(next) {
     anchors = next instanceof Map ? new Map(next) : new Map(Object.entries(next || {}))
     return anchors.size
+  }
+
+  /**
+   * Swap the anchor client at runtime. Old subscriptions are released first:
+   * they were bound to the previous service instance and would go silent.
+   * @param next - new client, or `null` to stop watching the anchor plane
+   * @returns the client now in use
+   */
+  function setAnchorClient(next) {
+    for (const off of unsubscribes.values()) {
+      try { off() } catch { /* a broken subscription must not block the swap */ }
+    }
+    unsubscribes.clear()
+    anchorClient = next || null
+    return anchorClient
   }
 
   function number(value) {
@@ -85,10 +100,12 @@ export function createExecutionWatch(options = {}) {
   return {
     targets,
     setAnchors,
+    setAnchorClient,
     sync,
     get rows() { return rows },
     get size() { return rows.length },
     get subscribed() { return unsubscribes.size },
+    get mode() { return anchorClient ? anchorClient.mode : 'absent' },
     dispose() {
       for (const off of unsubscribes.values()) {
         try { off() } catch { /* a broken subscription must not block dispose */ }
