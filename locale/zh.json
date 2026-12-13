@@ -73,5 +73,8 @@
   "exec.copied": "已复制",
   "exec.doing": "进行中",
   "exec.blocked": "阻塞",
-  "exec.card": "卡片"
+  "exec.card": "卡片",
+  "detail.confirm": "验收备注（人工覆盖 checklist 时填依据）",
+  "detail.accept": "人工验收 → 完成区",
+  "toast.reminder": "提醒："
 }

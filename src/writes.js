@@ -120,13 +120,22 @@ export function moveCard(db, input = {}) {
     actor: input.actor,
     gate,
     forced: gate.forced === true,
+    overridden: gate.overridden === true,
+    note: gate.note,
     at: input.at,
   })
   if (!result.ok) return { ...result, gate }
   return {
     ...result,
     resume: buildResume(db, row, input, result),
-    gate: { ok: true, code: gate.code ?? 'OK', missing: [], ...(gate.forced === true ? { forced: true } : {}) },
+    gate: {
+      ok: true,
+      code: gate.code ?? 'OK',
+      missing: [],
+      warnings: Array.isArray(gate.warnings) ? gate.warnings : [],
+      ...(gate.forced === true ? { forced: true } : {}),
+      ...(gate.overridden === true ? { overridden: true, note: gate.note } : {}),
+    },
   }
 }
 

@@ -14,15 +14,13 @@ window.__ModuleLoader__.load({
     const ENTRY_ORDER = 8
     const PANEL_SEAT = 'sidebar.panellist'
     const MAIN_SEAT = 'main'
-    /* Dictionaries mirror locale/zh.json and locale/en.json ; test/locale.test.mjs
-       fails when they drift. The host route /union-taskboard/locale serves the
-       same files for non-client consumers. */
+    /* Dictionaries mirror locale/*.json ; test/locale.test.mjs fails when they drift. */
     const LOCALES = {
       zh: {
         "entry.title": "大任务板", "page.title": "大任务板", "page.subtitle": "概念 → 需求 → 计划 → 执行 → 完成", "page.close": "关闭", "page.refresh": "刷新", "page.scan": "重新扫描计划目录", "page.scanning": "扫描中…", "page.offline": "离线（SSE 断开，5s 轮询）", "page.online": "实时", "page.loading": "加载中…", "page.empty": "暂无卡片", "page.revision": "视图版本", "page.capability.sqliteMissing": "SQLite 不可用：账本降级",
         "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用", "page.plansFound": "已发现计划", "zone.parked": "搁置区", "zone.parkedHint": "搁置：本轮不推进，会话在跑时仍显示在执行区", "zone.requirements": "需求区", "zone.plan": "计划区", "zone.execution": "执行区", "zone.done": "完成区", "card.planProgress": "计划进度", "card.currentPhase": "当前阶段", "card.noPlan": "无计划文件", "card.sessions": "会话", "card.archived": "已归档", "card.tasks": "任务", "card.checklist": "清单",
         "archive.folder": "归档", "archive.card": "归档此卡", "archive.restore": "取消归档", "card.source.plan": "导入", "card.source.manual": "手工", "card.source.model": "模型", "card.next": "下一步", "card.updated": "更新于", "card.bindings": "绑定", "detail.objective": "目标", "detail.requirements": "需求", "detail.acceptance": "验收", "detail.plan": "计划目录", "detail.noPlan": "不绑定计划", "detail.sessions": "会话绑定",
-        "detail.none": "暂无", "detail.bind": "绑定", "detail.unbind": "解绑", "detail.timeline": "事件时间线", "detail.save": "保存", "detail.saved": "已保存", "toast.rejected": "被拒绝：", "toast.notAdjacent": "只能拖到相邻的下一区", "card.state.running": "运行中", "card.state.stale": "停滞", "card.state.offline": "离线", "card.state.finished": "已完成", "sort.label": "排序", "sort.seqAsc": "编号 ↑", "sort.seqDesc": "编号 ↓",
+        "detail.none": "暂无", "detail.bind": "绑定", "detail.unbind": "解绑", "detail.timeline": "事件时间线", "detail.save": "保存", "detail.confirm": "验收备注（人工覆盖 checklist 时填依据）", "detail.accept": "人工验收 → 完成区", "toast.reminder": "提醒：", "detail.saved": "已保存", "toast.rejected": "被拒绝：", "toast.notAdjacent": "只能拖到相邻的下一区", "card.state.running": "运行中", "card.state.stale": "停滞", "card.state.offline": "离线", "card.state.finished": "已完成", "sort.label": "排序", "sort.seqAsc": "编号 ↑", "sort.seqDesc": "编号 ↓",
         "sort.updatedAsc": "更新时间 ↑", "sort.updatedDesc": "更新时间 ↓", "sort.titleAsc": "名称 ↑", "sort.titleDesc": "名称 ↓", "running.label": "运行中会话", "exec.title": "执行中会话", "exec.todos": "待办", "exec.eta": "预计", "exec.bound": "已绑定", "exec.unbound": "未绑定", "exec.plan": "计划", "exec.none": "无目标", "exec.copyHint": "点击复制完整会话 ID", "exec.copied": "已复制", "exec.doing": "进行中", "exec.blocked": "阻塞", "exec.card": "卡片",
       },
       en: {
@@ -30,7 +28,7 @@ window.__ModuleLoader__.load({
         "page.revision": "View revision", "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded", "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable", "page.plansFound": "Plans found", "zone.parked": "Parked", "zone.parkedHint": "Parked: not moving this round; shown in Execution while its session runs", "zone.requirements": "Requirements", "zone.plan": "Plan", "zone.execution": "Execution", "zone.done": "Done",
         "card.planProgress": "Plan progress", "card.currentPhase": "Current phase", "card.noPlan": "No plan file", "card.sessions": "Sessions", "card.archived": "Archived", "card.tasks": "Tasks", "card.checklist": "Checklist", "archive.folder": "Archive", "archive.card": "Archive this card", "archive.restore": "Unarchive", "card.source.plan": "Imported", "card.source.manual": "Manual",
         "card.source.model": "Model", "card.next": "Next", "card.updated": "Updated", "card.bindings": "Bindings", "detail.objective": "Objective", "detail.requirements": "Requirements", "detail.acceptance": "Acceptance", "detail.plan": "Plan directory", "detail.noPlan": "No plan", "detail.sessions": "Session bindings", "detail.none": "None yet", "detail.bind": "Bind", "detail.unbind": "Unbind",
-        "detail.timeline": "Event timeline", "detail.save": "Save", "detail.saved": "Saved", "toast.rejected": "Rejected:", "toast.notAdjacent": "only the next adjacent zone accepts a drop", "card.state.running": "Running", "card.state.stale": "Stale", "card.state.offline": "Offline", "card.state.finished": "Finished", "sort.label": "Sort", "sort.seqAsc": "Sequence ↑",
+        "detail.timeline": "Event timeline", "detail.save": "Save", "detail.confirm": "Acceptance note (needed to override the checklist)", "detail.accept": "Accept as done", "toast.reminder": "Note:", "detail.saved": "Saved", "toast.rejected": "Rejected:", "toast.notAdjacent": "only the next adjacent zone accepts a drop", "card.state.running": "Running", "card.state.stale": "Stale", "card.state.offline": "Offline", "card.state.finished": "Finished", "sort.label": "Sort", "sort.seqAsc": "Sequence ↑",
         "sort.seqDesc": "Sequence ↓", "sort.updatedAsc": "Updated ↑", "sort.updatedDesc": "Updated ↓", "sort.titleAsc": "Name ↑", "sort.titleDesc": "Name ↓", "running.label": "Running sessions", "exec.title": "Live sessions", "exec.todos": "Todos", "exec.eta": "ETA", "exec.bound": "Bound", "exec.unbound": "Unbound", "exec.plan": "Plan", "exec.none": "No objective", "exec.copyHint": "Click to copy the full session id", "exec.copied": "Copied", "exec.doing": "Doing", "exec.blocked": "Blocked", "exec.card": "Card",
       },
     }
@@ -52,7 +50,7 @@ window.__ModuleLoader__.load({
       return value
     }
     const CSS = [
-      '.utb-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:stretch;justify-content:center;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden;position:relative}.utb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(127,127,127,.22);flex-wrap:wrap}.utb-title{font-size:15px;font-weight:650}.utb-sub{font-size:12px;opacity:.62}.utb-spacer{flex:1}.utb-btn{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}.utb-btn[disabled]{opacity:.5;cursor:default}.utb-badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(127,127,127,.3)}.utb-badge.on{color:#0a7f4b;border-color:rgba(10,127,75,.5)}.utb-badge.off{color:#a55200;border-color:rgba(165,82,0,.5)}.utb-body{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px;overflow:auto}.utb-col{display:flex;flex-direction:column;min-width:0;background:rgba(127,127,127,.06);border-radius:10px;overflow:hidden}.utb-col-head{display:flex;align-items:center;gap:6px;padding:9px 10px;font-size:12px;font-weight:600;border-bottom:1px solid rgba(127,127,127,.16)}.utb-col-count{margin-left:auto;font-weight:500;opacity:.6}.utb-col-body{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;min-height:64px;scrollbar-width:none}.utb-col-scroll{position:relative;display:flex;flex:1;min-height:0}.utb-rail{position:absolute;top:4px;right:3px;bottom:4px;width:8px;border-radius:999px;opacity:0;transition:opacity .15s ease;touch-action:none}.utb-col-scroll:hover .utb-rail[data-visible="true"]{opacity:1}.utb-rail[data-visible="false"]{display:none}.utb-rail-thumb{position:absolute;left:1px;right:1px;border-radius:999px;background:rgba(127,127,127,.5);cursor:grab}.utb-sort{display:inline-flex;align-items:center;gap:6px}.utb-select{font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-empty{font-size:11px;opacity:.5;padding:6px 4px}.utb-card{background:var(--dsw-alias-surface,#fff);border:1px solid rgba(127,127,127,.2);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px}.utb-card-top{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.7}.utb-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.utb-card-title{font-size:12.5px;line-height:1.35;font-weight:560;word-break:break-word}.utb-bar{height:5px;border-radius:999px;background:rgba(127,127,127,.24);overflow:hidden}.utb-bar-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e)}.utb-meta{display:flex;align-items:center;gap:6px;font-size:10.5px;opacity:.72;flex-wrap:wrap}.utb-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(127,127,127,.14)}.utb-foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(127,127,127,.18);font-size:11px;opacity:.72;flex-wrap:wrap}.utb-err{color:#b23b3b}.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}.utb-page{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}.utb-page-panel{flex:1 1 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;box-shadow:none;background:transparent}.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}.utb-card[data-dragging="true"]{opacity:.55}.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}.utb-col[data-drop="skip"]{outline:2px dashed rgba(34,197,94,.6);outline-offset:-2px}.utb-col-archived{font-size:10px;padding:2px 6px;margin-left:6px;opacity:.8}.utb-archived-group{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(127,127,127,.35)}.utb-card[data-archived="true"]{opacity:.72}.utb-btn-xs{font-size:10px;padding:2px 7px;border-radius:6px}.utb-lane{display:flex;flex-direction:column;gap:6px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed rgba(127,127,127,.35)}.utb-lane-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;opacity:.8}.utb-lane-row{display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:8px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25)}.utb-lane-top{display:flex;align-items:center;gap:6px;font-size:10.5px}.utb-lane-sub{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.72;flex-wrap:wrap}.utb-lane-obj{font-size:11.5px;font-weight:600;line-height:1.35;word-break:break-word}.utb-lane-step{display:flex;align-items:flex-start;gap:5px;font-size:10.5px;line-height:1.4;opacity:.86;word-break:break-word}.utb-lane-step>.utb-chip{flex:0 0 auto;margin-top:1px}.utb-chip-mute{opacity:.55}.utb-lane-row[data-state="stale"]{background:rgba(234,179,8,.1);border-color:rgba(234,179,8,.3)}.utb-lane-row[data-state="finished"]{background:rgba(127,127,127,.1);border-color:rgba(127,127,127,.3)}.utb-running{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.utb-running-chip{background:rgba(34,197,94,.16)}.utb-toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);max-width:min(680px,90%);padding:9px 12px;border-radius:10px;background:#2b1d1d;color:#ffd9d4;border:1px solid rgba(178,59,59,.6);font-size:12px;z-index:3}.utb-detail{position:absolute;inset:0;display:flex;background:rgba(8,10,14,.35);z-index:2}.utb-drawer{margin-left:auto;width:min(520px,100%);height:100%;overflow:auto;background:var(--dsw-alias-surface,#fff);border-left:1px solid rgba(127,127,127,.25);padding:14px;display:flex;flex-direction:column;gap:12px}.utb-drawer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.utb-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px}.utb-field textarea,.utb-field select{font:inherit;font-size:12px;padding:6px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-timeline{display:flex;flex-direction:column;gap:4px;font-size:11px;max-height:180px;overflow:auto}.utb-timeline-row{display:flex;gap:8px;opacity:.82}@media (max-width:860px){.utb-body{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+      '.utb-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:stretch;justify-content:center;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden;position:relative}.utb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(127,127,127,.22);flex-wrap:wrap}.utb-title{font-size:15px;font-weight:650}.utb-sub{font-size:12px;opacity:.62}.utb-spacer{flex:1}.utb-btn{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}.utb-btn[disabled]{opacity:.5;cursor:default}.utb-badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(127,127,127,.3)}.utb-badge.on{color:#0a7f4b;border-color:rgba(10,127,75,.5)}.utb-badge.off{color:#a55200;border-color:rgba(165,82,0,.5)}.utb-body{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px;overflow:auto}.utb-col{display:flex;flex-direction:column;min-width:0;background:rgba(127,127,127,.06);border-radius:10px;overflow:hidden}.utb-col-head{display:flex;align-items:center;gap:6px;padding:9px 10px;font-size:12px;font-weight:600;border-bottom:1px solid rgba(127,127,127,.16)}.utb-col-count{margin-left:auto;font-weight:500;opacity:.6}.utb-col-body{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;min-height:64px;scrollbar-width:none}.utb-col-scroll{position:relative;display:flex;flex:1;min-height:0}.utb-rail{position:absolute;top:4px;right:3px;bottom:4px;width:8px;border-radius:999px;opacity:0;transition:opacity .15s ease;touch-action:none}.utb-col-scroll:hover .utb-rail[data-visible="true"]{opacity:1}.utb-rail[data-visible="false"]{display:none}.utb-rail-thumb{position:absolute;left:1px;right:1px;border-radius:999px;background:rgba(127,127,127,.5);cursor:grab}.utb-sort{display:inline-flex;align-items:center;gap:6px}.utb-select{font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-empty{font-size:11px;opacity:.5;padding:6px 4px}.utb-card{background:var(--dsw-alias-surface,#fff);border:1px solid rgba(127,127,127,.2);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px}.utb-card-top{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.7}.utb-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.utb-card-title{font-size:12.5px;line-height:1.35;font-weight:560;word-break:break-word}.utb-bar{height:5px;border-radius:999px;background:rgba(127,127,127,.24);overflow:hidden}.utb-bar-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e)}.utb-meta{display:flex;align-items:center;gap:6px;font-size:10.5px;opacity:.72;flex-wrap:wrap}.utb-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(127,127,127,.14)}.utb-foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(127,127,127,.18);font-size:11px;opacity:.72;flex-wrap:wrap}.utb-err{color:#b23b3b}.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}.utb-page{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}.utb-page-panel{flex:1 1 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;box-shadow:none;background:transparent}.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}.utb-card[data-dragging="true"]{opacity:.55}.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}.utb-col[data-drop="skip"]{outline:2px dashed rgba(34,197,94,.6);outline-offset:-2px}.utb-col-archived{font-size:10px;padding:2px 6px;margin-left:6px;opacity:.8}.utb-archived-group{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(127,127,127,.35)}.utb-card[data-archived="true"]{opacity:.72}.utb-btn-xs{font-size:10px;padding:2px 7px;border-radius:6px}.utb-lane{display:flex;flex-direction:column;gap:6px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed rgba(127,127,127,.35)}.utb-lane-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;opacity:.8}.utb-lane-row{display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:8px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25)}.utb-lane-top{display:flex;align-items:center;gap:6px;font-size:10.5px}.utb-lane-sub{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.72;flex-wrap:wrap}.utb-lane-obj{font-size:11.5px;font-weight:600;line-height:1.35;word-break:break-word}.utb-lane-step{display:flex;align-items:flex-start;gap:5px;font-size:10.5px;line-height:1.4;opacity:.86;word-break:break-word}.utb-lane-step>.utb-chip{flex:0 0 auto;margin-top:1px}.utb-chip-mute{opacity:.55}.utb-lane-row[data-state="stale"]{background:rgba(234,179,8,.1);border-color:rgba(234,179,8,.3)}.utb-lane-row[data-state="finished"]{background:rgba(127,127,127,.1);border-color:rgba(127,127,127,.3)}.utb-running{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.utb-running-chip{background:rgba(34,197,94,.16)}.utb-toast[data-tone="reminder"]{background:#132b1e;color:#c9f5da;border-color:rgba(10,127,75,.6)}.utb-toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);max-width:min(680px,90%);padding:9px 12px;border-radius:10px;background:#2b1d1d;color:#ffd9d4;border:1px solid rgba(178,59,59,.6);font-size:12px;z-index:3}.utb-detail{position:absolute;inset:0;display:flex;background:rgba(8,10,14,.35);z-index:2}.utb-drawer{margin-left:auto;width:min(520px,100%);height:100%;overflow:auto;background:var(--dsw-alias-surface,#fff);border-left:1px solid rgba(127,127,127,.25);padding:14px;display:flex;flex-direction:column;gap:12px}.utb-drawer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.utb-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px}.utb-field textarea,.utb-field select{font:inherit;font-size:12px;padding:6px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-timeline{display:flex;flex-direction:column;gap:4px;font-size:11px;max-height:180px;overflow:auto}.utb-timeline-row{display:flex;gap:8px;opacity:.82}@media (max-width:860px){.utb-body{grid-template-columns:repeat(2,minmax(0,1fr))}}',
     ].join('')
     function ensureStyle() {
       if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return
@@ -67,10 +65,7 @@ window.__ModuleLoader__.load({
       if (!response.ok) throw new Error('state ' + response.status)
       return await response.json()
     }
-    /* Two percentages, deliberately kept apart: `percent` is `tasks.md`
-       checkboxes, `checkPercent` is the `checklist.md` Must/Should Pass rows.
-       A card at 80% tasks with a 0% checklist is *not* nearly done -- the done
-       gate needs the checklist complete, so the card must show both. */
+    /* `percent` is tasks.md, `checkPercent` is checklist.md; the done gate reads both. */
     function planProgress(plan) {
       if (!plan || !plan.ok) return null
       const total = Number(plan.tasksTotal) || 0
@@ -89,9 +84,7 @@ window.__ModuleLoader__.load({
     }
     /** Archive window in days, mirrored from the host config for the UI copy. */
     const ARCHIVE_DAYS = 30
-    /* Global column sort: pure, client-side, no API contract change. `seq` is
-       the server's own ordering (the default); `updated` compares numeric
-       `updatedAt`; `title` uses a zh collation. Ties always fall back to `seq`. */
+    /* Global sort: client-side only; `seq` is the server order, ties fall back to it. */
     const SORT_KEY = 'dsh-union-taskboard:sort:v1'
     const SORT_MODES = ['seq', 'updated', 'title']
     const SORT_OPTIONS = [
@@ -146,8 +139,7 @@ window.__ModuleLoader__.load({
       const [mode, dir] = String(value || '').split(':')
       return writeSort({ mode, dir })
     }
-    /* Column scroll rail: geometry is pure so it can be asserted in node, and
-       the DOM write is a single `transform` on the thumb — never a re-render. */
+    /* Scroll rail: pure geometry, one `transform` on the thumb, never a re-render. */
     const RAIL_MIN_THUMB = 24
     const num = (v) => Math.max(0, Number(v) || 0)
     function railGeometry(input) {
@@ -372,9 +364,7 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'utb-lane', 'data-count': String(list.length) },
         h('div', { className: 'utb-lane-head' }, h('span', null, t('exec.title')), h('span', { className: 'utb-col-count' }, String(list.length))), list.map(row))
     }
-    /* A column is header + scroll body + a thin rail. The rail mirrors
-       `scrollTop` and can be dragged or clicked to jump; with no overflow it
-       hides itself (`data-visible="false"`). */
+    /* Column = header + scroll body + rail; no overflow hides the rail. */
     function Column({ stage, cards, archivedCards, archivedOpen, onToggleArchived, t, onOpen, onDragStart, onDrop, dropTarget, onArchive, onUnarchive, lane }) {
       const bodyRef = useRef(null), thumbRef = useRef(null), releaseRef = useRef(null)
       const [rail, setRail] = useState({ visible: false, trackHeight: 0, thumbHeight: 0, ratio: 0 })
@@ -511,11 +501,14 @@ window.__ModuleLoader__.load({
         }, SORT_OPTIONS.map(option => h('option', { key: option.value, value: option.value }, t(option.key)))))
     }
     /* Detail drawer: edit fields, pick a plan slug, bind sessions, read the timeline. */
-    function Detail({ card, plans, sessions, events, t, onClose, onSave, onBind }) {
+    function Detail({ card, plans, sessions, events, t, onClose, onSave, onBind, onAccept }) {
       if (!card) return null
       const [form, setForm] = useState({ objective: card.objective || '', requirements: card.requirements || '', acceptance: card.acceptance || '', planSlug: card.planSlug || '' })
+      const [note, setNote] = useState('')
       const planList = Array.isArray(plans) ? plans : [], sessionList = Array.isArray(sessions) ? sessions : [], timeline = Array.isArray(events) ? events : []
       const bindings = Array.isArray(card.bindings) ? card.bindings : []
+      /* 人工验收要一个备注位：checklist 未满 95% 时，这条备注就是过闸的唯一凭据。 */
+      const canAccept = card.stage === 'plan' || card.stage === 'execution'
       const update = (key) => (event) => setForm({ ...form, [key]: event && event.target ? event.target.value : '' })
       const field = (key) => h('label', { className: 'utb-field utb-detail-' + key, key },
         h('span', null, t('detail.' + key)),
@@ -567,8 +560,13 @@ window.__ModuleLoader__.load({
               : h('div', { className: 'utb-timeline' }, timeline.slice(-30).map(event => h('div', { className: 'utb-timeline-row', key: event.cursor }, h('span', null, '#' + event.cursor), h('span', null, event.kind || ''), h('span', null, event.actor || '')))),
           ),
           h('div', { className: 'utb-meta', style: { marginTop: 'auto' } },
+            canAccept ? h('button', { type: 'button', className: 'utb-btn utb-detail-accept', onClick: () => onAccept && onAccept(card, note) }, t('detail.accept')) : null,
             h('button', { type: 'button', className: 'utb-btn utb-detail-save', onClick: () => onSave && onSave({ action: 'update', id: card.id, actor: 'user', revision: card.revision, objective: form.objective, requirements: form.requirements, acceptance: form.acceptance, planSlug: form.planSlug }) }, t('detail.save')),
           ),
+          canAccept ? h('label', { className: 'utb-field utb-detail-confirm' },
+            h('span', null, t('detail.confirm')),
+            h('textarea', { name: 'confirm', rows: 2, value: note, onChange: (event) => setNote(event && event.target ? event.target.value : '') }),
+          ) : null,
         ),
       )
     }
@@ -696,17 +694,29 @@ window.__ModuleLoader__.load({
           setToast(String((failure && failure.message) || failure))
         }
       }, [load])
+      /* 过闸但带提醒（checklist 未满 100%）时用绿色提示，别把提醒画成拒绝。 */
+      const notice = (result) => {
+        const gate = result && result.body && result.body.gate
+        const warnings = gate && Array.isArray(gate.warnings) ? gate.warnings : []
+        setToast(warnings.length ? translate('toast.reminder') + ' ' + warnings.map(item => item.why).join('；') : null)
+      }
       const handleDrop = useCallback(async (id, toStage) => {
         setDragging(null)
         const card = (state && Array.isArray(state.tasks) ? state.tasks : []).find(item => item.id === id)
         if (!card) return
         const result = await attemptMove({ card, toStage })
-        if (result.ok) return (setToast(null), load())
+        if (result.ok) return (notice(result), load())
         const reason = result.code === 'STAGE_SKIP' || result.code === 'STAGE_BACKWARD'
           ? ' · ' + translate('toast.notAdjacent')
           : ''
         setToast(missingText(result.missing, translate) + reason)
       }, [state, load])
+      const acceptCard = useCallback(async (card, note) => {
+        const result = await attemptMove({ card, toStage: 'done', confirm: note })
+        if (!result.ok) return setToast(missingText(result.missing, translate))
+        notice(result)
+        await load()
+      }, [load])
       const tasks = state && Array.isArray(state.tasks) ? state.tasks : []
       const dropKindFor = (stage) => (!dragging ? undefined : canAdvance(dragging.stage, stage) ? 'advance' : stage === 'done' && canSkipToDone(dragging) ? 'skip' : undefined)
       /* Archived cards are still `done` in the ledger; they leave the column body only. */
@@ -794,10 +804,11 @@ window.__ModuleLoader__.load({
             t,
             onClose: () => setDetailId(null),
             onSave: saveDetail,
+            onAccept: acceptCard,
             onBind: bindSession,
           })
           : null,
-        toast ? h('div', { className: 'utb-toast', role: 'status' }, toast) : null,
+        toast ? h('div', { className: 'utb-toast', role: 'status', 'data-tone': String(toast).indexOf(translate('toast.reminder')) === 0 ? 'reminder' : undefined }, toast) : null,
       )
     }
     /* 主栏整页形态（`main` 席位）：看板占满主栏，关闭走 layout.selectPanel(null)。
@@ -886,11 +897,7 @@ window.__ModuleLoader__.load({
           }
         }
         ensureStyle()
-        /* 入口形态由**席位探测**决定，不判宿主版本（同一版本不同部署形态暴露的席位不同）：
-           宿主声明了 `sidebar.panellist` 导航行 + `main` 整页两个席位 → 注册「插件页式」入口
-           （与 dsh-search-index 同款：行 id/key = PANEL_ID，点行由宿主调 layout.selectPanel）；
-           席位缺席 → 退回 `sidebar.footer.action` + `shell.overlay` 浮层。
-           两个席位都在 apply 期挂、都在 effect 里撤；后到/消失时就地切换，不双注册。 */
+        /* 入口形态按席位探测（不判版本）：有 panellist+main 走整页，否则退回 footer.action+overlay。 */
         safeEffect('entry', () => {
           const slots = ctx.get('slots')
           if (slots === undefined || typeof slots.inject !== 'function') return () => {}

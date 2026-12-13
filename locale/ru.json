@@ -73,5 +73,8 @@
   "exec.copied": "Скопировано",
   "exec.doing": "В работе",
   "exec.blocked": "Заблокировано",
-  "exec.card": "Карточка"
+  "exec.card": "Карточка",
+  "detail.confirm": "Примечание приёмки (обоснование обхода чек-листа)",
+  "detail.accept": "Принять → готово",
+  "toast.reminder": "Напоминание:"
 }

@@ -73,5 +73,8 @@
   "exec.copied": "Copiato",
   "exec.doing": "In corso",
   "exec.blocked": "Bloccato",
-  "exec.card": "Scheda"
+  "exec.card": "Scheda",
+  "detail.confirm": "Nota di accettazione (motivo della deroga)",
+  "detail.accept": "Accetta → completato",
+  "toast.reminder": "Nota:"
 }

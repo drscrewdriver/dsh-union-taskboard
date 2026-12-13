@@ -39,9 +39,17 @@ export function isAdjacentForward(from, to) {
 
 /**
  * Plan progress a **human** needs to drag a plan card straight from `plan` to
- * `done`, skipping the execution zone. The checklist gate is *not* relaxed.
+ * `done`, skipping the execution zone.
  */
 export const DONE_PROGRESS_THRESHOLD = 0.85
+
+/**
+ * Share of `checklist.md` Must Pass rows a plan card needs for the checklist to
+ * stop blocking `done`. Below it the checklist is a hard stop unless a human
+ * writes a `confirm` note, which overrides it and is recorded in the event.
+ * At or above it the leftover rows are reported as reminders, not as a refusal.
+ */
+export const DONE_CHECKLIST_THRESHOLD = 0.95
 
 /** `done/total` of a parsed plan cache; 0 when unreadable or empty. */
 export function planRatio(cache) {
@@ -120,8 +128,11 @@ function isPlanCard(task) {
 
 function gateDone(task, context, options = {}) {
   const missing = []
+  const warnings = []
   const actor = String(context.actor ?? 'model')
   const relaxed = options.relaxed === true
+  const note = String(context.confirm ?? '').trim()
+  let overridden = false
   if (isPlanCard(task)) {
     const cache = context.planCache
     const total = Number(cache?.tasksTotal ?? 0)
@@ -139,19 +150,35 @@ function gateDone(task, context, options = {}) {
     }
     const mustTotal = Number(cache?.checklistTotal ?? 0)
     const mustDone = Number(cache?.checklistDone ?? 0)
-    if (mustTotal > 0 && mustDone !== mustTotal) {
-      missing.push({ field: 'checklist.md', why: `Must Pass 未全部勾选（${mustDone}/${mustTotal}）` })
+    if (mustTotal > 0 && mustDone < mustTotal) {
+      const short = `Must Pass 未全部勾选（${mustDone}/${mustTotal}）`
+      const left = mustTotal - mustDone
+      if (mustDone / mustTotal >= DONE_CHECKLIST_THRESHOLD) {
+        warnings.push({ field: 'checklist.md', why: `${short}，剩 ${left} 项按提醒处理` })
+      } else if (actor === 'user' && note) {
+        overridden = true
+        warnings.push({ field: 'checklist.md', why: `${short}，已由人工覆盖（${note}）` })
+      } else {
+        missing.push({ field: 'checklist.md', why: `${short}（需 ≥95%，或由人带 confirm 备注覆盖）` })
+      }
     }
     const result = collect(missing)
-    return result.ok && relaxed ? { ...result, relaxed: true } : result
+    if (!result.ok) return { ...result, warnings }
+    return {
+      ...result,
+      warnings,
+      ...(relaxed ? { relaxed: true } : {}),
+      ...(overridden ? { overridden: true, note } : {}),
+    }
   }
   if (actor !== 'user') {
     missing.push({ field: 'actor', why: '手工卡只能由人验收（actor=user），模型无权推进 done' })
   }
-  if (!String(context.confirm ?? '').trim()) {
+  if (!note) {
     missing.push({ field: 'confirm', why: '人工验收需要 confirm 备注说明验收依据' })
   }
-  return collect(missing)
+  const result = collect(missing)
+  return { ...result, warnings }
 }
 
 /**
@@ -186,7 +213,7 @@ export function checkGate(task, target, context = {}) {
     return { ok: true, code: 'FORCED', forced: true, missing: [] }
   }
   // R4: a human may drag a plan card straight to `done` once its plan is at
-  // least 85% ticked. The checklist gate still requires 100%.
+  // least 85% ticked. The checklist gate keeps its 95% bar / human override.
   const skipToDone = from === 'plan' && to === 'done' && actor === 'user' && !force && isPlanCard(task)
   if (skipToDone && planRatio(context.planCache) >= DONE_PROGRESS_THRESHOLD) {
     return gateDone(task, context, { relaxed: true })

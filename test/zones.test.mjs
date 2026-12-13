@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DONE_PROGRESS_THRESHOLD, FLOW, checkGate, checkModelAuthority, isAdjacentForward, nextStage, planRatio } from '../src/zones.js'
+import { DONE_CHECKLIST_THRESHOLD, DONE_PROGRESS_THRESHOLD, FLOW, checkGate, checkModelAuthority, isAdjacentForward, nextStage, planRatio } from '../src/zones.js'
 import { STAGES } from '../src/schema.js'
 
 const READY_FOR_REQUIREMENTS = {
@@ -184,4 +184,44 @@ test('R4：planRatio 与阈值常量', () => {
   assert.equal(planRatio({ tasksTotal: 0, tasksDone: 0 }), 0)
   assert.equal(planRatio(null), 0)
   assert.equal(DONE_PROGRESS_THRESHOLD, 0.85)
+})
+
+/* The checklist is a reminder past 95%, and a human note is the only thing
+   that closes a card below that bar. */
+const CHECKLIST_95 = { ok: true, tasksTotal: 20, tasksDone: 20, checklistTotal: 20, checklistDone: 19 }
+const CHECKLIST_LOW = { ok: true, tasksTotal: 20, tasksDone: 20, checklistTotal: 20, checklistDone: 12 }
+
+test('R4：checklist ≥95% 放行，未勾项降级为提醒', () => {
+  const result = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_95 })
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.missing, [])
+  assert.equal(result.overridden, undefined, '95% 不是人工覆盖')
+  assert.equal(result.warnings.length, 1)
+  assert.match(result.warnings[0].why, /剩 1 项按提醒处理/)
+
+  const byModel = checkGate({ ...PLAN_CARD, stage: 'execution' }, 'done', { actor: 'model', planCache: CHECKLIST_95 })
+  assert.equal(byModel.ok, true, '≥95% 与谁操作无关')
+})
+
+test('R4：checklist <95% 由人带 confirm 备注可覆盖，事件记 overridden + note', () => {
+  const noNote = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_LOW })
+  assert.equal(noNote.ok, false)
+  assert.deepEqual(noNote.missing.map(item => item.field), ['checklist.md'])
+  assert.match(noNote.missing[0].why, /需 ≥95%/)
+
+  const byModel = checkGate(PLAN_CARD, 'done', { actor: 'model', planCache: CHECKLIST_LOW, confirm: '看过清单，剩余项不影响验收' })
+  assert.equal(byModel.ok, false, '覆盖只能由人使用')
+
+  const override = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_LOW, confirm: '看过清单，剩余项不影响验收' })
+  assert.equal(override.ok, true)
+  assert.equal(override.overridden, true)
+  assert.equal(override.note, '看过清单，剩余项不影响验收')
+  assert.equal(override.warnings.length, 1)
+
+  const execution = checkGate({ ...PLAN_CARD, stage: 'execution' }, 'done', { actor: 'user', planCache: CHECKLIST_LOW })
+  assert.equal(execution.ok, false, '执行区→完成区同样要过 checklist 闸')
+})
+
+test('R4：checklist 阈值常量是 0.95', () => {
+  assert.equal(DONE_CHECKLIST_THRESHOLD, 0.95)
 })

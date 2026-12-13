@@ -253,7 +253,12 @@ export function moveStage(db, input = {}) {
       taskId: row.id,
       kind: 'stage.moved',
       actor,
-      payload: { from: row.stage, to, forced: input.forced === true },
+      payload: {
+        from: row.stage,
+        to,
+        forced: input.forced === true,
+        ...(input.overridden === true ? { overridden: true, note: str(input.note) } : {}),
+      },
       at,
     })
     return { ok: true, task: serializeTask(findTaskRow(db, row.id)), cursor }

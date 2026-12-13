@@ -73,5 +73,8 @@
   "exec.copied": "Copié",
   "exec.doing": "En cours",
   "exec.blocked": "Bloqué",
-  "exec.card": "Carte"
+  "exec.card": "Carte",
+  "detail.confirm": "Note d'acceptation (motif de dérogation)",
+  "detail.accept": "Accepter → terminé",
+  "toast.reminder": "Rappel :"
 }

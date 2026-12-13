@@ -724,3 +724,21 @@ test('执行区道：点击展开任务组快照；单击短 uuid 复制完整 i
     return found
   }
 })
+
+test('详情抽屉：plan/execution 卡有人工验收备注与按钮，done 卡两者都没有', () => {
+  const { Detail } = buildModule().__test
+  const t = key => key
+  const base = { id: 'x', code: 'UT-9', title: '卡', revision: 1, stage: 'execution' }
+  const accepted = []
+  const tree = Detail({ card: base, plans: [], sessions: [], events: [], t, onSave: () => {}, onAccept: (card, note) => accepted.push([card.id, note]) })
+  const noteField = find(tree, element => element.type === 'textarea' && element.props && element.props.name === 'confirm')
+  assert.ok(noteField, '执行区卡必须有验收备注位，否则 checklist 未满时无从覆盖')
+  const acceptButton = find(tree, element => element.type === 'button' && String((element.props || {}).className || '').split(' ').includes('utb-detail-accept'))
+  assert.ok(acceptButton, '人工验收按钮缺失')
+  acceptButton.props.onClick()
+  assert.deepEqual(accepted, [['x', '']], '按钮把卡片与备注原样交给上层')
+
+  const doneTree = Detail({ card: { ...base, stage: 'done' }, plans: [], sessions: [], events: [], t })
+  assert.equal(find(doneTree, element => element.props && element.props.name === 'confirm'), null, '已完成的卡不再显示备注位')
+  assert.equal(find(doneTree, element => String((element.props || {}).className || '').split(' ').includes('utb-detail-accept')), null)
+})

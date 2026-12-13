@@ -73,5 +73,8 @@
   "exec.copied": "コピー済み",
   "exec.doing": "進行中",
   "exec.blocked": "ブロック",
-  "exec.card": "カード"
+  "exec.card": "カード",
+  "detail.confirm": "受け入れメモ（チェックリストを上書きする根拠）",
+  "detail.accept": "手動受け入れ → 完了",
+  "toast.reminder": "注意："
 }

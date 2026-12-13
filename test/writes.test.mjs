@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { openTestDb, tempDir } from './lib/harness.mjs'
-import { createTask, findTaskRow, listBindings, upsertPlanCache } from '../src/ledger.js'
+import { createTask, findTaskRow, listBindings, readEvents, upsertPlanCache } from '../src/ledger.js'
 import { createCard, hasSpecFile, linkCard, moveCard, patchCard, unlinkCard } from '../src/writes.js'
 
 const READY = {
@@ -227,5 +227,39 @@ test('搁置区门禁：只有人能拖进；模型被拒且卡不动', async ()
     assert.equal(findTaskRow(db, card.id).stage, 'execution', '被拒不得改列')
     const byUser = moveCard(db, { id: card.id, to: 'parked', actor: 'user' })
     assert.equal(byUser.ok, true)
+  })
+})
+
+test('完成区：checklist <95% 时人工 confirm 覆盖放行，事件带 overridden + note', async () => {
+  await withDb((db, dir) => {
+    const card = planCard(db, dir, { stage: 'execution', total: 4, done: 4, checklistTotal: 4, checklistDone: 2 })
+    const rejected = moveCard(db, { id: card.id, to: 'done', actor: 'user' })
+    assert.equal(rejected.ok, false)
+    assert.equal(rejected.error.code, 'GATE_REJECTED', '没有备注就是硬拒')
+    assert.equal(findTaskRow(db, card.id).stage, 'execution')
+
+    const moved = moveCard(db, { id: card.id, to: 'done', actor: 'user', confirm: '清单剩两项是文档待补，功能已验收' })
+    assert.equal(moved.ok, true)
+    assert.equal(moved.gate.overridden, true)
+    assert.equal(moved.gate.note, '清单剩两项是文档待补，功能已验收')
+    assert.equal(moved.gate.warnings.length, 1)
+    const events = readEvents(db, { limit: 20 }).filter(event => event.kind === 'stage.moved' && event.taskId === card.id)
+    assert.equal(events.length, 1)
+    assert.equal(events[0].payload.overridden, true)
+    assert.equal(events[0].payload.note, '清单剩两项是文档待补，功能已验收')
+  })
+})
+
+test('完成区：checklist ≥95% 无需备注即可关闭，gate.warnings 提醒未勾项', async () => {
+  await withDb((db, dir) => {
+    const card = planCard(db, dir, { stage: 'execution', total: 21, done: 21, checklistTotal: 21, checklistDone: 20 })
+    const moved = moveCard(db, { id: card.id, to: 'done', actor: 'user' })
+    assert.equal(moved.ok, true, '19/20 与 20/21 都在 95% 线上')
+    assert.equal(moved.gate.overridden, undefined)
+    assert.equal(moved.gate.warnings.length, 1)
+    assert.match(moved.gate.warnings[0].why, /提醒/)
+    const events = readEvents(db, { limit: 20 }).filter(event => event.kind === 'stage.moved' && event.taskId === card.id)
+    assert.equal(events.length, 1)
+    assert.equal(events[0].payload.overridden, undefined, '不是覆盖就不记 overridden')
   })
 })

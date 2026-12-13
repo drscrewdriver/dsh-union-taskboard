@@ -73,5 +73,8 @@
   "exec.copied": "복사됨",
   "exec.doing": "진행 중",
   "exec.blocked": "차단",
-  "exec.card": "카드"
+  "exec.card": "카드",
+  "detail.confirm": "인수 메모(checklist 재정의 근거)",
+  "detail.accept": "수동 인수 → 완료",
+  "toast.reminder": "알림:"
 }

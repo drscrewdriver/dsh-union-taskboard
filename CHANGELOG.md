@@ -1,3 +1,28 @@
+## 0.7.0-rc.8 (2026-12-13)
+
+### The done gate takes a human note, and stops at 95% on the checklist
+The checklist gate used to demand every Must Pass row. That was honest but
+rigid: a card whose plan is fully ticked and whose last two checklist rows are
+documentation could not be closed at all, and the only way out was editing
+`checklist.md` by hand.
+
+- **≥95% is now enough.** A plan card at or above `DONE_CHECKLIST_THRESHOLD`
+  (0.95) closes normally; the leftover rows come back as `gate.warnings` and the
+  UI paints them as a green reminder, not a refusal. At 100% nothing changes.
+- **Below 95%, a human note is the way through.** With `actor=user` and a
+  non-empty `confirm`, the close is allowed and recorded: `stage.moved` carries
+  `overridden: true` plus the note, so an audit can tell a full checklist from a
+  deliberate override. A model still gets `GATE_REJECTED`; the override is
+  human-only, exactly like `force`.
+- **The detail drawer asks for that note.** Cards in `plan`/`execution` get a
+  `confirm` textarea and an 人工验收 button that moves the card to `done` with
+  the note attached. The toast turns green when the move only carried warnings.
+- Assertions: `test/zones.test.mjs` pins the 95% boundary, the human-only
+  override and the constant; `test/writes.test.mjs` asserts the ledger event
+  carries `overridden` + `note` (and that a plain ≥95% close does not);
+  `test/client-materialize.test.mjs` asserts the note field and button exist for
+  open cards and disappear once the card is done.
+
 ## 0.7.0-rc.7 (2026-12-13)
 
 ### Five zones: requirements / plan / execution / parked / done
