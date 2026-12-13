@@ -76,5 +76,10 @@
   "exec.card": "Tarjeta",
   "detail.confirm": "Nota de aceptación (motivo de la excepción)",
   "detail.accept": "Aceptar → hecho",
-  "toast.reminder": "Aviso:"
+  "toast.reminder": "Aviso:",
+  "exec.planName": "Plan",
+  "exec.noPlan": "Sin plan vinculado",
+  "exec.copyId": "Copiar ID",
+  "exec.stalled": "Estancadas",
+  "exec.stalledHint": "Estas sesiones se detuvieron sin terminar; expande para ver el último paso"
 }

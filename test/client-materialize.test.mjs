@@ -725,6 +725,81 @@ test('执行区道：点击展开任务组快照；单击短 uuid 复制完整 i
   }
 })
 
+test('执行区道：复制按钮常显且可调，计划名 chip 有/无两种形态', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { LiveLane } = module.__test
+  const t = key => key
+  const tree = LiveLane({
+    t,
+    lane: [
+      { sessionId: 'session-live1234', percent: 61, done: 11, total: 18, state: 'running', bound: true, planSlug: 'lane-plan' },
+      { sessionId: 'session-open5678', percent: 12, done: 1, total: 4, state: 'stale', bound: false, planSlug: '' },
+    ],
+  })
+
+  /* 复制按钮：行首那颗，必须真的能点（onClick 可调），且带完整 id 语义。 */
+  const copyButtons = []
+  walk(tree, element => {
+    if (element.type === 'button' && String((element.props || {}).className || '').split(' ').includes('utb-copy-btn')) copyButtons.push(element)
+  })
+  assert.equal(copyButtons.length, 2, '每行一个常显复制按钮')
+  assert.equal(typeof copyButtons[0].props.onClick, 'function', '复制按钮的 onClick 必须可调')
+  assert.equal(copyButtons[0].props.title, 'exec.copyHint')
+  assert.doesNotThrow(() => copyButtons[0].props.onClick({ stopPropagation() {} }), '点击不得抛错')
+
+  /* 计划名 chip：绑定了显示 slug，没绑定显示弱化占位（不是空白，也不是 null）。 */
+  const planChips = []
+  walk(tree, element => {
+    if (String((element.props || {}).className || '').split(' ').includes('utb-lane-plan')) planChips.push(element)
+  })
+  assert.equal(planChips.length, 2, '每行一个计划名 chip')
+  assert.deepEqual(collectText(planChips[0]), ['lane-plan'], '绑定的显示 slug')
+  assert.equal(planChips[0].props['data-plan'], 'lane-plan')
+  assert.ok(!String(planChips[0].props.className).includes('utb-chip-mute'), '绑定的是正常样式')
+  assert.deepEqual(collectText(planChips[1]), ['exec.noPlan'], '未绑定的显示弱化占位文案')
+  assert.equal(planChips[1].props['data-plan'], '')
+  assert.ok(String(planChips[1].props.className).includes('utb-chip-mute'), '未绑定的是弱化样式')
+})
+
+test('停滞道：空列表整条不渲染，默认收起，展开后行与主列表同构', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { StalledLane, LiveLane } = module.__test
+  const t = key => key
+
+  assert.equal(StalledLane({ stalled: [], t }), null, 'N===0 不渲染')
+  assert.equal(StalledLane({ stalled: null, t }), null)
+
+  const row = { sessionId: 'session-stale1234', percent: 70, done: 7, total: 10, state: 'stale', bound: true, planSlug: 'old-plan', doing: 1, blocked: 2, items: [] }
+  const collapsed = StalledLane({ stalled: [row], t })
+  assert.ok(collapsed, '有停滞会话就出一条折叠条')
+  assert.equal(collapsed.props['data-count'], '1')
+  assert.equal(collapsed.props['data-open'], 'false', '默认收起')
+  const head = find(collapsed, element => element.type === 'button' && String((element.props || {}).className || '') === 'utb-stalled-head')
+  assert.ok(head, '折叠头条是按钮')
+  assert.equal(typeof head.props.onClick, 'function', '折叠条可点开')
+  assert.equal(head.props['aria-expanded'], 'false')
+  assert.ok(collectText(collapsed).includes('exec.stalled 1'), '头部带计数')
+  assert.equal(find(collapsed, element => element.props && element.props['data-session']), null, '收起时不渲染任何行')
+
+  /* 展开后与主列表同构：由构造保证——两条道都调同一个 LaneRow。这里直接验证
+     该渲染函数在两处产出的树完全一致，而不是各自复制一份。 */
+  const { LaneRow } = module.__test
+  assert.equal(typeof LaneRow, 'function', '行渲染函数必须是共享的那一个')
+  const shared = LaneRow({ item: row, open: false, onToggle: () => {}, copied: '', onCopy: () => {}, t })
+  const laneRow = find(LiveLane({ lane: [row], t }), element => element.props && element.props['data-session'])
+  const shape = (props) => Object.fromEntries(Object.entries(props).filter(([, value]) => typeof value !== 'function'))
+  assert.deepEqual(shape(shared.props), shape(laneRow.props), '停滞道与主列表的行 props 逐键相同（回调按存在性另判）')
+  assert.equal(typeof shared.props.onClick, 'function')
+  assert.equal(typeof shared.props.onDoubleClick, 'function')
+  assert.deepEqual(collectText(shared), collectText(laneRow), '两条道渲染出的文本相同')
+  assert.equal(shared.props['data-state'], 'stale')
+  const expandedText = collectText(LaneRow({ item: row, open: true, onToggle: () => {}, copied: '', onCopy: () => {}, t }))
+  assert.ok(expandedText.includes('70%'), '展开后的行带读数')
+  assert.ok(expandedText.includes('exec.doing 1'), '展开后出现任务组快照')
+})
+
 test('详情抽屉：plan/execution 卡有人工验收备注与按钮，done 卡两者都没有', () => {
   const { Detail } = buildModule().__test
   const t = key => key

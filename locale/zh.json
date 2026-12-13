@@ -76,5 +76,10 @@
   "exec.card": "卡片",
   "detail.confirm": "验收备注（人工覆盖 checklist 时填依据）",
   "detail.accept": "人工验收 → 完成区",
-  "toast.reminder": "提醒："
+  "toast.reminder": "提醒：",
+  "exec.planName": "计划",
+  "exec.noPlan": "未绑定计划",
+  "exec.copyId": "复制 ID",
+  "exec.stalled": "停滞",
+  "exec.stalledHint": "这些会话已停止推进但没跑完，点开查看最后一步"
 }

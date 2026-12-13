@@ -17,7 +17,7 @@ over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
 the progress of already-bound sessions in the execution zone; it does not move
 cards and does not write the ledger.
 
-## Status: `0.7.0-rc.8` — board with sorting, scroll rails, live anchor re-probing and done-zone archiving
+## Status: `0.7.0-rc.9` — board with sorting, scroll rails, live anchor re-probing, done-zone archiving, and an execution lane that names the plan
 
 | Shipped | Deferred to |
 | --- | --- |
@@ -27,6 +27,7 @@ cards and does not write the ledger.
 | HTTP read surface: `state`, `events`, `plans`, `sessions`, `locale`, `stream` (SSE first snapshot), `scan` (POST import) | — |
 | Tools `union_taskboard_list` / `union_taskboard_get` / `create` / `update` / `link` / `watch` | — |
 | Client: navigation row + main page (footer entry + overlay on older hosts), plan and session progress, detail drawer, SSE with 5s polling fallback | — |
+| Execution lane: plan-name chip per session (`planSlug` from the anchor), always-visible copy button for the full session id, and stalled sessions folded into a collapsed strip instead of competing with what is running | — |
 | Client: global sort selector (sequence / updated / title × asc / desc, persisted) | — |
 | Client: per-column scroll rail (drag or click-to-jump, hidden without overflow) | — |
 | Done-zone archiving: past `archiveAfterDays` (default 30) a card's plan directory moves to `<workspace>/.archive/<slug>` and the card folds into the column's archive group | — |

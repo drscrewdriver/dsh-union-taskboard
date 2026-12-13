@@ -76,5 +76,10 @@
   "exec.card": "카드",
   "detail.confirm": "인수 메모(checklist 재정의 근거)",
   "detail.accept": "수동 인수 → 완료",
-  "toast.reminder": "알림:"
+  "toast.reminder": "알림:",
+  "exec.planName": "플랜",
+  "exec.noPlan": "플랜 미연결",
+  "exec.copyId": "ID 복사",
+  "exec.stalled": "정체",
+  "exec.stalledHint": "끝내지 못하고 멈춘 세션입니다. 펼치면 마지막 단계를 볼 수 있습니다"
 }

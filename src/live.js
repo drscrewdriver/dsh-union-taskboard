@@ -182,8 +182,12 @@ export function createLiveView(options = {}) {
       cursor: snapshotValue.cursor,
       tasks: snapshotValue.tasks,
       counts: snapshotValue.counts,
-      execution: { sessions: lane },
-      stages: stageBuckets(snapshotValue.tasks, lane),
+      /* `sessions` is what is executing now; `stalled` holds sessions whose work
+         stopped without finishing. They are kept apart so the column header does
+         not count a dead session as live. `stageBuckets` only ever reads the
+         running rows, so the parked relocation rule is unchanged. */
+      execution: { sessions: lane.sessions, stalled: lane.stalled },
+      stages: stageBuckets(snapshotValue.tasks, lane.sessions),
       events,
       generatedAt: snapshotValue.generatedAt,
       capability: params.capability ?? null,
@@ -250,6 +254,9 @@ export function createLiveView(options = {}) {
       blocked: number(row && row.blocked),
       items: Array.isArray(row && row.items) ? row.items : [],
       plan: row && row.plan === true,
+      /* Same field the anchor plane now carries: the slug a session is bound to,
+         or '' when it is not bound to a plan directory. */
+      planSlug: String((row && row.planSlug) || ''),
       objective: String((row && row.objective) || ''),
       step: String((row && row.step) || ''),
     })).filter(row => row.sessionId)
@@ -263,8 +270,14 @@ export function createLiveView(options = {}) {
    * was dragged into the execution zone, so a plan running in the plan zone read
    * as idle. Ordering is stable and never depends on map iteration.
    *
+   * Rows are split by liveness: `running` / `finished` stay in `sessions`,
+   * `stale` goes to `stalled`, and `offline` is dropped from both. A stalled
+   * session is real information (work stopped) but it is not "executing", so
+   * mixing it into the main list made the column lie about what is happening
+   * now. Both sides carry identical row shapes.
+   *
    * @param tasks - card projections, for the `cardId` back-reference
-   * @returns `[{sessionId, percent, ..., cardId, bound}]`
+   * @returns `{sessions: [...], stalled: [...]}`
    */
   function executionLane(tasks = null) {
     const cards = Array.isArray(tasks) ? tasks : snapshot().tasks
@@ -276,7 +289,8 @@ export function createLiveView(options = {}) {
       }
     }
     const rows = new Map(sessionRows().map(row => [row.sessionId, row]))
-    const out = []
+    const sessions = []
+    const stalled = []
     for (const [sessionId, row] of rows) {
       const binding = bySession.get(sessionId) || null
       /* A registered plan is not work; an *unfinished* plan is. Otherwise every
@@ -284,8 +298,9 @@ export function createLiveView(options = {}) {
       const planBacked = row.plan === true || number(row.total) > 0
       const owes = number(row.total) > number(row.done)
       if (!binding && !(planBacked && owes)) continue
-      if (row.state === 'offline') continue
-      out.push({
+      const state = String(row.state || 'offline')
+      if (state === 'offline') continue
+      const laneRow = {
         sessionId,
         percent: Math.max(0, Math.min(100, Math.round(number(row.percent)))),
         done: number(row.done),
@@ -294,18 +309,23 @@ export function createLiveView(options = {}) {
         todoTotal: number(row.todoTotal),
         staleMin: number(row.staleMin),
         etaMin: row.etaMin === undefined ? null : row.etaMin,
-        state: String(row.state || 'offline'),
+        state,
         objective: String(row.objective || ''),
         step: String(row.step || ''),
         doing: number(row.doing),
         blocked: number(row.blocked),
         items: Array.isArray(row.items) ? row.items : [],
+        /* The plan directory this session is bound to; '' renders as the weak
+           "no plan" placeholder in the UI. Identical field on both lists. */
+        planSlug: String(row.planSlug || ''),
         cardId: binding ? String(binding.cardId) : null,
         bound: Boolean(binding),
         stage: binding ? String(binding.stage) : null,
-      })
+      }
+      ;(state === 'stale' ? stalled : sessions).push(laneRow)
     }
-    return out.sort((a, b) => (a.staleMin - b.staleMin) || (b.percent - a.percent) || a.sessionId.localeCompare(b.sessionId))
+    const order = (a, b) => (a.staleMin - b.staleMin) || (b.percent - a.percent) || a.sessionId.localeCompare(b.sessionId)
+    return { sessions: sessions.sort(order), stalled: stalled.sort(order) }
   }
 
   /**
@@ -332,6 +352,10 @@ export function createLiveView(options = {}) {
         etaMin: time.etaMin === undefined || time.etaMin === null ? null : number(time.etaMin),
         state: classifySession(anchor),
         plan: Boolean(anchor && anchor.board && anchor.board.enabled) && number(summary.total) > 0,
+        /* progress-union 0.17.1 writes `planSlug` on the anchor; the fallback row
+           must carry it too, or a bound session the census has not seen yet would
+           render as "unbound" for one tick. */
+        planSlug: String((anchor && anchor.planSlug) || ''),
         objective: String(anchor?.board?.segment?.objective || ''),
         step: inFlight ? String(inFlight.title || '') : '',
       })

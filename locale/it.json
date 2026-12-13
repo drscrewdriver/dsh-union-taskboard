@@ -76,5 +76,10 @@
   "exec.card": "Scheda",
   "detail.confirm": "Nota di accettazione (motivo della deroga)",
   "detail.accept": "Accetta → completato",
-  "toast.reminder": "Nota:"
+  "toast.reminder": "Nota:",
+  "exec.planName": "Piano",
+  "exec.noPlan": "Nessun piano collegato",
+  "exec.copyId": "Copia ID",
+  "exec.stalled": "Bloccate",
+  "exec.stalledHint": "Queste sessioni si sono fermate senza finire; espandi per vedere l ultimo passo"
 }

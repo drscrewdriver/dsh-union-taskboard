@@ -76,5 +76,10 @@
   "exec.card": "カード",
   "detail.confirm": "受け入れメモ（チェックリストを上書きする根拠）",
   "detail.accept": "手動受け入れ → 完了",
-  "toast.reminder": "注意："
+  "toast.reminder": "注意：",
+  "exec.planName": "プラン",
+  "exec.noPlan": "プラン未紐付け",
+  "exec.copyId": "ID をコピー",
+  "exec.stalled": "停滞",
+  "exec.stalledHint": "完了せずに止まったセッションです。展開すると最後のステップが見えます"
 }

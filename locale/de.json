@@ -76,5 +76,10 @@
   "exec.card": "Karte",
   "detail.confirm": "Abnahmenotiz (Begründung für Checklisten-Übersteuerung)",
   "detail.accept": "Abnehmen → fertig",
-  "toast.reminder": "Hinweis:"
+  "toast.reminder": "Hinweis:",
+  "exec.planName": "Plan",
+  "exec.noPlan": "Kein Plan gebunden",
+  "exec.copyId": "ID kopieren",
+  "exec.stalled": "Festgefahren",
+  "exec.stalledHint": "Diese Sitzungen haben ohne Abschluss gestoppt; aufklappen für den letzten Schritt"
 }

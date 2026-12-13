@@ -76,5 +76,10 @@
   "exec.card": "Cartão",
   "detail.confirm": "Nota de aceite (motivo da exceção)",
   "detail.accept": "Aceitar → concluído",
-  "toast.reminder": "Aviso:"
+  "toast.reminder": "Aviso:",
+  "exec.planName": "Plano",
+  "exec.noPlan": "Nenhum plano vinculado",
+  "exec.copyId": "Copiar ID",
+  "exec.stalled": "Paradas",
+  "exec.stalledHint": "Estas sessões pararam sem terminar; expanda para ver o último passo"
 }

@@ -76,5 +76,10 @@
   "exec.card": "Carte",
   "detail.confirm": "Note d'acceptation (motif de dérogation)",
   "detail.accept": "Accepter → terminé",
-  "toast.reminder": "Rappel :"
+  "toast.reminder": "Rappel :",
+  "exec.planName": "Plan",
+  "exec.noPlan": "Aucun plan lié",
+  "exec.copyId": "Copier l'ID",
+  "exec.stalled": "En panne",
+  "exec.stalledHint": "Ces sessions se sont arrêtées sans finir ; dépliez pour voir la dernière étape"
 }

@@ -1,3 +1,42 @@
+## 0.7.0-rc.9 (2026-12-14)
+
+### The execution lane says which plan and who died, and stops hiding a bound session
+
+Three fields the lane could not answer: *which plan is this session on*, *can I
+tell this session apart from the next one*, and *is anything in here actually
+still running*.
+
+- **`planSlug` travels the whole way.** `censusRow()` copies it off the anchor
+  (progress-union 0.17.1 added it to the anchor top level), `setCensus()` and the
+  anchor-fallback branch of `sessionRows()` normalise it to a string, and every
+  lane row carries it. Empty string means *not bound* — never `null`, never
+  `undefined` — so the client can render a placeholder instead of guessing.
+- **The lane is split into `{sessions, stalled}`.** `stale` rows moved to
+  `stalled`; `offline` is dropped from both. Mixing them made the column claim a
+  dead session was executing. Both lists carry the *identical* row shape, and
+  ordering inside each is unchanged (staleness, percent, session id). `finished`
+  sessions stay in `sessions`: they are finished, not gone — a *bound* finished
+  session is still real information about that card.
+- **`stageBuckets()` still only reads running rows**, so the parked-relocation
+  rule is untouched: only a `running` bound session can pull a parked card into
+  the execution zone.
+- **The client renders the difference.** Each lane row leads with the short id in
+  an always-visible copy button (copies the **full** `sessionId`; shows "copied"
+  for one render and never claims success on failure), carries a plan-name chip
+  (`planSlug`, or the muted `exec.noPlan` placeholder), and the stalled sessions
+  fold into a `StalledLane` strip under the live list — collapsed by default,
+  absent at 0, and built from the same `LaneRow` as the main list so the two can
+  never drift.
+- **A class-name gate now runs in `npm test`.** `.utb-copy`, `.utb-lane-detail`,
+  `.utb-root` and eight `.utb-detail-*` classes were used in JSX and defined
+  nowhere; CSS is not typed, so nothing caught it. `scripts/check-surface-classes.mjs`
+  (copied from the sibling plugin, and taught to skip comment lines) is part of
+  the suite now, and all 64 classes resolve.
+- Assertions: `test/live.test.mjs` pins the split, the shared row shape, the
+  `planSlug` normalisation and `/state.execution.stalled`; `test/client-materialize.test.mjs`
+  pins the copy button, both chip forms and the stalled strip's empty/collapsed
+  states. 156 tests pass.
+
 ## 0.7.0-rc.8 (2026-12-13)
 
 ### The done gate takes a human note, and stops at 95% on the checklist

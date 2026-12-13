@@ -1,6 +1,6 @@
 {
   "name": "dsh-union-taskboard",
-  "version": "0.7.0-rc.8",
+  "version": "0.7.0-rc.9",
   "type": "module",
   "description": "Large-task board for DSH: five zones (concept → requirements → plan → execution → done), SQLite as the assignment authority, plan import from .agents/plans, live session sub-progress from progressAnchor. Read-only monitoring view; it is not a watcher.",
   "license": "MIT",
@@ -52,9 +52,10 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node scripts/check-file-size.mjs && node scripts/check-locales.mjs && node --test test/*.test.mjs",
+    "test": "node scripts/check-file-size.mjs && node scripts/check-locales.mjs && node scripts/check-surface-classes.mjs --dir . --ext .js && node --test test/*.test.mjs",
     "check:size": "node scripts/check-file-size.mjs",
-    "check:locales": "node scripts/check-locales.mjs"
+    "check:locales": "node scripts/check-locales.mjs",
+    "check:classes": "node scripts/check-surface-classes.mjs --dir . --ext .js"
   },
   "engines": {
     "node": ">=22.19.0",

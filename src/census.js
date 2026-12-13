@@ -65,6 +65,10 @@ export function censusRow(sessionId, anchor) {
     staleMin: number(time.staleMin),
     etaMin: time.etaMin === undefined || time.etaMin === null ? null : number(time.etaMin),
     state: stateOf(anchor),
+    /* The plan a session is explicitly bound to (progress-union writes it into
+       the anchor). Empty string means "not bound", never null — the lane row
+       renders its own weak placeholder for that case. */
+    planSlug: String(anchor?.planSlug || ''),
     plan: Boolean(anchor && anchor.board && anchor.board.enabled) && number(summary.total) > 0,
     objective: String(anchor?.board?.segment?.objective || ''),
     step: inFlight ? String(inFlight.title || '') : '',

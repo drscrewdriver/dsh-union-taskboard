@@ -76,5 +76,10 @@
   "exec.card": "Card",
   "detail.confirm": "Acceptance note (needed to override the checklist)",
   "detail.accept": "Accept as done",
-  "toast.reminder": "Note:"
+  "toast.reminder": "Note:",
+  "exec.planName": "Plan",
+  "exec.noPlan": "No plan bound",
+  "exec.copyId": "Copy id",
+  "exec.stalled": "Stalled",
+  "exec.stalledHint": "These sessions stopped without finishing; expand to see the last step"
 }
