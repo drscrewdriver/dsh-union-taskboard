@@ -54,7 +54,7 @@ test('内存视图：viewRev 严格递增，锚点注入只在内存', async () 
     createTask(env.db, { title: '卡', actor: 'user' })
     const snapshot = live.snapshot()
     assert.equal(snapshot.tasks.length, 1)
-    assert.equal(snapshot.counts.concept, 1)
+    assert.equal(snapshot.counts.requirements, 1)
     live.setAnchors({ s1: anchorOf(10, 1) })
     assert.equal(live.anchorCount, 1)
     assert.equal(live.sessionSummary('service').sessions[0].sessionId, 's1')
@@ -170,8 +170,10 @@ test('普查面：运行中但未绑定到卡的会话也能进 sessionSummary.r
   try {
     const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
     live.setCensus([
-      { sessionId: 'running-unbound', percent: 48, staleMin: 0 },
-      { sessionId: 'stale-one', percent: 90, staleMin: 900 },
+      /* 有未完成任务，才算「在跑」；空锚点不再进 running。 */
+      { sessionId: 'running-unbound', percent: 48, done: 5, total: 11, staleMin: 0 },
+      { sessionId: 'stale-one', percent: 90, done: 9, total: 10, staleMin: 900 },
+      { sessionId: 'empty-anchor', percent: 0, done: 0, total: 0, staleMin: 0 },
     ])
     const bound = createTask(env.db, { title: '执行卡', stage: 'execution', actor: 'user' })
     assert.equal(bound.ok, true)
@@ -180,9 +182,9 @@ test('普查面：运行中但未绑定到卡的会话也能进 sessionSummary.r
     live.setAnchors({ 'bound-session': anchorOf(70, 1) })
 
     const summary = live.sessionSummary('service')
-    assert.deepEqual(summary.sessions.map(row => row.sessionId).sort(), ['bound-session', 'running-unbound', 'stale-one'])
-    assert.deepEqual(summary.running.map(row => row.sessionId), ['running-unbound'], '未绑定且运行中的才进 running')
-    assert.equal(summary.total, 3)
+    assert.deepEqual(summary.sessions.map(row => row.sessionId).sort(), ['bound-session', 'empty-anchor', 'running-unbound', 'stale-one'])
+    assert.deepEqual(summary.running.map(row => row.sessionId), ['running-unbound'], '未绑定、运行中且有活干的才进 running')
+    assert.equal(summary.total, 4)
   } finally {
     env.cleanup()
   }
@@ -229,6 +231,34 @@ test('/state 带 execution.sessions，执行区道随 /state 一并下发', asyn
     assert.equal(Array.isArray(state.execution.sessions), true)
     assert.deepEqual(state.execution.sessions.map(row => row.sessionId), ['live-one'])
     assert.equal(state.execution.sessions[0].percent, 33)
+  } finally {
+    env.cleanup()
+  }
+})
+
+test('搁置区归位：关联会话在跑的搁置卡只出现在执行区，停止后回搁置区', async () => {
+  const env = await openTestDb()
+  try {
+    const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
+    const parked = createTask(env.db, { title: '搁置卡', stage: 'parked', actor: 'user' })
+    assert.equal(parked.ok, true, JSON.stringify(parked.error))
+    addBinding(env.db, { taskId: parked.task.id, sessionId: 'sess-parked', actor: 'user' })
+
+    /* 会话在跑（有未完成任务）→ 卡归位到执行区，且搁置区里不再有它。 */
+    live.setCensus([{ sessionId: 'sess-parked', percent: 30, done: 3, total: 10, staleMin: 0 }])
+    const running = live.state({ includeEvents: false })
+    const ids = stage => (running.stages.byStage[stage] || []).map(card => card.id)
+    assert.ok(ids('execution').includes(parked.task.id), '在跑的搁置卡要在执行区')
+    assert.ok(!ids('parked').includes(parked.task.id), '同一张卡不得同时出现在搁置区')
+    assert.deepEqual(running.stages.relocated, [parked.task.id])
+
+    /* 会话停了（陈旧）→ 回到搁置区。 */
+    live.setCensus([{ sessionId: 'sess-parked', percent: 30, done: 3, total: 10, staleMin: 120 }])
+    const stopped = live.state({ includeEvents: false })
+    const stoppedIds = stage => (stopped.stages.byStage[stage] || []).map(card => card.id)
+    assert.ok(stoppedIds('parked').includes(parked.task.id), '会话停了要回搁置区')
+    assert.ok(!stoppedIds('execution').includes(parked.task.id))
+    assert.deepEqual(stopped.stages.relocated, [])
   } finally {
     env.cleanup()
   }

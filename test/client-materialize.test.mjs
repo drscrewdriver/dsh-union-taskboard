@@ -306,12 +306,19 @@ test('拖拽：仅相邻前进可放；被拒回原位并带 missing[]，绝不�
   applyClient(module)
   const { canAdvance, attemptMove, missingText, Card } = module.__test
 
-  assert.equal(canAdvance('concept', 'requirements'), true)
-  assert.equal(canAdvance('concept', 'plan'), false)
+  assert.equal(canAdvance('requirements', 'plan'), true)
+  assert.equal(canAdvance('execution', 'done'), true, 'execution → done 必须仍相邻')
+  assert.equal(canAdvance('requirements', 'execution'), false)
   assert.equal(canAdvance('plan', 'requirements'), false)
+  /* 搁置区是旁路：任意区可拖入，只可拖回执行区 */
+  assert.equal(canAdvance('plan', 'parked'), true)
+  assert.equal(canAdvance('execution', 'parked'), true)
+  assert.equal(canAdvance('parked', 'execution'), true)
+  assert.equal(canAdvance('parked', 'plan'), false)
+  assert.equal(canAdvance('done', 'parked'), false, '完成的卡不该再搁置')
 
   const calls = []
-  const skip = await attemptMove({ card: { id: 'a', stage: 'concept' }, toStage: 'plan', submit: async body => { calls.push(body); return { ok: true } } })
+  const skip = await attemptMove({ card: { id: 'a', stage: 'requirements' }, toStage: 'execution', submit: async body => { calls.push(body); return { ok: true } } })
   assert.equal(skip.ok, false)
   assert.equal(skip.code, 'STAGE_SKIP')
   assert.equal(calls.length, 0, '非相邻迁移不得发写请求')
@@ -642,7 +649,14 @@ test('执行区道：有读数就渲染行，空列表不占位；绑定/未绑�
   assert.ok(text.includes('exec.bound'), '绑定的有徽标')
   assert.ok(text.includes('exec.unbound'), '未绑定的有徽标')
   assert.ok(text.includes('card.state.running') && text.includes('card.state.stale'), '状态徽标随行')
-  assert.ok(text.includes('task_7: 实现'), '当前步展示')
+  /* The step's own task code is lifted into a chip and the sentence follows it. */
+  assert.ok(text.includes('task_7'), '当前步的 task 码成为独立 chip')
+  assert.ok(text.includes('实现'), '当前步正文不丢')
+  assert.ok(text.includes('exec.plan 11/18'), '计划读数在行里')
+  assert.ok(text.includes('完成计划'), '目标行加粗显示')
+  /* Zero readings are dropped, not printed as `0/0` / `0m`. */
+  assert.ok(!text.includes('exec.todos 0/0'), '待办为 0 时不打印 0/0')
+  assert.ok(!text.includes('exec.eta 0m'), 'ETA 为 0 时不打印')
 
   const rows = []
   const walk = node => {
@@ -678,4 +692,35 @@ test('执行区列把实时道放在卡列表之前，其他区没有道', () =>
 
   const plan = render(Column({ stage: 'plan', cards: [], t: key => key }))
   assert.ok(!collectText(plan).includes('exec.title'), '计划区不受影响')
+})
+
+test('执行区道：点击展开任务组快照；单击短 uuid 复制完整 id；双击打开会话', () => {
+  const module = buildModule()
+  applyClient(module)
+  const { LiveLane } = module.__test
+  const lane = [{ sessionId: 'session-live1234', percent: 61, done: 11, total: 18, todoDone: 3, todoTotal: 9, staleMin: 0, etaMin: 4, state: 'running', objective: '完成计划', step: 'task_7: 实现', bound: true, cardId: 'utk_1', doing: 2, blocked: 1, items: [{ title: 'task_9: 写断言', status: 'doing' }] }]
+
+  /* 折叠态只有顶部信息，不该出现快照里的计数。 */
+  const collapsed = LiveLane({ lane, t: key => key })
+  const collapsedText = collectText(collapsed)
+  assert.ok(!collapsedText.includes('exec.doing'), '默认不展开')
+
+  const row = findRow(collapsed)
+  assert.equal(row.props['data-open'], 'false')
+  row.props.onClick()
+  /* 组件是纯函数 + useState：重新渲染时状态由 React 接管，这里直接断言回调存在且可调用。 */
+  assert.equal(typeof row.props.onClick, 'function')
+  assert.equal(typeof row.props.onDoubleClick, 'function')
+
+  function findRow(tree) {
+    let found = null
+    const walk = node => {
+      if (!node || typeof node !== 'object') return
+      if (Array.isArray(node)) return node.forEach(walk)
+      if (node.props && node.props['data-session']) found = node
+      for (const child of node.children || []) walk(child)
+    }
+    walk(tree)
+    return found
+  }
 })

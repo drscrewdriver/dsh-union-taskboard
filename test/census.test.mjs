@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CENSUS_INTERVAL_MS, censusRow, createSessionCensus } from '../src/census.js'
+import { CENSUS_INTERVAL_MS, censusRow, createSessionCensus, pickStep } from '../src/census.js'
 
 function fakeTimers() {
   const scheduled = []
@@ -120,4 +120,29 @@ test('census：service 模式下订阅已知会话，锚点一跳就立刻重读
 
   census.dispose()
   assert.equal(census.subscribed, 0, 'dispose 退订干净')
+})
+
+test('pickStep：doing 优先于 todo，blocked 只在空时才顶上（旧实现拿 inFlight[0] 会把阻塞任务当当前步）', () => {
+  const blocked = { title: 'task_24', status: 'blocked' }
+  const todo = { title: 'task_3', status: 'todo' }
+  const doing = { title: 'task_7', status: 'doing' }
+  assert.equal(pickStep([blocked, todo, doing]).title, 'task_7', 'doing 必须赢')
+  assert.equal(pickStep([blocked, todo]).title, 'task_3', '没有 doing 时退到 todo')
+  assert.equal(pickStep([blocked]).title, 'task_24', '只剩阻塞项才显示它')
+  assert.equal(pickStep([]), null)
+  assert.equal(pickStep(null), null)
+  /* 同一档位保持原顺序，避免读数在两次 tick 之间抖动。 */
+  assert.equal(pickStep([{ title: 'a', status: 'doing' }, { title: 'b', status: 'doing' }]).title, 'a')
+})
+
+test('censusRow：当前步是正在做的那条，不是排在前面的阻塞项', () => {
+  const anchor = {
+    board: {
+      enabled: true,
+      summary: { percent: 87, done: 41, total: 50 },
+      inFlight: [{ title: 'task_24: 版本串', status: 'blocked' }, { title: 'task_42: 修真问题', status: 'doing' }],
+    },
+    time: { staleMin: 0, todoDone: 41, todoTotal: 50, etaMin: 0 },
+  }
+  assert.equal(censusRow('s1', anchor).step, 'task_42: 修真问题')
 })

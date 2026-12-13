@@ -58,7 +58,8 @@ test('客户端用到的键都在字典里', () => {
     assert.ok(key in zh, 'zh 缺少键: ' + key)
     assert.ok(key in en, 'en 缺少键: ' + key)
   }
-  for (const stage of ['concept', 'requirements', 'plan', 'execution', 'done']) {
+  /* 五区必须有列名；concept 已退休，不应再有 zone.concept。 */
+  for (const stage of ['requirements', 'plan', 'execution', 'parked', 'done']) {
     assert.ok('zone.' + stage in zh)
     assert.ok('zone.' + stage in en)
   }

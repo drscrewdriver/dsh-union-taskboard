@@ -14,7 +14,6 @@
   "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded",
   "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable",
   "page.plansFound": "Plans found",
-  "zone.concept": "Concept",
   "zone.requirements": "Requirements",
   "zone.plan": "Plan",
   "zone.execution": "Execution",
@@ -65,5 +64,14 @@
   "exec.todos": "Todos",
   "exec.eta": "ETA",
   "exec.bound": "Bound",
-  "exec.unbound": "Unbound"
+  "exec.unbound": "Unbound",
+  "exec.plan": "Plan",
+  "exec.none": "No objective",
+  "zone.parked": "Parked",
+  "zone.parkedHint": "Parked: not moving this round; shown in Execution while its session runs",
+  "exec.copyHint": "Click to copy the full session id",
+  "exec.copied": "Copied",
+  "exec.doing": "Doing",
+  "exec.blocked": "Blocked",
+  "exec.card": "Card"
 }

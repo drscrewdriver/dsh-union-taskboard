@@ -63,12 +63,12 @@ test('create 工具建卡落在概念区；update 工具补字段', async () => 
     const create = toolOf(built.host, 'create').definition
     const created = await create.execute({ title: '工具建的卡' })
     assert.equal(created.ok, true)
-    assert.equal(created.task.stage, 'concept')
+    assert.equal(created.task.stage, 'requirements')
 
     const update = toolOf(built.host, 'update').definition
     const patched = await update.execute({ id: created.task.id, objective: '把写面补齐到可用' })
     assert.equal(patched.ok, true)
-    assert.equal(patched.task.stage, 'concept')
+    assert.equal(patched.task.stage, 'requirements')
   } finally {
     built.cleanup()
   }
@@ -85,7 +85,7 @@ test('update 推进 done：手工卡 HUMAN_ONLY，被拒时返回 missing 且卡
     assert.equal(rejected.error.code, 'HUMAN_ONLY')
     const get = toolOf(built.host, 'get').definition
     const after = await get.execute({ id: created.task.id })
-    assert.equal(after.task.stage, 'concept')
+    assert.equal(after.task.stage, 'requirements')
   } finally {
     built.cleanup()
   }

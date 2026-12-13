@@ -1,9 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DONE_PROGRESS_THRESHOLD, checkGate, checkModelAuthority, isAdjacentForward, nextStage, planRatio } from '../src/zones.js'
+import { DONE_PROGRESS_THRESHOLD, FLOW, checkGate, checkModelAuthority, isAdjacentForward, nextStage, planRatio } from '../src/zones.js'
+import { STAGES } from '../src/schema.js'
 
 const READY_FOR_REQUIREMENTS = {
-  stage: 'concept',
+  stage: 'requirements',
   source: 'manual',
   objective: '把看板的五区门槛做成可校验的硬约束',
   requirements: '五区准入条件逐条可断言',
@@ -14,25 +15,35 @@ const PLAN_CACHE_OK = { ok: true, tasksTotal: 6, tasksDone: 6, checklistTotal: 2
 const BINDING = { sessionId: 'sess-1' }
 const ACTIVE_ANCHOR = { time: { steps: 3 }, board: { enabled: false } }
 
-test('阶段顺序与相邻判定', () => {
-  assert.equal(nextStage('concept'), 'requirements')
+test('阶段顺序与相邻判定：显示五区、流转四区（搁置是旁路）', () => {
+  /* Display order carries parked, forward flow does not — finishing a card
+     must not require parking it first. */
+  assert.deepEqual([...STAGES], ['requirements', 'plan', 'execution', 'parked', 'done'])
+  assert.deepEqual([...FLOW], ['requirements', 'plan', 'execution', 'done'])
+  assert.equal(nextStage('requirements'), 'plan')
+  assert.equal(nextStage('execution'), 'done')
+  assert.equal(nextStage('parked'), null, '搁置区不在流转线上')
   assert.equal(nextStage('done'), null)
   assert.equal(isAdjacentForward('plan', 'execution'), true)
-  assert.equal(isAdjacentForward('concept', 'plan'), false)
+  assert.equal(isAdjacentForward('execution', 'done'), true, 'execution → done 必须仍然相邻')
+  assert.equal(isAdjacentForward('requirements', 'plan'), true)
+  assert.equal(isAdjacentForward('requirements', 'execution'), false)
 })
 
-test('concept→requirements：三条缺失各自单独可触发', () => {
-  assert.deepEqual(checkGate({ ...READY_FOR_REQUIREMENTS }, 'requirements'), { ok: true, code: 'OK', missing: [] })
+test('requirements→plan：三条字段缺失各自单独可触发（门槛从 concept 下移到这里）', () => {
+  const planReady = { ...READY_FOR_REQUIREMENTS, planSlug: 'demo', planRoot: '/plans/demo' }
+  const planCtx = { planCache: PLAN_CACHE_OK, hasSpec: true }
+  assert.deepEqual(checkGate({ ...planReady }, 'plan', planCtx), { ok: true, code: 'OK', missing: [] })
 
-  const shortObjective = checkGate({ ...READY_FOR_REQUIREMENTS, objective: '太短' }, 'requirements')
+  const shortObjective = checkGate({ ...planReady, objective: '太短' }, 'plan', planCtx)
   assert.equal(shortObjective.ok, false)
   assert.deepEqual(shortObjective.missing.map(item => item.field), ['objective'])
 
-  const noAcceptance = checkGate({ ...READY_FOR_REQUIREMENTS, acceptance: '  ' }, 'requirements')
+  const noAcceptance = checkGate({ ...planReady, acceptance: '  ' }, 'plan', planCtx)
   assert.equal(noAcceptance.ok, false)
   assert.deepEqual(noAcceptance.missing.map(item => item.field), ['acceptance'])
 
-  const noRequirements = checkGate({ ...READY_FOR_REQUIREMENTS, requirements: '' }, 'requirements')
+  const noRequirements = checkGate({ ...planReady, requirements: '' }, 'plan', planCtx)
   assert.equal(noRequirements.ok, false)
   assert.deepEqual(noRequirements.missing.map(item => item.field), ['requirements'])
 })
@@ -99,22 +110,27 @@ test('execution→done 手工卡：model 必拒，user+confirm 才通过', () =>
 })
 
 test('跳区与回退：无 force 拒绝；force 仅人可用', () => {
-  const card = { ...READY_FOR_REQUIREMENTS, stage: 'concept' }
-  const skip = checkGate(card, 'plan', { actor: 'user' })
+  const card = { ...READY_FOR_REQUIREMENTS, stage: 'requirements' }
+  const skip = checkGate(card, 'execution', { actor: 'user' })
   assert.equal(skip.ok, false)
   assert.equal(skip.code, 'STAGE_SKIP')
 
-  const modelForce = checkGate(card, 'plan', { actor: 'model', force: true })
+  const modelForce = checkGate(card, 'execution', { actor: 'model', force: true })
   assert.equal(modelForce.ok, false)
   assert.equal(modelForce.code, 'FORCE_HUMAN_ONLY')
 
-  const userForce = checkGate(card, 'plan', { actor: 'user', force: true })
+  const userForce = checkGate(card, 'execution', { actor: 'user', force: true })
   assert.equal(userForce.ok, true)
   assert.equal(userForce.forced, true)
 
-  const backward = checkGate({ ...card, stage: 'plan' }, 'concept', { actor: 'user' })
+  const backward = checkGate({ ...card, stage: 'plan' }, 'requirements', { actor: 'user' })
   assert.equal(backward.ok, false)
   assert.equal(backward.code, 'STAGE_BACKWARD')
+
+  /* A retired stage is not a valid target any more. */
+  const legacy = checkGate(card, 'concept', { actor: 'user', force: true })
+  assert.equal(legacy.ok, false)
+  assert.equal(legacy.code, 'INVALID_STAGE')
 })
 
 const PLAN_85 = { ok: true, tasksTotal: 20, tasksDone: 17, checklistTotal: 2, checklistDone: 2 }

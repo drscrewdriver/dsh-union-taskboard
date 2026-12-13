@@ -6,12 +6,10 @@ window.__ModuleLoader__.load({
     const { useCallback, useEffect, useRef, useState } = React
     const NS = 'unionTaskboard'
     const API = '/union-taskboard'
-    const STAGES = ['concept', 'requirements', 'plan', 'execution', 'done']
+    const STAGES = ['requirements', 'plan', 'execution', 'parked', 'done']
     const STYLE_ID = 'dsh-union-taskboard-style'
     const POLL_MS = 5000
-    /* 插件页式入口（宿主 ≥0.1.7 声明）：导航行 id / main key / 面板 id 同值。
-       order 8 落在官方「插件」(0) 与「自动化任务」(10) 之间，避开已占用的
-       0 / 2 / 5 / 6 / 7 / 10 / 20（插件、连接器、搜索索引、会话管理、记忆库、自动化任务、上下文洞察）。 */
+    /* 插件页入口：导航行 id / main key / 面板 id 同值；order 8 落在官方「插件」(0) 与「自动化任务」(10) 之间。 */
     const PANEL_ID = 'union-taskboard'
     const ENTRY_ORDER = 8
     const PANEL_SEAT = 'sidebar.panellist'
@@ -22,18 +20,18 @@ window.__ModuleLoader__.load({
     const LOCALES = {
       zh: {
         "entry.title": "大任务板", "page.title": "大任务板", "page.subtitle": "概念 → 需求 → 计划 → 执行 → 完成", "page.close": "关闭", "page.refresh": "刷新", "page.scan": "重新扫描计划目录", "page.scanning": "扫描中…", "page.offline": "离线（SSE 断开，5s 轮询）", "page.online": "实时", "page.loading": "加载中…", "page.empty": "暂无卡片", "page.revision": "视图版本", "page.capability.sqliteMissing": "SQLite 不可用：账本降级",
-        "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用", "page.plansFound": "已发现计划", "zone.concept": "概念区", "zone.requirements": "需求区", "zone.plan": "计划区", "zone.execution": "执行区", "zone.done": "完成区", "card.planProgress": "计划进度", "card.currentPhase": "当前阶段", "card.noPlan": "无计划文件", "card.sessions": "会话", "card.archived": "已归档", "card.tasks": "任务", "card.checklist": "清单",
+        "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用", "page.plansFound": "已发现计划", "zone.parked": "搁置区", "zone.parkedHint": "搁置：本轮不推进，会话在跑时仍显示在执行区", "zone.requirements": "需求区", "zone.plan": "计划区", "zone.execution": "执行区", "zone.done": "完成区", "card.planProgress": "计划进度", "card.currentPhase": "当前阶段", "card.noPlan": "无计划文件", "card.sessions": "会话", "card.archived": "已归档", "card.tasks": "任务", "card.checklist": "清单",
         "archive.folder": "归档", "archive.card": "归档此卡", "archive.restore": "取消归档", "card.source.plan": "导入", "card.source.manual": "手工", "card.source.model": "模型", "card.next": "下一步", "card.updated": "更新于", "card.bindings": "绑定", "detail.objective": "目标", "detail.requirements": "需求", "detail.acceptance": "验收", "detail.plan": "计划目录", "detail.noPlan": "不绑定计划", "detail.sessions": "会话绑定",
         "detail.none": "暂无", "detail.bind": "绑定", "detail.unbind": "解绑", "detail.timeline": "事件时间线", "detail.save": "保存", "detail.saved": "已保存", "toast.rejected": "被拒绝：", "toast.notAdjacent": "只能拖到相邻的下一区", "card.state.running": "运行中", "card.state.stale": "停滞", "card.state.offline": "离线", "card.state.finished": "已完成", "sort.label": "排序", "sort.seqAsc": "编号 ↑", "sort.seqDesc": "编号 ↓",
-        "sort.updatedAsc": "更新时间 ↑", "sort.updatedDesc": "更新时间 ↓", "sort.titleAsc": "名称 ↑", "sort.titleDesc": "名称 ↓", "running.label": "运行中会话", "exec.title": "执行中会话", "exec.todos": "待办", "exec.eta": "预计", "exec.bound": "已绑定", "exec.unbound": "未绑定",
+        "sort.updatedAsc": "更新时间 ↑", "sort.updatedDesc": "更新时间 ↓", "sort.titleAsc": "名称 ↑", "sort.titleDesc": "名称 ↓", "running.label": "运行中会话", "exec.title": "执行中会话", "exec.todos": "待办", "exec.eta": "预计", "exec.bound": "已绑定", "exec.unbound": "未绑定", "exec.plan": "计划", "exec.none": "无目标", "exec.copyHint": "点击复制完整会话 ID", "exec.copied": "已复制", "exec.doing": "进行中", "exec.blocked": "阻塞", "exec.card": "卡片",
       },
       en: {
         "entry.title": "Task board", "page.title": "Task board", "page.subtitle": "Concept → Requirements → Plan → Execution → Done", "page.close": "Close", "page.refresh": "Refresh", "page.scan": "Rescan plan directories", "page.scanning": "Scanning…", "page.offline": "Offline (SSE down, 5s polling)", "page.online": "Live", "page.loading": "Loading…", "page.empty": "No cards yet",
-        "page.revision": "View revision", "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded", "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable", "page.plansFound": "Plans found", "zone.concept": "Concept", "zone.requirements": "Requirements", "zone.plan": "Plan", "zone.execution": "Execution", "zone.done": "Done",
+        "page.revision": "View revision", "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded", "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable", "page.plansFound": "Plans found", "zone.parked": "Parked", "zone.parkedHint": "Parked: not moving this round; shown in Execution while its session runs", "zone.requirements": "Requirements", "zone.plan": "Plan", "zone.execution": "Execution", "zone.done": "Done",
         "card.planProgress": "Plan progress", "card.currentPhase": "Current phase", "card.noPlan": "No plan file", "card.sessions": "Sessions", "card.archived": "Archived", "card.tasks": "Tasks", "card.checklist": "Checklist", "archive.folder": "Archive", "archive.card": "Archive this card", "archive.restore": "Unarchive", "card.source.plan": "Imported", "card.source.manual": "Manual",
         "card.source.model": "Model", "card.next": "Next", "card.updated": "Updated", "card.bindings": "Bindings", "detail.objective": "Objective", "detail.requirements": "Requirements", "detail.acceptance": "Acceptance", "detail.plan": "Plan directory", "detail.noPlan": "No plan", "detail.sessions": "Session bindings", "detail.none": "None yet", "detail.bind": "Bind", "detail.unbind": "Unbind",
         "detail.timeline": "Event timeline", "detail.save": "Save", "detail.saved": "Saved", "toast.rejected": "Rejected:", "toast.notAdjacent": "only the next adjacent zone accepts a drop", "card.state.running": "Running", "card.state.stale": "Stale", "card.state.offline": "Offline", "card.state.finished": "Finished", "sort.label": "Sort", "sort.seqAsc": "Sequence ↑",
-        "sort.seqDesc": "Sequence ↓", "sort.updatedAsc": "Updated ↑", "sort.updatedDesc": "Updated ↓", "sort.titleAsc": "Name ↑", "sort.titleDesc": "Name ↓", "running.label": "Running sessions", "exec.title": "Live sessions", "exec.todos": "Todos", "exec.eta": "ETA", "exec.bound": "Bound", "exec.unbound": "Unbound",
+        "sort.seqDesc": "Sequence ↓", "sort.updatedAsc": "Updated ↑", "sort.updatedDesc": "Updated ↓", "sort.titleAsc": "Name ↑", "sort.titleDesc": "Name ↓", "running.label": "Running sessions", "exec.title": "Live sessions", "exec.todos": "Todos", "exec.eta": "ETA", "exec.bound": "Bound", "exec.unbound": "Unbound", "exec.plan": "Plan", "exec.none": "No objective", "exec.copyHint": "Click to copy the full session id", "exec.copied": "Copied", "exec.doing": "Doing", "exec.blocked": "Blocked", "exec.card": "Card",
       },
     }
     let translate = (key) => key
@@ -54,7 +52,7 @@ window.__ModuleLoader__.load({
       return value
     }
     const CSS = [
-      '.utb-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:stretch;justify-content:center;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden;position:relative}.utb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(127,127,127,.22);flex-wrap:wrap}.utb-title{font-size:15px;font-weight:650}.utb-sub{font-size:12px;opacity:.62}.utb-spacer{flex:1}.utb-btn{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}.utb-btn[disabled]{opacity:.5;cursor:default}.utb-badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(127,127,127,.3)}.utb-badge.on{color:#0a7f4b;border-color:rgba(10,127,75,.5)}.utb-badge.off{color:#a55200;border-color:rgba(165,82,0,.5)}.utb-body{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px;overflow:auto}.utb-col{display:flex;flex-direction:column;min-width:0;background:rgba(127,127,127,.06);border-radius:10px;overflow:hidden}.utb-col-head{display:flex;align-items:center;gap:6px;padding:9px 10px;font-size:12px;font-weight:600;border-bottom:1px solid rgba(127,127,127,.16)}.utb-col-count{margin-left:auto;font-weight:500;opacity:.6}.utb-col-body{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;min-height:64px;scrollbar-width:none}.utb-col-scroll{position:relative;display:flex;flex:1;min-height:0}.utb-rail{position:absolute;top:4px;right:3px;bottom:4px;width:8px;border-radius:999px;opacity:0;transition:opacity .15s ease;touch-action:none}.utb-col-scroll:hover .utb-rail[data-visible="true"]{opacity:1}.utb-rail[data-visible="false"]{display:none}.utb-rail-thumb{position:absolute;left:1px;right:1px;border-radius:999px;background:rgba(127,127,127,.5);cursor:grab}.utb-sort{display:inline-flex;align-items:center;gap:6px}.utb-select{font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-empty{font-size:11px;opacity:.5;padding:6px 4px}.utb-card{background:var(--dsw-alias-surface,#fff);border:1px solid rgba(127,127,127,.2);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px}.utb-card-top{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.7}.utb-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.utb-card-title{font-size:12.5px;line-height:1.35;font-weight:560;word-break:break-word}.utb-bar{height:5px;border-radius:999px;background:rgba(127,127,127,.24);overflow:hidden}.utb-bar-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e)}.utb-meta{display:flex;align-items:center;gap:6px;font-size:10.5px;opacity:.72;flex-wrap:wrap}.utb-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(127,127,127,.14)}.utb-foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(127,127,127,.18);font-size:11px;opacity:.72;flex-wrap:wrap}.utb-err{color:#b23b3b}.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}.utb-page{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}.utb-page-panel{flex:1 1 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;box-shadow:none;background:transparent}.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}.utb-card[data-dragging="true"]{opacity:.55}.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}.utb-col[data-drop="skip"]{outline:2px dashed rgba(34,197,94,.6);outline-offset:-2px}.utb-col-archived{font-size:10px;padding:2px 6px;margin-left:6px;opacity:.8}.utb-archived-group{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(127,127,127,.35)}.utb-card[data-archived="true"]{opacity:.72}.utb-btn-xs{font-size:10px;padding:2px 7px;border-radius:6px}.utb-lane{display:flex;flex-direction:column;gap:6px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed rgba(127,127,127,.35)}.utb-lane-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;opacity:.8}.utb-lane-row{display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:8px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25)}.utb-lane-top{display:flex;align-items:center;gap:6px;font-size:10.5px}.utb-lane-sub{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.72;flex-wrap:wrap}.utb-lane-row[data-state="stale"]{background:rgba(234,179,8,.1);border-color:rgba(234,179,8,.3)}.utb-lane-row[data-state="finished"]{background:rgba(127,127,127,.1);border-color:rgba(127,127,127,.3)}.utb-running{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.utb-running-chip{background:rgba(34,197,94,.16)}.utb-toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);max-width:min(680px,90%);padding:9px 12px;border-radius:10px;background:#2b1d1d;color:#ffd9d4;border:1px solid rgba(178,59,59,.6);font-size:12px;z-index:3}.utb-detail{position:absolute;inset:0;display:flex;background:rgba(8,10,14,.35);z-index:2}.utb-drawer{margin-left:auto;width:min(520px,100%);height:100%;overflow:auto;background:var(--dsw-alias-surface,#fff);border-left:1px solid rgba(127,127,127,.25);padding:14px;display:flex;flex-direction:column;gap:12px}.utb-drawer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.utb-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px}.utb-field textarea,.utb-field select{font:inherit;font-size:12px;padding:6px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-timeline{display:flex;flex-direction:column;gap:4px;font-size:11px;max-height:180px;overflow:auto}.utb-timeline-row{display:flex;gap:8px;opacity:.82}@media (max-width:860px){.utb-body{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+      '.utb-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:stretch;justify-content:center;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden;position:relative}.utb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(127,127,127,.22);flex-wrap:wrap}.utb-title{font-size:15px;font-weight:650}.utb-sub{font-size:12px;opacity:.62}.utb-spacer{flex:1}.utb-btn{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}.utb-btn[disabled]{opacity:.5;cursor:default}.utb-badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(127,127,127,.3)}.utb-badge.on{color:#0a7f4b;border-color:rgba(10,127,75,.5)}.utb-badge.off{color:#a55200;border-color:rgba(165,82,0,.5)}.utb-body{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px;overflow:auto}.utb-col{display:flex;flex-direction:column;min-width:0;background:rgba(127,127,127,.06);border-radius:10px;overflow:hidden}.utb-col-head{display:flex;align-items:center;gap:6px;padding:9px 10px;font-size:12px;font-weight:600;border-bottom:1px solid rgba(127,127,127,.16)}.utb-col-count{margin-left:auto;font-weight:500;opacity:.6}.utb-col-body{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;min-height:64px;scrollbar-width:none}.utb-col-scroll{position:relative;display:flex;flex:1;min-height:0}.utb-rail{position:absolute;top:4px;right:3px;bottom:4px;width:8px;border-radius:999px;opacity:0;transition:opacity .15s ease;touch-action:none}.utb-col-scroll:hover .utb-rail[data-visible="true"]{opacity:1}.utb-rail[data-visible="false"]{display:none}.utb-rail-thumb{position:absolute;left:1px;right:1px;border-radius:999px;background:rgba(127,127,127,.5);cursor:grab}.utb-sort{display:inline-flex;align-items:center;gap:6px}.utb-select{font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-empty{font-size:11px;opacity:.5;padding:6px 4px}.utb-card{background:var(--dsw-alias-surface,#fff);border:1px solid rgba(127,127,127,.2);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px}.utb-card-top{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.7}.utb-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.utb-card-title{font-size:12.5px;line-height:1.35;font-weight:560;word-break:break-word}.utb-bar{height:5px;border-radius:999px;background:rgba(127,127,127,.24);overflow:hidden}.utb-bar-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e)}.utb-meta{display:flex;align-items:center;gap:6px;font-size:10.5px;opacity:.72;flex-wrap:wrap}.utb-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(127,127,127,.14)}.utb-foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(127,127,127,.18);font-size:11px;opacity:.72;flex-wrap:wrap}.utb-err{color:#b23b3b}.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}.utb-page{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}.utb-page-panel{flex:1 1 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;box-shadow:none;background:transparent}.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}.utb-card[data-dragging="true"]{opacity:.55}.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}.utb-col[data-drop="skip"]{outline:2px dashed rgba(34,197,94,.6);outline-offset:-2px}.utb-col-archived{font-size:10px;padding:2px 6px;margin-left:6px;opacity:.8}.utb-archived-group{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(127,127,127,.35)}.utb-card[data-archived="true"]{opacity:.72}.utb-btn-xs{font-size:10px;padding:2px 7px;border-radius:6px}.utb-lane{display:flex;flex-direction:column;gap:6px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed rgba(127,127,127,.35)}.utb-lane-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;opacity:.8}.utb-lane-row{display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:8px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25)}.utb-lane-top{display:flex;align-items:center;gap:6px;font-size:10.5px}.utb-lane-sub{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.72;flex-wrap:wrap}.utb-lane-obj{font-size:11.5px;font-weight:600;line-height:1.35;word-break:break-word}.utb-lane-step{display:flex;align-items:flex-start;gap:5px;font-size:10.5px;line-height:1.4;opacity:.86;word-break:break-word}.utb-lane-step>.utb-chip{flex:0 0 auto;margin-top:1px}.utb-chip-mute{opacity:.55}.utb-lane-row[data-state="stale"]{background:rgba(234,179,8,.1);border-color:rgba(234,179,8,.3)}.utb-lane-row[data-state="finished"]{background:rgba(127,127,127,.1);border-color:rgba(127,127,127,.3)}.utb-running{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.utb-running-chip{background:rgba(34,197,94,.16)}.utb-toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);max-width:min(680px,90%);padding:9px 12px;border-radius:10px;background:#2b1d1d;color:#ffd9d4;border:1px solid rgba(178,59,59,.6);font-size:12px;z-index:3}.utb-detail{position:absolute;inset:0;display:flex;background:rgba(8,10,14,.35);z-index:2}.utb-drawer{margin-left:auto;width:min(520px,100%);height:100%;overflow:auto;background:var(--dsw-alias-surface,#fff);border-left:1px solid rgba(127,127,127,.25);padding:14px;display:flex;flex-direction:column;gap:12px}.utb-drawer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.utb-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px}.utb-field textarea,.utb-field select{font:inherit;font-size:12px;padding:6px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-timeline{display:flex;flex-direction:column;gap:4px;font-size:11px;max-height:180px;overflow:auto}.utb-timeline-row{display:flex;gap:8px;opacity:.82}@media (max-width:860px){.utb-body{grid-template-columns:repeat(2,minmax(0,1fr))}}',
     ].join('')
     function ensureStyle() {
       if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return
@@ -153,18 +151,15 @@ window.__ModuleLoader__.load({
     const RAIL_MIN_THUMB = 24
     const num = (v) => Math.max(0, Number(v) || 0)
     function railGeometry(input) {
-      const viewport = num(input && input.viewport)
-      const content = num(input && input.content)
+      const viewport = num(input && input.viewport), content = num(input && input.content)
       const minThumb = Math.max(1, Number(input && input.thumbMin) || RAIL_MIN_THUMB)
       if (!(content > viewport) || viewport <= 0) return { visible: false, trackHeight: viewport, thumbHeight: viewport, ratio: viewport > 0 ? 1 : 0 }
       const ratio = viewport / content
       return { visible: true, trackHeight: viewport, thumbHeight: Math.min(viewport, Math.max(minThumb, Math.round(viewport * ratio))), ratio }
     }
     function railScrollFromPointer(input) {
-      const viewport = num(input && input.viewport)
-      const content = num(input && input.content)
-      const trackHeight = num(input && input.trackHeight)
-      const thumbHeight = num(input && input.thumbHeight)
+      const viewport = num(input && input.viewport), content = num(input && input.content)
+      const trackHeight = num(input && input.trackHeight), thumbHeight = num(input && input.thumbHeight)
       const pointerY = num(input && input.pointerY)
       const grabOffset = num(input && input.grabOffset)
       const travel = trackHeight - thumbHeight
@@ -176,17 +171,21 @@ window.__ModuleLoader__.load({
     /** Paint the thumb from the body's current scroll; no state, no render. */
     function paintThumb(node, thumb, geo) {
       if (!node || !thumb || !geo || !geo.visible) return
-      const maxScroll = Math.max(0, (node.scrollHeight || 0) - (node.clientHeight || 0))
-      const travel = Math.max(0, geo.trackHeight - geo.thumbHeight)
+      const maxScroll = Math.max(0, (node.scrollHeight || 0) - (node.clientHeight || 0)), travel = Math.max(0, geo.trackHeight - geo.thumbHeight)
       const top = maxScroll > 0 && travel > 0 ? Math.round((node.scrollTop / maxScroll) * travel) : 0
       thumb.style.transform = 'translateY(' + top + 'px)'
     }
-    function canAdvance(fromStage, toStage) {
-      const from = STAGES.indexOf(String(fromStage || ''))
-      return from >= 0 && STAGES.indexOf(String(toStage || '')) === from + 1
+    /* Forward flow: `parked` is a side branch — finishing never requires parking first. */
+    const FLOW = ['requirements', 'plan', 'execution', 'done']
+    const canAdvance = (fromStage, toStage) => {
+      const from = FLOW.indexOf(String(fromStage || ''))
+      const to = FLOW.indexOf(String(toStage || ''))
+      /* 任意区可拖入搁置；搁置只可拖回执行区。 */
+      if (toStage === 'parked') return fromStage !== 'done'
+      if (fromStage === 'parked') return toStage === 'execution'
+      return from >= 0 && to === from + 1
     }
-    /* R4: a human dragging a plan card may land straight in `done` once the
-       plan is ≥85% ticked. The server still re-checks the checklist. */
+    /* R4: a plan card ≥85% ticked may be dragged straight to `done`; the server re-checks. */
     function canSkipToDone(card) {
       if (!card || card.stage !== 'plan') return false
       const progress = planProgress(card.plan)
@@ -208,8 +207,10 @@ window.__ModuleLoader__.load({
         return { ok: false, code: 'STAGE_BACKWARD', missing: [{ field: 'stage', why: '不能拖回上一区' }] }
       }
       if (!canAdvance(fromStage, toStage) && !(toStage === 'done' && canSkipToDone(card))) {
-        return { ok: false, code: 'STAGE_SKIP', missing: [{ field: 'stage', why: '只能拖到相邻的下一区' }] }
+        return { ok: false, code: 'STAGE_SKIP', missing: [{ field: 'stage', why: '只能拖到相邻的下一区，或拖进/拖出搁置区' }] }
       }
+      /* 离开搁置区 = 续跑而非重开：宿主会绑回会话并报告能否真的下发。 */
+      const resume = fromStage === 'parked' && toStage === 'execution'
       let body
       try {
         body = await call({
@@ -217,6 +218,7 @@ window.__ModuleLoader__.load({
           id: card.id,
           to: toStage,
           actor: (input && input.actor) || 'user',
+          ...(resume ? { resume: true } : {}),
           confirm: (input && input.confirm) || '',
           force: (input && input.force) === true,
         })
@@ -231,8 +233,8 @@ window.__ModuleLoader__.load({
     }
     function missingText(missing, t) {
       const parts = (Array.isArray(missing) ? missing : []).filter(Boolean).map((item) => {
-        const why = item.why || item.message || ''
-        return why ? (item.field || item.code || '') + ' ' + why : item.field || item.code || ''
+        const why = item.why || item.message || '', field = item.field || item.code || ''
+        return why ? field + ' ' + why : field
       })
       return parts.length === 0 ? t('toast.rejected') : t('toast.rejected') + ' ' + parts.join('；')
     }
@@ -247,9 +249,7 @@ window.__ModuleLoader__.load({
         'data-dragging': dragging ? 'true' : undefined,
         onClick: onOpen ? () => onOpen(card) : undefined,
         onDragStart: (event) => {
-          if (event && event.dataTransfer && typeof event.dataTransfer.setData === 'function') {
-            event.dataTransfer.setData('text/plain', card.id)
-          }
+          if (event && event.dataTransfer && typeof event.dataTransfer.setData === 'function') event.dataTransfer.setData('text/plain', card.id)
           if (onDragStart) onDragStart(card)
         },
       },
@@ -274,10 +274,7 @@ window.__ModuleLoader__.load({
        the done gate needs the checklist complete even at 100% tasks. */
     function planBar(progress, card, t) {
       const chk = progress.chkTotal > 0
-        ? h('span', {
-          className: 'utb-chip',
-          'data-complete': progress.checkPercent >= 100 ? 'true' : 'false',
-        }, t('card.checklist') + ' ' + progress.checkPercent + '%')
+        ? h('span', { className: 'utb-chip', 'data-complete': progress.checkPercent >= 100 ? 'true' : 'false' }, t('card.checklist') + ' ' + progress.checkPercent + '%')
         : null
       return h('div', null,
         h('div', { className: 'utb-bar', title: t('card.planProgress') },
@@ -301,35 +298,77 @@ window.__ModuleLoader__.load({
         },
       }, archived ? t('archive.restore') : t('archive.card')))
     }
-    /* Sessions running but bound to no card. They used to be invisible: the header
-       only counted plans, so a busy unbound session read as "nothing is happening". */
     function RunningStrip({ running, t }) {
       const list = Array.isArray(running) ? running : []
       if (list.length === 0) return null
-      const chips = list.map(session => h('span', {
-        className: 'utb-chip utb-running-chip', key: session.sessionId, title: session.sessionId, 'data-percent': String(session.percent),
-      }, shortId(session.sessionId) + ' ' + session.percent + '%'))
+      const chips = list.map(session => h('span', { className: 'utb-chip utb-running-chip', key: session.sessionId, title: session.sessionId, 'data-percent': String(session.percent) }, shortId(session.sessionId) + ' ' + session.percent + '%'))
       return h('div', { className: 'utb-running', 'data-count': String(list.length) }, h('span', { className: 'utb-sub' }, t('running.label')), chips)
     }
-    /** Last 8 chars of a session id: enough to tell two apart in a chip. */
-    function shortId(sessionId) {
-      const text = String(sessionId || '')
-      return text.length > 8 ? text.slice(-8) : text
+    const shortId = (sessionId) => { const text = String(sessionId || ''); return text.length > 8 ? text.slice(-8) : text }
+    /* Live lane: one row per plan-carrying or card-bound session; a step's task code becomes a chip. */
+    const splitStep = text => {
+      const m = /^([A-Za-z]{1,4}[-_]?\d+[A-Za-z0-9_.-]*)\s*[:：]?\s+/.exec(String(text || ''))
+      return m ? { code: m[1], rest: String(text).slice(m[0].length) } : { code: '', rest: String(text || '') }
     }
-    /* The execution-zone live lane: one row per session that carries a plan (or
-       a card binding), refreshed on every anchor tick, so a plan running in the
-       plan zone is visible where execution happens instead of nowhere. */
-    function LiveLane({ lane, t }) {
-      const list = Array.isArray(lane) ? lane : []
+    const laneMeta = (item, t) => [
+      item.total > 0 ? h('span', { key: 'plan' }, t('exec.plan') + ' ' + item.done + '/' + item.total) : null,
+      item.todoTotal > 0 ? h('span', { key: 'todo' }, t('exec.todos') + ' ' + item.todoDone + '/' + item.todoTotal) : null,
+      item.etaMin ? h('span', { key: 'eta' }, t('exec.eta') + ' ' + item.etaMin + 'm') : null,
+      h('span', { key: 'bind', className: item.bound ? 'utb-chip' : 'utb-chip utb-chip-mute' }, item.bound ? t('exec.bound') + (item.cardId ? ' ' + item.cardId : '') : t('exec.unbound')),
+    ].filter(Boolean)
+    /* 复制完整 sessionId：短 uuid 只是显示，点一下要拿到能粘贴的全文。 */
+    function copyText(text) {
+      const value = String(text || '')
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(value).then(() => true, () => false)
+      } catch { /* 降级到下一种方式 */ }
+      try {
+        const node = document.createElement('textarea')
+        node.value = value
+        node.style.position = 'fixed'
+        node.style.opacity = '0'
+        document.body.appendChild(node)
+        node.select()
+        const ok = document.execCommand && document.execCommand('copy')
+        document.body.removeChild(node)
+        return Promise.resolve(Boolean(ok))
+      } catch { return Promise.resolve(false) }
+    }
+    function LiveLane({ lane: rowsIn, t }) {
+      const list = Array.isArray(rowsIn) ? rowsIn : []
+      const [openId, setOpenId] = useState(null)
+      const [copied, setCopied] = useState('')
       if (list.length === 0) return null
-      const row = item => h('div', { className: 'utb-lane-row', key: item.sessionId, 'data-session': item.sessionId, 'data-state': item.state, 'data-percent': String(item.percent), title: item.sessionId },
-        h('div', { className: 'utb-lane-top' }, h('span', { className: 'utb-code' }, shortId(item.sessionId)), h('span', { className: 'utb-chip' }, t('card.state.' + (item.state || 'offline'))),
-          item.todoTotal > 0 ? h('span', { className: 'utb-chip' }, t('exec.todos') + ' ' + item.todoDone + '/' + item.todoTotal) : null, h('span', { style: { marginLeft: 'auto' } }, item.percent + '%')),
-        h('div', { className: 'utb-bar' }, h('div', { className: 'utb-bar-fill', style: { width: item.percent + '%' } })),
-        h('div', { className: 'utb-lane-sub' }, h('span', null, item.total > 0 ? t('card.tasks') + ' ' + item.done + '/' + item.total : (item.objective || '')),
-          item.etaMin === null || item.etaMin === undefined ? null : h('span', null, '· ' + t('exec.eta') + ' ' + item.etaMin + 'm'),
-          h('span', { className: 'utb-chip' }, item.bound ? t('exec.bound') : t('exec.unbound'))),
-        item.step ? h('div', { className: 'utb-lane-sub' }, h('span', null, item.step)) : null)
+      const head = item => h('span', {
+        className: 'utb-code utb-copy',
+        title: t('exec.copyHint'),
+        onClick: (event) => {
+          if (event && typeof event.stopPropagation === 'function') event.stopPropagation()
+          copyText(item.sessionId).then(ok => setCopied(ok ? item.sessionId : ''))
+        },
+      }, copied === item.sessionId ? t('exec.copied') : shortId(item.sessionId))
+      const detail = item => h('div', { className: 'utb-lane-detail' },
+        h('div', { className: 'utb-lane-sub' },
+          h('span', null, t('exec.doing') + ' ' + (item.doing || 0)),
+          h('span', null, t('exec.blocked') + ' ' + (item.blocked || 0)),
+          item.cardId ? h('span', null, t('exec.card') + ' ' + item.cardId) : null),
+        (Array.isArray(item.items) ? item.items : []).slice(0, 4).map((entry, index) => h('div', { className: 'utb-lane-sub', key: index },
+          h('span', { className: 'utb-chip' }, t('card.state.' + (entry.status === 'doing' ? 'running' : entry.status === 'blocked' ? 'stale' : 'offline'))),
+          h('span', null, entry.title))))
+      const row = item => {
+        const step = splitStep(item.step)
+        const top = h('div', { className: 'utb-lane-top' }, head(item), h('span', { className: 'utb-chip' }, t('card.state.' + (item.state || 'offline'))), h('span', { style: { marginLeft: 'auto' } }, item.percent + '%'))
+        return h('div', {
+          className: 'utb-lane-row', key: item.sessionId, 'data-session': item.sessionId, 'data-state': item.state, 'data-percent': String(item.percent),
+          'data-open': openId === item.sessionId ? 'true' : 'false', title: item.sessionId,
+          onClick: () => setOpenId(openId === item.sessionId ? null : item.sessionId),
+          onDoubleClick: () => { const href = API + '/session?sessionId=' + encodeURIComponent(item.sessionId); if (typeof window !== 'undefined' && window.open) window.open(href, '_blank') },
+        }, top,
+          h('div', { className: 'utb-bar' }, h('div', { className: 'utb-bar-fill', style: { width: item.percent + '%' } })),
+          h('div', { className: 'utb-lane-obj' }, item.objective || t('exec.none')), h('div', { className: 'utb-lane-sub' }, ...laneMeta(item, t)),
+          step.rest ? h('div', { className: 'utb-lane-step' }, step.code ? h('span', { className: 'utb-chip utb-code' }, step.code) : null, h('span', null, step.rest)) : null,
+          openId === item.sessionId ? detail(item) : null)
+      }
       return h('div', { className: 'utb-lane', 'data-count': String(list.length) },
         h('div', { className: 'utb-lane-head' }, h('span', null, t('exec.title')), h('span', { className: 'utb-col-count' }, String(list.length))), list.map(row))
     }
@@ -464,47 +503,25 @@ window.__ModuleLoader__.load({
     /* Global sort selector: one `<select>` for all five columns, six choices. */
     function SortSelect({ sort, onChange, t }) {
       const mode = sort && SORT_MODES.indexOf(sort.mode) >= 0 ? sort.mode : 'seq'
-      const dir = sort && sort.dir === 'desc' ? 'desc' : 'asc'
-      const value = mode + ':' + dir
-      return h('label', { className: 'utb-sort' },
-        h('span', { className: 'utb-sub' }, t('sort.label')),
+      const value = mode + ':' + (sort && sort.dir === 'desc' ? 'desc' : 'asc')
+      return h('label', { className: 'utb-sort' }, h('span', { className: 'utb-sub' }, t('sort.label')),
         h('select', {
-          className: 'utb-select',
-          value,
-          'aria-label': t('sort.label'),
-          onChange: (event) => {
-            const next = event && event.target ? event.target.value : value
-            if (onChange) onChange(next)
-          },
-        }, SORT_OPTIONS.map(option => h('option', { key: option.value, value: option.value }, t(option.key)))),
-      )
+          className: 'utb-select', value, 'aria-label': t('sort.label'),
+          onChange: (event) => { if (onChange) onChange(event && event.target ? event.target.value : value) },
+        }, SORT_OPTIONS.map(option => h('option', { key: option.value, value: option.value }, t(option.key)))))
     }
-    /* Card detail drawer: objective / requirements / acceptance editing, plan
-       slug selection (/plans), session binding (/sessions) and the event
-       timeline (/events). Saves go through POST /union-taskboard/task. */
+    /* Detail drawer: edit fields, pick a plan slug, bind sessions, read the timeline. */
     function Detail({ card, plans, sessions, events, t, onClose, onSave, onBind }) {
       if (!card) return null
-      const [form, setForm] = useState({
-        objective: card.objective || '',
-        requirements: card.requirements || '',
-        acceptance: card.acceptance || '',
-        planSlug: card.planSlug || '',
-      })
-      const planList = Array.isArray(plans) ? plans : []
-      const sessionList = Array.isArray(sessions) ? sessions : []
-      const timeline = Array.isArray(events) ? events : []
+      const [form, setForm] = useState({ objective: card.objective || '', requirements: card.requirements || '', acceptance: card.acceptance || '', planSlug: card.planSlug || '' })
+      const planList = Array.isArray(plans) ? plans : [], sessionList = Array.isArray(sessions) ? sessions : [], timeline = Array.isArray(events) ? events : []
       const bindings = Array.isArray(card.bindings) ? card.bindings : []
       const update = (key) => (event) => setForm({ ...form, [key]: event && event.target ? event.target.value : '' })
       const field = (key) => h('label', { className: 'utb-field utb-detail-' + key, key },
         h('span', null, t('detail.' + key)),
         h('textarea', { name: key, rows: 3, value: form[key], onChange: update(key) }),
       )
-      return h('div', {
-        className: 'utb-detail',
-        onClick: (event) => {
-          if (event && event.target === event.currentTarget && onClose) onClose()
-        },
-      },
+      return h('div', { className: 'utb-detail', onClick: (event) => { if (event && event.target === event.currentTarget && onClose) onClose() } },
         h('div', { className: 'utb-drawer' },
           h('div', { className: 'utb-drawer-head' },
             h('span', { className: 'utb-code' }, card.code || ''),
@@ -547,27 +564,10 @@ window.__ModuleLoader__.load({
             h('span', null, t('detail.timeline')),
             timeline.length === 0
               ? h('div', { className: 'utb-empty' }, t('detail.none'))
-              : h('div', { className: 'utb-timeline' }, timeline.slice(-30).map(event => h('div', { className: 'utb-timeline-row', key: String(event.cursor) },
-                h('span', null, '#' + event.cursor),
-                h('span', null, event.kind || ''),
-                h('span', null, event.actor || ''),
-              ))),
+              : h('div', { className: 'utb-timeline' }, timeline.slice(-30).map(event => h('div', { className: 'utb-timeline-row', key: event.cursor }, h('span', null, '#' + event.cursor), h('span', null, event.kind || ''), h('span', null, event.actor || '')))),
           ),
           h('div', { className: 'utb-meta', style: { marginTop: 'auto' } },
-            h('button', {
-              type: 'button',
-              className: 'utb-btn utb-detail-save',
-              onClick: () => onSave && onSave({
-                action: 'update',
-                id: card.id,
-                actor: 'user',
-                revision: card.revision,
-                objective: form.objective,
-                requirements: form.requirements,
-                acceptance: form.acceptance,
-                planSlug: form.planSlug,
-              }),
-            }, t('detail.save')),
+            h('button', { type: 'button', className: 'utb-btn utb-detail-save', onClick: () => onSave && onSave({ action: 'update', id: card.id, actor: 'user', revision: card.revision, objective: form.objective, requirements: form.requirements, acceptance: form.acceptance, planSlug: form.planSlug }) }, t('detail.save')),
           ),
         ),
       )
@@ -709,12 +709,17 @@ window.__ModuleLoader__.load({
       }, [state, load])
       const tasks = state && Array.isArray(state.tasks) ? state.tasks : []
       const dropKindFor = (stage) => (!dragging ? undefined : canAdvance(dragging.stage, stage) ? 'advance' : stage === 'done' && canSkipToDone(dragging) ? 'skip' : undefined)
-      /* Archived cards are still `done` cards in the ledger; they only leave the
-         column body so a 1-month window cannot bury the live list. */
+      /* Archived cards are still `done` in the ledger; they leave the column body only. */
       const live = tasks.filter(card => !card.archived)
       const archivedDone = sortCards(tasks.filter(card => card.archived), sort.mode, sort.dir)
-      const byStage = Object.fromEntries(STAGES.map(stage => [stage, []]))
-      for (const card of live) (byStage[card.stage] || (byStage[card.stage] = [])).push(card)
+      /* 列归属由宿主决定（搁置卡会话在跑时归位执行区）；旧宿主无 stages 时回退 card.stage。 */
+      const buckets = (state && state.stages) || {}, byStage = {}, placed = new Map()
+      const relocated = new Set(Array.isArray(buckets.relocated) ? buckets.relocated : [])
+      for (const stage of STAGES) { byStage[stage] = []; for (const item of (buckets.byStage && buckets.byStage[stage]) || []) placed.set(item.id, stage) }
+      for (const card of live) {
+        const stage = placed.get(card.id) || card.stage
+        ;(byStage[stage] || (byStage[stage] = [])).push(relocated.has(card.id) ? { ...card, relocated: true } : card)
+      }
       for (const stage of STAGES) byStage[stage] = sortCards(byStage[stage], sort.mode, sort.dir)
       const mutateArchive = useCallback(async (body) => {
         try {
@@ -817,33 +822,19 @@ window.__ModuleLoader__.load({
       const open = useBoardOpen()
       useEffect(() => {
         if (!open || typeof window === 'undefined') return undefined
-        const onKey = (event) => {
-          if (event && event.key === 'Escape') setBoardOpen(false)
-        }
+        const onKey = (event) => { if (event && event.key === 'Escape') setBoardOpen(false) }
         window.addEventListener('keydown', onKey)
         return () => window.removeEventListener('keydown', onKey)
       }, [open])
       if (!open) return null
-      return h('div', {
-        className: 'utb-overlay',
-        onClick: (event) => {
-          if (event.target === event.currentTarget) setBoardOpen(false)
-        },
-      }, h('div', { className: 'utb-panel' }, h(Board, { t: translate })))
+      return h('div', { className: 'utb-overlay', onClick: (event) => { if (event.target === event.currentTarget) setBoardOpen(false) } },
+        h('div', { className: 'utb-panel' }, h(Board, { t: translate })))
     }
     function FooterEntry() {
       const open = useBoardOpen()
-      return h('button', {
-        type: 'button',
-        className: 'utb-entry',
-        title: translate('entry.title'),
-        'aria-label': translate('entry.title'),
-        'aria-pressed': open ? 'true' : 'false',
-        onClick: () => setBoardOpen(!open),
-      }, h('span', { 'aria-hidden': 'true' }, '\u25a4'))
+      return h('button', { type: 'button', className: 'utb-entry', title: translate('entry.title'), 'aria-label': translate('entry.title'), 'aria-pressed': open ? 'true' : 'false', onClick: () => setBoardOpen(!open) },
+        h('span', { 'aria-hidden': 'true' }, '\u25a4'))
     }
-    /* 导航行图标（`sidebar.panellist` 席位只渲染组件 + label 选项）：
-       五列看板轮廓，随行字色，不写死颜色。 */
     function TaskboardIcon({ size }) {
       const edge = size === undefined ? 16 : size
       return h('svg', {

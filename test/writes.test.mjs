@@ -39,26 +39,26 @@ async function withDb(fn) {
   }
 }
 
-test('模型建卡总落在概念区且来源=手工；人可直接建在后面的区', async () => {
+test('模型建卡总落在需求区且来源=手工；人可直接建在后面的区', async () => {
   await withDb((db) => {
     const byModel = createCard(db, { title: '模型卡', stage: 'execution', actor: 'model' })
     assert.equal(byModel.ok, true)
-    assert.equal(byModel.task.stage, 'concept')
+    assert.equal(byModel.task.stage, 'requirements', 'concept 已退休，新生卡落需求区')
     assert.equal(byModel.task.source, 'manual')
 
-    const byUser = createCard(db, { title: '人工卡', stage: 'requirements', actor: 'user' })
-    assert.equal(byUser.task.stage, 'requirements')
+    const byUser = createCard(db, { title: '人工卡', stage: 'execution', actor: 'user' })
+    assert.equal(byUser.task.stage, 'execution')
   })
 })
 
-test('概念→需求：缺字段时拒绝，missing 逐条指出，卡一行不变', async () => {
+test('需求→计划：缺字段时拒绝，missing 逐条指出，卡一行不变', async () => {
   await withDb((db) => {
     const card = createCard(db, { title: '目标不清的卡', actor: 'user' }).task
     const before = findTaskRow(db, card.id)
-    const result = moveCard(db, { id: card.id, to: 'requirements', actor: 'model' })
+    const result = moveCard(db, { id: card.id, to: 'plan', actor: 'model' })
     assert.equal(result.ok, false)
     assert.equal(result.gate.code, 'GATE_REJECTED')
-    assert.deepEqual(result.gate.missing.map(item => item.field).sort(), ['acceptance', 'objective', 'requirements'])
+    assert.deepEqual(result.gate.missing.map(item => item.field).sort(), ['acceptance', 'objective', 'planSlug', 'requirements', 'spec.md', 'tasks.md'])
     const after = findTaskRow(db, card.id)
     assert.equal(after.stage, before.stage)
     assert.equal(after.revision, before.revision)
@@ -66,13 +66,14 @@ test('概念→需求：缺字段时拒绝，missing 逐条指出，卡一行不
   })
 })
 
-test('概念→需求：字段齐全时通过并推进 revision', async () => {
-  await withDb((db) => {
-    const card = createCard(db, { title: '合规卡', actor: 'user', ...READY }).task
-    const result = moveCard(db, { id: card.id, to: 'requirements', actor: 'model' })
-    assert.equal(result.ok, true)
-    assert.equal(result.task.stage, 'requirements')
-    assert.equal(result.task.revision, card.revision + 1)
+test('需求→计划：字段齐全时通过并推进 revision', async () => {
+  await withDb((db, dir) => {
+    const card = planCard(db, path.join(dir, 'ready-req'), { slug: 'ready-req', total: 2, done: 0, stage: 'requirements' })
+    const patched = patchCard(db, { id: card.id, actor: 'user', ...READY }).task
+    const result = moveCard(db, { id: card.id, to: 'plan', actor: 'model' })
+    assert.equal(result.ok, true, JSON.stringify(result.gate ?? result.error))
+    assert.equal(result.task.stage, 'plan')
+    assert.equal(result.task.revision, patched.revision + 1)
     assert.equal(result.gate.code, 'OK')
   })
 })
@@ -80,13 +81,13 @@ test('概念→需求：字段齐全时通过并推进 revision', async () => {
 test('跳区：模型 force 被拒，人 force 通过并记录 forced', async () => {
   await withDb((db) => {
     const card = createCard(db, { title: '跳区卡', actor: 'user', ...READY }).task
-    const byModel = moveCard(db, { id: card.id, to: 'plan', actor: 'model', force: true })
+    const byModel = moveCard(db, { id: card.id, to: 'execution', actor: 'model', force: true })
     assert.equal(byModel.ok, false)
     assert.equal(byModel.gate.code, 'FORCE_HUMAN_ONLY')
 
-    const byUser = moveCard(db, { id: card.id, to: 'plan', actor: 'user', force: true })
+    const byUser = moveCard(db, { id: card.id, to: 'execution', actor: 'user', force: true })
     assert.equal(byUser.ok, true)
-    assert.equal(byUser.task.stage, 'plan')
+    assert.equal(byUser.task.stage, 'execution')
     assert.equal(byUser.gate.forced, true)
   })
 })
@@ -177,4 +178,54 @@ test('hasSpecFile 只认计划目录里的 spec.md', async () => {
   } finally {
     fs.rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('搁置 → 执行：带 resume 时写 task.resume 事件，但绝不伪报「已下发」', async () => {
+  await withDb((db) => {
+    const card = createCard(db, { title: '搁置卡', stage: 'execution', actor: 'user', ...READY }).task
+    linkCard(db, { id: card.id, sessionId: 'sess-resume', actor: 'user' })
+    /* 先按人工意图搁置 */
+    const parked = moveCard(db, { id: card.id, to: 'parked', actor: 'user' })
+    assert.equal(parked.ok, true, JSON.stringify(parked.gate ?? parked.error))
+    assert.equal(parked.task.stage, 'parked')
+    assert.equal(parked.resume, null, '进搁置区不是续跑')
+
+    /* 拖回执行区：续跑意图 */
+    const back = moveCard(db, { id: card.id, to: 'execution', actor: 'user', resume: true })
+    assert.equal(back.ok, true, JSON.stringify(back.gate ?? back.error))
+    assert.equal(back.task.stage, 'execution')
+    assert.equal(back.resume.ok, true)
+    assert.equal(back.resume.sessionId, 'sess-resume')
+    assert.equal(back.resume.sent, false, '没有宿主下发通道时必须为 false')
+    assert.equal(back.resume.reason, 'NO_HOST_CHANNEL')
+    assert.ok(back.resume.prompt.includes('搁置卡'), '续跑指令要带卡标题')
+
+    const resumes = db.prepare("SELECT * FROM event WHERE kind = 'task.resume' ORDER BY cursor").all()
+    assert.equal(resumes.length, 1, '续跑必须留一条 task.resume 事件')
+    assert.equal(JSON.parse(resumes[0].payload).sessionId, 'sess-resume')
+  })
+})
+
+test('搁置 → 执行：没有可接续会话时明确拒绝，不静默搬家', async () => {
+  await withDb((db) => {
+    const card = createCard(db, { title: '无会话卡', stage: 'execution', actor: 'user', ...READY }).task
+    const parked = moveCard(db, { id: card.id, to: 'parked', actor: 'user' })
+    assert.equal(parked.ok, true)
+    const back = moveCard(db, { id: card.id, to: 'execution', actor: 'user', resume: true })
+    assert.equal(back.resume.ok, false)
+    assert.equal(back.resume.reason, 'NO_SESSION')
+    assert.equal(db.prepare("SELECT COUNT(*) c FROM event WHERE kind = 'task.resume'").get().c, 0, '没会话就不该留续跑事件')
+  })
+})
+
+test('搁置区门禁：只有人能拖进；模型被拒且卡不动', async () => {
+  await withDb((db) => {
+    const card = createCard(db, { title: '模型想搁置', stage: 'execution', actor: 'user', ...READY }).task
+    const byModel = moveCard(db, { id: card.id, to: 'parked', actor: 'model' })
+    assert.equal(byModel.ok, false)
+    assert.equal(byModel.gate.code, 'HUMAN_ONLY')
+    assert.equal(findTaskRow(db, card.id).stage, 'execution', '被拒不得改列')
+    const byUser = moveCard(db, { id: card.id, to: 'parked', actor: 'user' })
+    assert.equal(byUser.ok, true)
+  })
 })

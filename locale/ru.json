@@ -14,7 +14,6 @@
   "page.capability.sqliteMissing": "SQLite недоступен: журнал в упрощённом режиме",
   "page.capability.anchorMissing": "progress-union не найден: подпрогресс сессий недоступен",
   "page.plansFound": "Найденные планы",
-  "zone.concept": "Концепция",
   "zone.requirements": "Требования",
   "zone.plan": "План",
   "zone.execution": "Выполнение",
@@ -65,5 +64,14 @@
   "exec.todos": "Задачи",
   "exec.eta": "Оценка",
   "exec.bound": "Связана",
-  "exec.unbound": "Не связана"
+  "exec.unbound": "Не связана",
+  "exec.plan": "План",
+  "exec.none": "Нет цели",
+  "zone.parked": "Отложено",
+  "zone.parkedHint": "Отложено: не в этом круге (показывается в «Выполнение», пока идёт сессия)",
+  "exec.copyHint": "Нажмите, чтобы скопировать ID сессии",
+  "exec.copied": "Скопировано",
+  "exec.doing": "В работе",
+  "exec.blocked": "Заблокировано",
+  "exec.card": "Карточка"
 }

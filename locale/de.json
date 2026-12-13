@@ -14,7 +14,6 @@
   "page.capability.sqliteMissing": "SQLite nicht verfügbar: Ledger reduziert",
   "page.capability.anchorMissing": "progress-union fehlt: Teilfortschritt nicht verfügbar",
   "page.plansFound": "Gefundene Pläne",
-  "zone.concept": "Konzept",
   "zone.requirements": "Anforderungen",
   "zone.plan": "Plan",
   "zone.execution": "Umsetzung",
@@ -65,5 +64,14 @@
   "exec.todos": "Todos",
   "exec.eta": "ETA",
   "exec.bound": "Gebunden",
-  "exec.unbound": "Ungebunden"
+  "exec.unbound": "Ungebunden",
+  "exec.plan": "Plan",
+  "exec.none": "Kein Ziel",
+  "zone.parked": "Zurückgestellt",
+  "zone.parkedHint": "Zurückgestellt: diese Runde nicht (bei laufender Sitzung unter Ausführung)",
+  "exec.copyHint": "Klicken, um die Sitzungs-ID zu kopieren",
+  "exec.copied": "Kopiert",
+  "exec.doing": "Läuft",
+  "exec.blocked": "Blockiert",
+  "exec.card": "Karte"
 }

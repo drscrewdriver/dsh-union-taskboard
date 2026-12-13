@@ -25,10 +25,29 @@ export function boundSessionIds(cards) {
 }
 
 /**
- * Sessions worth showing in the header: running (not stale/offline), not bound
- * to any card yet, freshest and most complete first.
+ * Whether a session has anything left to do.
  *
- * @param summary - `{mode, sessions:[{sessionId, percent, staleMin}]}`
+ * An anchor with no task total is not "work in progress", it is a session that
+ * never registered a plan — the board used to list those as running, so eight
+ * empty anchors buried the two sessions that were actually moving. A session
+ * counts as having work when its plan is unfinished or a card is bound to it.
+ *
+ * @param session - `{done, total, plan, bound}`
+ * @returns `true` when the session still owes work
+ */
+export function hasWork(session) {
+  if (!session || typeof session !== 'object') return false
+  if (session.bound === true) return true
+  const done = Number(session.done ?? 0) || 0
+  const total = Number(session.total ?? 0) || 0
+  return total > done
+}
+
+/**
+ * Sessions worth showing in the header: running (not stale/offline), carrying
+ * unfinished work, not bound to any card yet, freshest and most complete first.
+ *
+ * @param summary - `{mode, sessions:[{sessionId, percent, staleMin, done, total}]}`
  * @param cards - card projections (for the already-bound set)
  * @param limit - cap, `RUNNING_LIMIT` by default
  * @returns `[{sessionId, percent, staleMin, bound:false}]`
@@ -40,6 +59,7 @@ export function runningSessions(summary, cards, limit = RUNNING_LIMIT) {
   return sessions
     .filter(session => session && session.sessionId)
     .filter(session => Number(session.staleMin) < RUNNING_STALE_MIN)
+    .filter(session => hasWork(session))
     .filter(session => !bound.has(String(session.sessionId)))
     .map(session => ({
       sessionId: String(session.sessionId),

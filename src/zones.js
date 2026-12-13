@@ -1,25 +1,40 @@
-import { STAGES } from './schema.js'
+import { STAGES, PARKED_STAGE } from './schema.js'
 
-/** Position of a stage in the five-zone order (-1 when unknown). */
+/**
+ * The forward path a card actually travels. `parked` is deliberately absent:
+ * it is a side branch (a human shelves work), not a step on the way to done.
+ * Keeping it out of the flow is what lets `execution → done` stay adjacent —
+ * otherwise finishing would require parking first.
+ */
+export const FLOW = Object.freeze(STAGES.filter(stage => stage !== PARKED_STAGE))
+
+/** Position of a stage in the five-zone display order (-1 when unknown). */
 export function stageIndex(stage) {
   return STAGES.indexOf(stage)
 }
 
-/** Next zone, or null at `done`. */
+/** Position of a stage on the forward flow (-1 for `parked` or unknown). */
+export function flowIndex(stage) {
+  return FLOW.indexOf(stage)
+}
+
+/** Next zone on the forward flow, or null at `done` / inside the parking zone. */
 export function nextStage(stage) {
-  const index = stageIndex(stage)
-  return index >= 0 && index < STAGES.length - 1 ? STAGES[index + 1] : null
+  const index = flowIndex(stage)
+  return index >= 0 && index < FLOW.length - 1 ? FLOW[index + 1] : null
 }
 
-/** Previous zone, or null at `concept`. */
+/** Previous zone on the forward flow, or null at the first zone. */
 export function previousStage(stage) {
-  const index = stageIndex(stage)
-  return index > 0 ? STAGES[index - 1] : null
+  const index = flowIndex(stage)
+  return index > 0 ? FLOW[index - 1] : null
 }
 
-/** True when `to` is exactly one zone forward from `from`. */
+/** True when `to` is exactly one zone forward from `from` on the flow. */
 export function isAdjacentForward(from, to) {
-  return stageIndex(to) - stageIndex(from) === 1
+  const start = flowIndex(from)
+  const end = flowIndex(to)
+  return start >= 0 && end === start + 1
 }
 
 /**
@@ -66,7 +81,10 @@ function gateRequirements(task) {
 }
 
 function gatePlan(task, context) {
-  const missing = []
+  // The requirements bar moved here: a card is born in `requirements`, so the
+  // "did the human write something worth planning" check now guards the step
+  // that actually costs work — entering the plan zone.
+  const missing = [...gateRequirements(task).missing]
   if (!String(task.planSlug ?? '').trim() || !String(task.planRoot ?? '').trim()) {
     missing.push({ field: 'planSlug', why: '未指定计划目录（.agents/plans/<slug>/）' })
   }
@@ -151,7 +169,17 @@ export function checkGate(task, target, context = {}) {
   if (!STAGES.includes(to)) return reject('INVALID_STAGE', 'stage', `未知阶段 ${to}`)
   if (from === to) return { ok: true, code: 'NOOP', missing: [] }
   if (!STAGES.includes(from)) return reject('INVALID_STAGE', 'stage', `未知起始阶段 ${from}`)
-  const delta = stageIndex(to) - stageIndex(from)
+  // The parking zone is a side branch: it is entered from anywhere a human
+  // wants to shelve work and left only back to execution.
+  if (to === PARKED_STAGE) return gateParked(task, actor)
+  if (from === PARKED_STAGE) {
+    if (to !== 'execution' && !force) {
+      return reject('STAGE_SKIP', 'stage', '搁置卡只能回到执行区（或由人 force）')
+    }
+    if (force && actor !== 'user') return reject('FORCE_HUMAN_ONLY', 'force', 'force 只能由人使用')
+    return gateParkedRelease(task, from)
+  }
+  const delta = flowIndex(to) - flowIndex(from)
   if (delta < 0) {
     if (!force) return reject('STAGE_BACKWARD', 'stage', '不允许回退，需要由人 force')
     if (actor !== 'user') return reject('FORCE_HUMAN_ONLY', 'force', 'force 只能由人使用')
@@ -172,9 +200,42 @@ export function checkGate(task, target, context = {}) {
     case 'requirements': return gateRequirements(task)
     case 'plan': return gatePlan(task, context)
     case 'execution': return gateExecution(task, context)
+    case 'parked': return gateParked(task, actor)
     case 'done': return gateDone(task, context)
     default: return { ok: true, code: 'OK', missing: [] }
   }
+}
+
+/**
+ * Shelving is a human decision, and it asks for nothing: the whole point is to
+ * park work that should not be judged by its readiness. A model may propose it
+ * (the board renders candidates) but never perform it.
+ * @param task - card projection
+ * @param actor - who is moving the card
+ * @returns `{ok, code, missing}`
+ */
+export function gateParked(task, actor) {
+  if (String(actor) !== 'user') {
+    return reject('HUMAN_ONLY', 'actor', '搁置只能由人拖入；模型只能提候选')
+  }
+  return { ok: true, code: 'OK', missing: [] }
+}
+
+/**
+ * Leaving the parking zone for execution. Unlike a normal `plan → execution`
+ * jump this is not a restart: the card already passed its gates once, so only
+ * an objective is required (there has to be something to resume).
+ * @param task - card projection
+ * @param from - the zone the card is leaving
+ * @returns `{ok, code, missing}`
+ */
+export function gateParkedRelease(task, from) {
+  if (String(from) !== PARKED_STAGE) return gateExecution(task, {})
+  const missing = []
+  if (!String(task?.objective ?? '').trim()) {
+    missing.push({ field: 'objective', why: '搁置卡回到执行区需要有目标（否则没有可续跑的东西）' })
+  }
+  return missing.length > 0 ? reject('GATE_PARKED', 'objective', '搁置卡回执行区需要目标') : { ok: true, code: 'OK', missing: [] }
 }
 
 /**

@@ -12,7 +12,7 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 因此不会对它所展示的计划持有写权。板内的 watch 子功能（0.4.0）只同步「已进入执行区
 且已绑定」的会话进度，不挪卡、不回写账本。
 
-## 状态：`0.7.0-rc.5` — 带排序、列滑轨、锚点按需重探与完成区归档的看板
+## 状态：`0.7.0-rc.7` — 带排序、列滑轨、锚点按需重探与完成区归档的看板
 
 | 已交付 | 后续版本 |
 | --- | --- |
@@ -45,7 +45,7 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 
 ```console
 npm pack
-dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0-rc.5.tgz
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0-rc.7.tgz
 ```
 
 宿主兼容面：`engines.dsh` 为 `>=0.2.0-0 <0.4.0-0`，4 条可选 peer

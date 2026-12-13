@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {
   addBinding,
+  appendEvent,
   createTask,
   findTaskRow,
   getPlanCache,
@@ -78,6 +79,33 @@ export function decideMove(db, row, input = {}) {
 }
 
 /**
+ * What a parked → execution move means for the session behind the card.
+ *
+ * There is no host API (yet) that lets this plugin push a prompt into a live
+ * session, so the honest answer is `sent: false` plus the exact text a human can
+ * paste into that session. Reporting `sent: true` without a delivery channel
+ * would be a lie the UI could not detect.
+ *
+ * @returns `null` when the move is not a resume, else `{ok, sessionId, sent, prompt, reason}`
+ */
+export function buildResume(db, row, input = {}, moved = {}) {
+  if (input.resume !== true) return null
+  if (String(row.stage) !== 'parked') return null
+  if (String(input.to) !== 'execution') return null
+  const bindings = listBindings(db, row.id)
+  if (bindings.length === 0) {
+    return { ok: false, sent: false, sessionId: null, prompt: '', reason: 'NO_SESSION' }
+  }
+  const sessionId = String(bindings[0].sessionId || '')
+  const title = String(row.title || '')
+  const prompt = '继续这张看板卡：' + title + '（' + row.id + '）。先从 tasks.md 第一条未勾选开始。'
+  try {
+    appendEvent(db, { taskId: row.id, kind: 'task.resume', actor: String(input.actor ?? 'user'), payload: { sessionId, prompt }, at: input.at })
+  } catch { /* the move already succeeded; a missing resume record must not undo it */ }
+  return { ok: true, sessionId, sent: false, prompt, reason: 'NO_HOST_CHANNEL', moved: Boolean(moved && moved.ok) }
+}
+
+/**
  * Move one card. A rejected gate is recorded as an event and the card does not move.
  * @param db - open DatabaseSync
  * @param input - `{id, to, actor?, confirm?, force?, anchors?}`
@@ -97,18 +125,19 @@ export function moveCard(db, input = {}) {
   if (!result.ok) return { ...result, gate }
   return {
     ...result,
+    resume: buildResume(db, row, input, result),
     gate: { ok: true, code: gate.code ?? 'OK', missing: [], ...(gate.forced === true ? { forced: true } : {}) },
   }
 }
 
 /**
  * Create a card. Model-created cards are always manual and always start in
- * `concept`; only a human may open a card directly in a later zone.
+ * `requirements`; only a human may open a card directly in a later zone.
  */
 export function createCard(db, input = {}) {
   const actor = String(input.actor ?? 'model')
-  const requested = String(input.stage ?? 'concept')
-  const stage = actor === 'user' ? requested : 'concept'
+  const requested = String(input.stage ?? 'requirements')
+  const stage = actor === 'user' ? requested : 'requirements'
   return createTask(db, {
     title: input.title,
     objective: input.objective,

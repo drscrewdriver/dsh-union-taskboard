@@ -69,7 +69,7 @@ test('拒绝的迁移落 stage.rejected 且卡阶段不变', async () => {
     assert.equal(rejected.ok, false)
     assert.equal(rejected.error.missing[0].field, 'objective')
     const row = env.db.prepare('SELECT stage FROM big_task WHERE id = ?').get(created.task.id)
-    assert.equal(row.stage, 'concept')
+    assert.equal(row.stage, 'requirements')
     const kinds = readEvents(env.db, { since: 0 }).map(event => event.kind)
     assert.deepEqual(kinds, ['task.created', 'stage.rejected'])
   } finally {
@@ -147,7 +147,7 @@ test('force 迁移落 stage.moved(forced:true)，非人 force 由 zones 拒绝',
     const events = readEvents(env.db, { since: 0 }).filter(event => event.kind === 'stage.moved')
     assert.equal(events.length, 1)
     assert.equal(events[0].payload.forced, true)
-    assert.equal(events[0].payload.from, 'concept')
+    assert.equal(events[0].payload.from, 'requirements')
     assert.equal(events[0].payload.to, 'done')
   } finally {
     env.cleanup()

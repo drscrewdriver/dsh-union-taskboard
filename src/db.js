@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { SCHEMA_VERSION, SCHEMA_V1_STATEMENTS, SCHEMA_V2_STATEMENTS } from './schema.js'
+import { SCHEMA_VERSION, SCHEMA_V1_STATEMENTS, SCHEMA_V2_STATEMENTS, SCHEMA_V3_STATEMENTS } from './schema.js'
 
 let sqliteModule
 
@@ -82,10 +82,15 @@ export function migrate(db) {
     return { version: current, migrated: false }
   }
   // V1 is idempotent (`CREATE ... IF NOT EXISTS`); V2 adds columns, so it only
-  // ever runs for a DB that is below it.
+  // ever runs for a DB that is below it. V3 rebuilds the table, which cascades
+  // through the two foreign keys unless they are off for the duration.
   const steps = []
   if (current === 0) steps.push(...SCHEMA_V1_STATEMENTS)
   if (current < 2) steps.push(...SCHEMA_V2_STATEMENTS)
+  const rebuilding = current < 3
+  if (rebuilding) steps.push(...SCHEMA_V3_STATEMENTS)
+  const foreignKeysWereOn = readingForeignKeys(db)
+  if (rebuilding && foreignKeysWereOn) db.exec('PRAGMA foreign_keys = OFF')
   db.exec('BEGIN IMMEDIATE')
   try {
     for (const statement of steps) db.exec(statement)
@@ -93,9 +98,16 @@ export function migrate(db) {
     db.exec('COMMIT')
   } catch (error) {
     try { db.exec('ROLLBACK') } catch { /* the transaction may already be closed by SQLite */ }
+    if (rebuilding && foreignKeysWereOn) db.exec('PRAGMA foreign_keys = ON')
     throw error
   }
+  if (rebuilding && foreignKeysWereOn) db.exec('PRAGMA foreign_keys = ON')
   return { version: SCHEMA_VERSION, migrated: true }
+}
+
+function readingForeignKeys(db) {
+  const row = db.prepare('PRAGMA foreign_keys').get()
+  return Boolean(row && Number(Object.values(row)[0]) === 1)
 }
 
 /**

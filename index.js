@@ -217,6 +217,8 @@ export async function apply(ctx, config) {
       const sessions = entries.map(entry => ({
         sessionId: entry.sessionId,
         percent: Number(entry.anchor?.board?.summary?.percent ?? 0) || 0,
+        done: Number(entry.anchor?.board?.summary?.done ?? 0) || 0,
+        total: Number(entry.anchor?.board?.summary?.total ?? 0) || 0,
         staleMin: Number(entry.anchor?.time?.staleMin ?? 0) || 0,
       }))
       const cards = internals.live ? internals.live.snapshot().tasks : []

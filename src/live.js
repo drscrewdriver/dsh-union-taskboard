@@ -172,6 +172,7 @@ export function createLiveView(options = {}) {
     const cfg = config()
     const snapshotValue = snapshot()
     const cursor = Math.max(0, Number(params.cursor) || 0)
+    const lane = executionLane(snapshotValue.tasks)
     const events = params.includeEvents === false
       ? []
       : readEvents(db, { since: cursor, limit: params.limit ?? 200 })
@@ -181,12 +182,51 @@ export function createLiveView(options = {}) {
       cursor: snapshotValue.cursor,
       tasks: snapshotValue.tasks,
       counts: snapshotValue.counts,
-      execution: { sessions: executionLane(snapshotValue.tasks) },
+      execution: { sessions: lane },
+      stages: stageBuckets(snapshotValue.tasks, lane),
       events,
       generatedAt: snapshotValue.generatedAt,
       capability: params.capability ?? null,
       limits: { maxCards: cfg.maxCards, streamThrottleMs: cfg.streamThrottleMs },
     }
+  }
+
+  /**
+   * Which column each card belongs in.
+   *
+   * A parked card whose session is running is *shown* in execution while it
+   * stays `parked` in the ledger: the human asked to shelve it, but work is
+   * happening, so hiding it under the parking column would be a lie. The
+   * relocation is exclusive — a card appears in exactly one column — because a
+   * board that shows the same card twice cannot be trusted at all.
+   *
+   * @param tasks - card projections
+   * @param lane - execution-lane rows (they carry `bound`)
+   * @returns `{byStage: {stage: [cards]}, relocated: [cardIds]}`
+   */
+  function stageBuckets(tasks, lane) {
+    const list = Array.isArray(tasks) ? tasks : []
+    const running = new Set()
+    for (const row of Array.isArray(lane) ? lane : []) {
+      /* Only a *running* bound session relocates a card; a stale one does not,
+         otherwise a dead session would keep a parked card out of the parking zone. */
+      if (row && row.bound === true && row.sessionId && row.state === 'running') running.add(String(row.sessionId))
+    }
+    const byStage = {}
+    const relocated = []
+    for (const card of list) {
+      let stage = String(card.stage || '')
+      if (stage === 'parked') {
+        const boundIds = (Array.isArray(card.bindings) ? card.bindings : []).map(binding => String(binding.sessionId || ''))
+        const live = boundIds.find(id => id && running.has(id))
+        if (live) {
+          stage = 'execution'
+          relocated.push(card.id)
+        }
+      }
+      ;(byStage[stage] || (byStage[stage] = [])).push(card)
+    }
+    return { byStage, relocated }
   }
 
   /**
@@ -204,7 +244,11 @@ export function createLiveView(options = {}) {
       todoTotal: number(row && row.todoTotal),
       staleMin: number(row && row.staleMin),
       etaMin: row && row.etaMin !== undefined && row.etaMin !== null ? number(row.etaMin) : null,
-      state: String((row && row.state) || 'offline'),
+      /* 没带 state 的行按陈旧度推断：缺字段不等于「离线」，否则在跑的会话会被道丢掉。 */
+      state: String((row && row.state) || (number(row && row.staleMin) < 5 ? 'running' : 'stale')),
+      doing: number(row && row.doing),
+      blocked: number(row && row.blocked),
+      items: Array.isArray(row && row.items) ? row.items : [],
       plan: row && row.plan === true,
       objective: String((row && row.objective) || ''),
       step: String((row && row.step) || ''),
@@ -235,8 +279,11 @@ export function createLiveView(options = {}) {
     const out = []
     for (const [sessionId, row] of rows) {
       const binding = bySession.get(sessionId) || null
+      /* A registered plan is not work; an *unfinished* plan is. Otherwise every
+         idle anchor with a stale total would sit in the execution lane. */
       const planBacked = row.plan === true || number(row.total) > 0
-      if (!planBacked && !binding) continue
+      const owes = number(row.total) > number(row.done)
+      if (!binding && !(planBacked && owes)) continue
       if (row.state === 'offline') continue
       out.push({
         sessionId,
@@ -250,6 +297,9 @@ export function createLiveView(options = {}) {
         state: String(row.state || 'offline'),
         objective: String(row.objective || ''),
         step: String(row.step || ''),
+        doing: number(row.doing),
+        blocked: number(row.blocked),
+        items: Array.isArray(row.items) ? row.items : [],
         cardId: binding ? String(binding.cardId) : null,
         bound: Boolean(binding),
         stage: binding ? String(binding.stage) : null,
@@ -310,6 +360,7 @@ export function createLiveView(options = {}) {
     setCensus,
     sessionSummary,
     executionLane,
+    stageBuckets,
     get anchorCount() { return anchors.size },
   }
 }

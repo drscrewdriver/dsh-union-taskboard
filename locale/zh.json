@@ -14,7 +14,6 @@
   "page.capability.sqliteMissing": "SQLite 不可用：账本降级",
   "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用",
   "page.plansFound": "已发现计划",
-  "zone.concept": "概念区",
   "zone.requirements": "需求区",
   "zone.plan": "计划区",
   "zone.execution": "执行区",
@@ -65,5 +64,14 @@
   "exec.todos": "待办",
   "exec.eta": "预计",
   "exec.bound": "已绑定",
-  "exec.unbound": "未绑定"
+  "exec.unbound": "未绑定",
+  "exec.plan": "计划",
+  "exec.none": "无目标",
+  "zone.parked": "搁置区",
+  "zone.parkedHint": "搁置：本轮不推进，会话在跑时仍显示在执行区",
+  "exec.copyHint": "点击复制完整会话 ID",
+  "exec.copied": "已复制",
+  "exec.doing": "进行中",
+  "exec.blocked": "阻塞",
+  "exec.card": "卡片"
 }

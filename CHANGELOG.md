@@ -1,3 +1,73 @@
+## 0.7.0-rc.7 (2026-12-13)
+
+### Five zones: requirements / plan / execution / parked / done
+`concept` is retired. A card is born in `requirements`, and a human can shelve
+work in a new `parked` column that takes the 1/5 the concept column freed up.
+
+The zone order is display order; the **forward flow is still four zones**
+(`requirements → plan → execution → done`), because `parked` is a side branch.
+Leaving it on the flow would have made `execution → done` a skip, so finishing a
+card would have required parking it first.
+
+- **Migration V3** rebuilds `big_task`: SQLite cannot drop a CHECK constraint.
+  The rebuild turns foreign keys off for one transaction, because `binding` and
+  `plan_cache` cascade on `ON DELETE` — without that the `DROP` silently deletes
+  every binding. A regression test seeds a binding and a plan cache, rewinds the
+  DB to V2 and asserts both survive; reverting the `PRAGMA` fails it.
+- **Gates moved with the birth zone.** The "did a human write something worth
+  planning" bar now guards `requirements → plan`; `parked` is human-only to enter
+  and only requires an objective to leave for execution.
+
+### Parked cards follow their session
+A parked card whose bound session is *running* is re-bucketed into execution and
+hidden from the parking column — the relocation happens on the host, so a card
+can never appear in two columns at once. A stale session puts the card back.
+
+Dragging a parked card into execution is a **resume**: the server writes a
+`task.resume` event and returns `{sessionId, prompt}`. There is no host channel
+for pushing a prompt into a live session yet, so `sent` is always `false` with
+`reason: 'NO_HOST_CHANNEL'` and the UI offers the text to paste. The plugin will
+not claim it delivered something it did not.
+
+### Running sessions mean unfinished work
+The header strip listed eight sessions, six of them anchors with no plan at all
+(`done=0 total=0`), burying the two that were actually moving. A session now
+counts as running only when its plan is unfinished or a card is bound to it;
+`listSessionsNow` passes `done`/`total` through so the rule can see them.
+
+### Execution lane: expandable, copyable, clickable
+- A row expands to the task-group snapshot (doing / blocked / the first few
+  in-flight items) using data the anchor already carries — no extra round trip.
+- Clicking the short uuid copies the **full** session id (clipboard API with an
+  `execCommand` fallback) and confirms with "已复制".
+- Double-click opens the session page.
+
+### Release note
+This is an rc, not the release: `0.7.0` follows once the five zones have been
+verified on a real host.
+
+## 0.7.0-rc.6 (2026-12-13)
+
+The execution-zone live lane was readable but not *trustworthy*: every row led
+with `任务 41/47 · 预计 0m 未绑定`, and the "current step" was a task that was
+explicitly blocked. Two causes, both fixed:
+
+- **The step was the wrong task.** `censusRow` took `inFlight[0]`, and the
+  anchor orders `inFlight` with blocked first, so a blocked task
+  (`task_24: 版本串 rc.0 → 0.7.0`) was advertised as what the session was doing
+  while the real in-flight task never appeared. `pickStep` now ranks
+  `doing > todo > blocked` and keeps the original order inside a rank, so the
+  reading cannot flicker between two ticks.
+- **The row led with noise.** Zero readings are dropped instead of printed, so
+  no more `0/0` and `预计 0m`; the objective gets its own bold line; the plan /
+  todo counts are labelled (`计划 41/50 · 待办 41/50`); a bound row names the
+  card it is bound to; and a step's own task code becomes a chip next to the
+  sentence instead of being buried in one grey paragraph.
+
+Asserted by `pickStep` unit tests (doing wins, blocked only as a last resort,
+stable within a rank) and by a `censusRow` test whose anchor puts a blocked task
+first — reverting either fix fails the suite.
+
 ## 0.7.0-rc.5 (2026-12-13)
 
 The execution zone stopped being a parking lot for cards: it now shows *who is

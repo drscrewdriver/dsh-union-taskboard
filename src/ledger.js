@@ -146,7 +146,7 @@ export function getTask(db, ref) {
 export function createTask(db, input = {}) {
   const title = str(input.title).trim()
   if (!title) return { ok: false, error: { code: 'INVALID_TITLE', message: 'title 不能为空' } }
-  const stage = STAGES.includes(input.stage) ? input.stage : 'concept'
+  const stage = STAGES.includes(input.stage) ? input.stage : 'requirements'
   const source = SOURCES.includes(input.source) ? input.source : 'manual'
   const id = `utk_${randomUUID()}`
   const at = nowMs(input.at)

@@ -14,7 +14,6 @@
   "page.capability.sqliteMissing": "SQLite 利用不可：台帳は縮退中",
   "page.capability.anchorMissing": "progress-union が見つかりません：セッション進捗は利用不可",
   "page.plansFound": "検出した計画",
-  "zone.concept": "構想",
   "zone.requirements": "要件",
   "zone.plan": "計画",
   "zone.execution": "実行",
@@ -65,5 +64,14 @@
   "exec.todos": "ToDo",
   "exec.eta": "見込み",
   "exec.bound": "紐付け済み",
-  "exec.unbound": "未紐付け"
+  "exec.unbound": "未紐付け",
+  "exec.plan": "計画",
+  "exec.none": "目標なし",
+  "zone.parked": "保留",
+  "zone.parkedHint": "保留：今回は進めない（セッション実行中は実行区に表示）",
+  "exec.copyHint": "クリックでセッション ID をコピー",
+  "exec.copied": "コピー済み",
+  "exec.doing": "進行中",
+  "exec.blocked": "ブロック",
+  "exec.card": "カード"
 }

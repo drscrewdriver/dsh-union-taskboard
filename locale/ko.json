@@ -14,7 +14,6 @@
   "page.capability.sqliteMissing": "SQLite 사용 불가: 원장 축소 모드",
   "page.capability.anchorMissing": "progress-union 없음: 세션 진행률 사용 불가",
   "page.plansFound": "발견된 계획",
-  "zone.concept": "개념",
   "zone.requirements": "요구사항",
   "zone.plan": "계획",
   "zone.execution": "실행",
@@ -65,5 +64,14 @@
   "exec.todos": "할 일",
   "exec.eta": "예상",
   "exec.bound": "연결됨",
-  "exec.unbound": "미연결"
+  "exec.unbound": "미연결",
+  "exec.plan": "계획",
+  "exec.none": "목표 없음",
+  "zone.parked": "보류",
+  "zone.parkedHint": "보류: 이번에는 진행하지 않음(세션 실행 중이면 실행구역에 표시)",
+  "exec.copyHint": "클릭하여 세션 ID 복사",
+  "exec.copied": "복사됨",
+  "exec.doing": "진행 중",
+  "exec.blocked": "차단",
+  "exec.card": "카드"
 }

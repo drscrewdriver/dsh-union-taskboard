@@ -14,7 +14,6 @@
   "page.capability.sqliteMissing": "SQLite non disponibile: registro degradato",
   "page.capability.anchorMissing": "progress-union assente: sotto-progresso non disponibile",
   "page.plansFound": "Piani trovati",
-  "zone.concept": "Concetto",
   "zone.requirements": "Requisiti",
   "zone.plan": "Piano",
   "zone.execution": "Esecuzione",
@@ -65,5 +64,14 @@
   "exec.todos": "Da fare",
   "exec.eta": "ETA",
   "exec.bound": "Collegata",
-  "exec.unbound": "Non collegata"
+  "exec.unbound": "Non collegata",
+  "exec.plan": "Piano",
+  "exec.none": "Nessun obiettivo",
+  "zone.parked": "In sospeso",
+  "zone.parkedHint": "In sospeso: non in questo giro (mostrato in Esecuzione mentre la sessione gira)",
+  "exec.copyHint": "Clicca per copiare l'ID sessione",
+  "exec.copied": "Copiato",
+  "exec.doing": "In corso",
+  "exec.blocked": "Bloccato",
+  "exec.card": "Scheda"
 }

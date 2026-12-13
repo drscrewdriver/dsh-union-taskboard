@@ -33,11 +33,28 @@ function stateOf(anchor) {
   return stale < 5 ? 'running' : 'stale'
 }
 
+/**
+ * The step a lane row should show.
+ *
+ * `inFlight` is ordered by the solver's own bookkeeping, which puts blocked
+ * tasks first — taking `inFlight[0]` therefore advertised a task that was
+ * explicitly *not* running as "what this session is doing". A `doing` task wins
+ * over `todo`, and a blocked task is only shown when nothing else is in flight.
+ */
+export function pickStep(inFlight) {
+  const list = Array.isArray(inFlight) ? inFlight.filter(Boolean) : []
+  const rank = item => (item.status === 'doing' ? 0 : item.status === 'blocked' ? 2 : 1)
+  const best = list
+    .map((item, index) => ({ item, index, rank: rank(item) }))
+    .sort((a, b) => (a.rank - b.rank) || (a.index - b.index))[0]
+  return best ? best.item : null
+}
+
 /** One anchor → one census row. Pure, so the lane rule is assertable. */
 export function censusRow(sessionId, anchor) {
   const summary = (anchor && anchor.board && anchor.board.summary) || {}
   const time = (anchor && anchor.time) || {}
-  const inFlight = Array.isArray(anchor?.board?.inFlight) ? anchor.board.inFlight[0] : null
+  const inFlight = pickStep(anchor && anchor.board && anchor.board.inFlight)
   return {
     sessionId: String(sessionId || ''),
     percent: number(summary.percent),
@@ -51,6 +68,14 @@ export function censusRow(sessionId, anchor) {
     plan: Boolean(anchor && anchor.board && anchor.board.enabled) && number(summary.total) > 0,
     objective: String(anchor?.board?.segment?.objective || ''),
     step: inFlight ? String(inFlight.title || '') : '',
+    /* Task-group snapshot for the expandable lane row: counts plus the first few
+       in-flight items, so expanding costs no extra round trip. */
+    doing: number(summary.doing),
+    blocked: number(summary.blocked),
+    items: (Array.isArray(anchor?.board?.inFlight) ? anchor.board.inFlight : [])
+      .slice(0, 6)
+      .map(item => ({ title: String(item && item.title || ''), status: String(item && item.status || '') }))
+      .filter(item => item.title),
   }
 }
 

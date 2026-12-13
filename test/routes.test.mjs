@@ -231,12 +231,13 @@ test('写路由：POST /task 建卡 200；门槛拒绝 409 带 missing 且卡不
     assert.equal(created.status, 200)
     const createdBody = created.json()
     assert.equal(createdBody.ok, true)
-    assert.equal(createdBody.task.stage, 'concept')
+    assert.equal(createdBody.task.stage, 'requirements')
     assert.equal(createdBody.viewRev, board.live.viewRev)
 
+    /* 需求区是出生区，所以第一道真正的门槛是「要求进计划区」。 */
     const rejected = await callRoute(board.webServer, '/union-taskboard/task', {
       method: 'POST',
-      body: { action: 'stage', id: createdBody.task.id, to: 'requirements' },
+      body: { action: 'stage', id: createdBody.task.id, to: 'plan' },
     })
     assert.equal(rejected.status, 409)
     const rejectedBody = rejected.json()
@@ -245,7 +246,7 @@ test('写路由：POST /task 建卡 200；门槛拒绝 409 带 missing 且卡不
 
     const state = await callRoute(board.webServer, '/union-taskboard/state')
     const card = state.json().tasks.find(task => task.id === createdBody.task.id)
-    assert.equal(card.stage, 'concept', '被拒的迁移不得改列')
+    assert.equal(card.stage, 'requirements', '被拒的迁移不得改列')
 
     const invalid = await callRoute(board.webServer, '/union-taskboard/task', {
       method: 'POST',
