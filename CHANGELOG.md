@@ -47,6 +47,9 @@ unchanged.
   onto `done` highlights it as `data-drop="skip"` and records
   `stage.moved {from: "plan", to: "done", actor: "user", forced: false}`, while a
   12/20 card gets no skip target.
+- Published as `0.7.0-rc.0` with `npm publish --tag next`; `npm view
+  dsh-union-taskboard dist-tags` → `{ next: '0.7.0-rc.0', latest: '0.6.1' }`, so
+  `latest` was not overwritten.
 
 ## 0.6.1 (2026-12-13)
 
