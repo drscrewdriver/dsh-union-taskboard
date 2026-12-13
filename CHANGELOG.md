@@ -19,6 +19,12 @@ instead of on a 10 s poll.
 
 `npm test`: 138 tests, 0 failures.
 
+Published to npm as `next`: `dist-tags` = `{latest: 0.6.1, next: 0.7.0-rc.5}`.
+Installed into `~/.dsh/profiles/desktop` (52 deps, 0 missing; per-file sha256 matches the sources).
+Live-verified on the 0.3.0-rc.1 farm host: an unbound plan session appeared in the
+execution lane at 50% and followed the plane to 75% on the next tick; binding it
+made the row carry the card id.
+
 # Changelog
 
 ## 0.7.0-rc.4 (2026-12-13)
