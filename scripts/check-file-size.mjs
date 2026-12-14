@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const LIMIT = 1000
-const SKIP = new Set(['node_modules', '.git', '.tmp', 'coverage'])
+const SKIP = new Set(['node_modules', '.git', '.tmp', 'coverage', 'lib'])
 const EXTENSIONS = new Set(['.js', '.mjs', '.cjs', '.ts', '.json', '.yml'])
 
 function walk(dir, out) {

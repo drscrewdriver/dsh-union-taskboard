@@ -3,3 +3,5 @@ node_modules/
 .tmp/
 *.tgz
 .agents/
+.scratch/
+lib/
