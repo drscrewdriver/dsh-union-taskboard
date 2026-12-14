@@ -1,3 +1,16 @@
+## 0.12.0 (unreleased)
+
+### The realtime and route faces move to TypeScript
+
+The 0.12.0 line types the SSE hub, the execution watch, the anchor client, the live view and the
+HTTP routes without changing behaviour.
+
+- **`0.12.0-rc.1` — stream.** `src/stream.ts` types the SSE hub: `SseResponseLike`,
+  `SseRequestLike`, `StreamHubOptions`, `StreamClientHandle` and `StreamHub`. The per-hub
+  throttle, the client cap, the heartbeat, the close cleanup and the snapshot frame text are
+  unchanged: a differential against the pre-migration module reports equal frames, cap and
+  client counts.
+
 ## 0.11.0 (2026-12-14)
 
 ### Plans, archives and the read faces move to TypeScript
