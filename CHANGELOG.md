@@ -1,3 +1,26 @@
+## 0.9.0 (unreleased)
+
+### The infrastructure layer moves to TypeScript
+
+The 0.9.0 line types the host-side infrastructure without changing behaviour.
+
+- **`0.9.0-rc.1` — schema and config.** `src/schema.js` and `src/config.js` become
+  real `.ts`: `Stage` / `Source` literal unions, a `NormalizedConfig` interface
+  and typed readers. Table DDL, NULL/empty semantics, clamp bounds and the
+  `DEFAULT_CONFIG` key order are byte-for-byte unchanged.
+- **`0.9.0-rc.2` — db and sessions.** `src/db.ts` declares the structural slice of
+  `node:sqlite` it uses (`DatabaseSync` and friends) and `src/sessions.ts` types
+  the session projection; `dbPath` / `:memory:` semantics are unchanged.
+- **`0.9.0-rc.3` — waiter, watch-states and capability.** `src/waiter.ts` types the
+  change-notification bus (`WaiterBus`, `WaitResult`), `src/watch-states.ts` names
+  `SessionState` and the anchor slice it reads, and `src/capability.ts` types the
+  `node:sqlite` and `progressAnchor` probes as discriminated results.
+  `waiter` and `watch-states` have no standalone suite of their own; they are
+  covered indirectly——`test/routes.test.mjs` drives `createWaiterBus` through the
+  change-notification route, `test/watch.test.mjs` and `test/live.test.mjs` drive
+  `classifySession` through the execution watch and the live lane, and
+  `test/capability.test.mjs` covers the capability probes directly.
+
 ## 0.8.0 (2026-12-14)
 
 ### The sources build into `lib/`, and a pack gate proves the entries ship
