@@ -1,6 +1,6 @@
 {
   "name": "dsh-union-taskboard",
-  "version": "0.8.0-rc.3",
+  "version": "0.8.0-rc.4",
   "type": "module",
   "description": "Large-task board for DSH: five zones (concept → requirements → plan → execution → done), SQLite as the assignment authority, plan import from .agents/plans, live session sub-progress from progressAnchor. Read-only monitoring view; it is not a watcher.",
   "license": "MIT",
@@ -57,7 +57,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "node scripts/check-file-size.mjs && node scripts/check-locales.mjs && node scripts/check-surface-classes.mjs --dir . --ext .js && node --test test/*.test.mjs",
+    "test": "npm run typecheck && npm run build && node scripts/check-file-size.mjs && node scripts/check-locales.mjs && node scripts/check-surface-classes.mjs --dir . --ext .js && node scripts/assert-pack.mjs && node --test test/*.test.mjs",
     "check:size": "node scripts/check-file-size.mjs",
     "check:locales": "node scripts/check-locales.mjs",
     "check:classes": "node scripts/check-surface-classes.mjs --dir . --ext .js",
@@ -65,8 +65,7 @@
     "build": "npm run build:host",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json",
     "prepack": "npm run build",
-    "pack:check": "node scripts/assert-pack.mjs",
-    "pretest": "npm run build"
+    "pack:check": "node scripts/assert-pack.mjs"
   },
   "engines": {
     "node": ">=22.19.0",
