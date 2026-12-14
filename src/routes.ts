@@ -1,7 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { maxCursor, readEvents } from './ledger.js'
+import type { EventRow, TaskView } from './ledger.js'
+import type { SqliteDatabase } from './db.js'
 import { applyWrite, cardWithBindings } from './writes.js'
+import type { WriteError, WriteResult } from './writes.js'
+import type { LiveView } from './live.js'
+import type { StreamHub } from './stream.js'
 
 /**
  * Frozen route names. Once 0.1.0 ships these strings never change; new
@@ -35,18 +40,100 @@ const CONFLICT_CODES = Object.freeze([
 /** Languages with a shipped dictionary. Chinese is the source of truth. */
 export const LOCALES = Object.freeze(['zh', 'en', 'ja', 'ko', 'fr', 'de', 'it', 'ru', 'es', 'pt'])
 
-function sendJson(res, status, body) {
+/** The request surface routes read; body is pre-parsed by the harness. */
+export interface RouteRequest {
+  method?: string
+  url?: string
+  body?: unknown
+  on?: (event: string, listener: (...args: never[]) => void) => unknown
+  off?: (event: string, listener: (...args: never[]) => void) => unknown
+}
+
+/** The response surface routes write to (a node response in production). */
+export interface RouteResponse {
+  headersSent?: boolean
+  writeHead(status: number, headers: Record<string, string>): void
+  write(chunk: string): unknown
+  end(chunk?: string): void
+}
+
+/** One registered handler; async handlers are wrapped by `guard`. */
+export type RouteHandler = (req: RouteRequest, res: RouteResponse) => void | Promise<void>
+
+/** The web-server slice routes register against. */
+export interface RouteWebServer {
+  register(spec: { kind: 'exact'; path: string; handler: (req: RouteRequest, res: RouteResponse) => void }): () => void
+}
+
+/** A readiness/scan summary as the routes forward it. */
+export interface SummaryLike {
+  ok?: boolean
+  code?: string
+  [field: string]: unknown
+}
+
+/** The capability record /state reads (only the anchor mode is touched). */
+export interface CapabilityLike {
+  anchor?: { mode?: string } | null
+  [field: string]: unknown
+}
+
+/** A run/restore result from the archive face. */
+export interface ArchiveResult {
+  ok: boolean
+  error?: WriteError | null
+  task?: unknown
+}
+
+/**
+ * Lazy services the host half hands in. Every getter is optional: a route whose
+ * dependency is missing degrades with its documented status, never by throwing.
+ */
+export interface RouteServices {
+  db?: () => SqliteDatabase | null
+  live?: () => LiveView | null
+  stream?: () => StreamHub | null
+  capability?: () => CapabilityLike | null
+  listPlans?: () => unknown[]
+  lastScan?: () => unknown
+  listSessions?: () => Promise<unknown> | unknown
+  scan?: (reason: string) => SummaryLike
+  archiveNow?: (reason: string) => SummaryLike
+  restore?: (id: string) => ArchiveResult
+  viewRev?: () => number
+  waitFor?: (cursor: number, timeoutMs: number) => Promise<unknown>
+  reprobeAnchor?: () => Promise<unknown>
+  ask?: () => unknown
+  watchRows?: () => unknown[]
+  liveSessions?: () => unknown
+  anchorMode?: () => string
+  localeDir?: string
+  proposalsEnabled?: () => boolean
+  proposals?: () => unknown[]
+  notifyWrite?: (action: string) => void
+  lastArchive?: () => unknown
+}
+
+export interface RegisterRoutesOptions {
+  webServer?: RouteWebServer | null
+  services?: RouteServices
+  log?: (level: 'warn' | 'info' | 'error', message: string, detail?: unknown) => void
+}
+
+type IntParam = { ok: true; value: number } | { ok: false }
+
+function sendJson(res: RouteResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body)
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
   res.end(text)
 }
 
-function methodNotAllowed(res, allow) {
+function methodNotAllowed(res: RouteResponse, allow: string): void {
   res.writeHead(405, { allow })
   res.end()
 }
 
-function queryOf(req) {
+function queryOf(req: RouteRequest): URL {
   try {
     return new URL(req.url || '/', 'http://localhost')
   } catch {
@@ -54,7 +141,7 @@ function queryOf(req) {
   }
 }
 
-function intParam(url, name, fallback, min, max) {
+function intParam(url: URL, name: string, fallback: number, min: number, max: number): IntParam {
   const raw = url.searchParams.get(name)
   if (raw === null || raw === '') return { ok: true, value: fallback }
   if (!/^\d+$/.test(raw.trim())) return { ok: false }
@@ -63,21 +150,22 @@ function intParam(url, name, fallback, min, max) {
   return { ok: true, value: Math.min(max, Math.max(min, value)) }
 }
 
-async function readJson(req, limit = 64 * 1024) {
+async function readJson(req: RouteRequest, limit = 64 * 1024): Promise<unknown> {
   if (req && req.body !== undefined) return req.body
-  const chunks = []
+  const chunks: Buffer[] = []
   let size = 0
-  await new Promise((resolve, reject) => {
-    req.on('data', chunk => {
+  await new Promise<void>((resolve, reject) => {
+    const on = req.on as unknown as (event: string, listener: (...args: never[]) => void) => unknown
+    on('data', ((chunk: Buffer) => {
       size += chunk.length
       if (size > limit) {
         reject(Object.assign(new Error('请求体超过 64 KiB'), { code: 'BODY_TOO_LARGE' }))
         return
       }
       chunks.push(chunk)
-    })
-    req.on('end', resolve)
-    req.on('error', reject)
+    }) as never)
+    on('end', (() => { resolve() }) as never)
+    on('error', ((error: Error) => { reject(error) }) as never)
   })
   const text = Buffer.concat(chunks).toString('utf8').trim()
   if (!text) return {}
@@ -88,13 +176,17 @@ async function readJson(req, limit = 64 * 1024) {
   }
 }
 
-function failure(error) {
-  return { code: (error && error.code) || 'INTERNAL', message: String((error && error.message) || error) }
+function failure(error: unknown): { code: string; message: string } {
+  const typed = error as { code?: string; message?: string } | null
+  return { code: typed?.code || 'INTERNAL', message: String(typed?.message ?? error) }
 }
 
-function guard(handler, log) {
-  return (req, res) => {
-    const fail = (error) => {
+function guard(
+  handler: RouteHandler,
+  log: RegisterRoutesOptions['log'],
+): (req: RouteRequest, res: RouteResponse) => void {
+  return (req: RouteRequest, res: RouteResponse) => {
+    const fail = (error: unknown) => {
       log?.('warn', 'route failed', error)
       if (!res.headersSent) sendJson(res, 500, { ok: false, error: failure(error) })
       else {
@@ -103,7 +195,7 @@ function guard(handler, log) {
     }
     try {
       const out = handler(req, res)
-      if (out && typeof out.then === 'function') out.catch(fail)
+      if (out && typeof (out as Promise<void>).then === 'function') (out as Promise<void>).catch(fail)
     } catch (error) {
       fail(error)
     }
@@ -120,16 +212,16 @@ function guard(handler, log) {
  * `lastScan()`, `listSessions()`, `scan()`, `localeDir`
  * @returns dispose function for every registered route
  */
-export function registerRoutes(options = {}) {
-  const webServer = options.webServer
-  const services = options.services || {}
+export function registerRoutes(options: RegisterRoutesOptions = {}): () => void {
+  const webServer = options.webServer || null
+  const services: RouteServices = options.services || {}
   const log = options.log
   if (!webServer || typeof webServer.register !== 'function') {
     log?.('warn', 'webServer 不可用，看板路由未注册')
     return () => {}
   }
-  const disposers = []
-  const register = (routePath, handler) => {
+  const disposers: Array<(() => void) | undefined> = []
+  const register = (routePath: string, handler: RouteHandler): void => {
     disposers.push(webServer.register({ kind: 'exact', path: routePath, handler: guard(handler, log) }))
   }
 
@@ -145,7 +237,7 @@ export function registerRoutes(options = {}) {
     if (!waitMs.ok) return sendJson(res, 400, { ok: false, error: { code: 'INVALID_PARAM', message: 'waitMs 必须是 0..25000 的整数' } })
     const handler = async () => {
       if (waitMs.value > 0 && services.waitFor) {
-        const before = readEvents(services.db ? services.db() : null, { since: cursor.value, limit: 1 })
+        const before = readEvents((services.db ? services.db() : null) as unknown as SqliteDatabase, { since: cursor.value, limit: 1 })
         if (before.length === 0) await services.waitFor(cursor.value, waitMs.value)
       }
       // The anchor plane can appear after this plugin loaded, so a read is the
@@ -206,18 +298,18 @@ export function registerRoutes(options = {}) {
   register(ROUTES.sessions, async (req, res) => {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const sessions = services.listSessions ? await services.listSessions() : { mode: 'absent', sessions: [] }
-    sendJson(res, 200, { ok: true, ...sessions })
+    sendJson(res, 200, { ok: true, ...(sessions as Record<string, unknown>) })
   })
 
   register(ROUTES.locale, (req, res) => {
     if (req.method !== 'GET') return methodNotAllowed(res, 'GET')
     const url = queryOf(req)
     const requested = String(url.searchParams.get('lang') || 'zh').toLowerCase()
-    if (!LOCALES.includes(requested)) {
+    if (!(LOCALES as readonly string[]).includes(requested)) {
       return sendJson(res, 400, { ok: false, error: { code: 'INVALID_LANG', message: `未知语言 ${requested}`, allowed: [...LOCALES] } })
     }
     const dir = services.localeDir || ''
-    const load = (lang) => {
+    const load = (lang: string): unknown => {
       try {
         return JSON.parse(fs.readFileSync(path.join(dir, `${lang}.json`), 'utf8'))
       } catch {
@@ -255,16 +347,17 @@ export function registerRoutes(options = {}) {
    */
   register(ROUTES.archive, async (req, res) => {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
-    let body
+    let body: unknown
     try {
       body = await readJson(req)
     } catch (error) {
       return sendJson(res, 400, { ok: false, error: failure(error) })
     }
-    const op = String((body && body.op) || 'run')
+    const op = String(((body as Record<string, unknown> | null)?.op) || 'run')
     if (op === 'restore') {
+      const id = String(((body as Record<string, unknown> | null)?.id) || '')
       const result = services.restore
-        ? services.restore(String((body && body.id) || ''))
+        ? services.restore(id)
         : { ok: false, error: { code: 'NO_ARCHIVER', message: '归档不可用' } }
       if (!result.ok) {
         const code = (result.error && result.error.code) || 'ARCHIVE_FAILED'
@@ -281,7 +374,7 @@ export function registerRoutes(options = {}) {
     if (req.method !== 'POST') return methodNotAllowed(res, 'POST')
     const db = services.db ? services.db() : null
     if (!db) return sendJson(res, 503, { ok: false, error: { code: 'SQLITE_UNAVAILABLE', message: '账本未打开' } })
-    let body
+    let body: unknown
     try {
       body = await readJson(req)
     } catch (error) {
@@ -290,12 +383,13 @@ export function registerRoutes(options = {}) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return sendJson(res, 400, { ok: false, error: { code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' } })
     }
-    const action = String(body.action ?? '')
-    const input = { ...body, id: body.id ?? body.code ?? '', actor: String(body.actor || 'user') }
-    const result = applyWrite(db, action, input)
+    const record = body as Record<string, unknown>
+    const action = String(record.action ?? '')
+    const input = { ...record, id: record.id ?? record.code ?? '', actor: String(record.actor || 'user') }
+    const result: WriteResult = applyWrite(db, action, input)
     if (!result.ok) {
       const code = (result.error && result.error.code) || 'WRITE_FAILED'
-      const status = CONFLICT_CODES.includes(code) ? 409 : code === 'NOT_FOUND' ? 404 : 400
+      const status = (CONFLICT_CODES as readonly string[]).includes(code) ? 409 : code === 'NOT_FOUND' ? 404 : 400
       return sendJson(res, status, {
         ok: false,
         action,
@@ -305,7 +399,7 @@ export function registerRoutes(options = {}) {
       })
     }
     if (services.notifyWrite) services.notifyWrite(action)
-    const taskId = (result.task && result.task.id) || (result.binding && result.binding.taskId) || input.id
+    const taskId = (result.task as TaskView | undefined)?.id || (result.binding as Record<string, unknown> | undefined)?.taskId || input.id
     sendJson(res, 200, {
       ok: true,
       action,

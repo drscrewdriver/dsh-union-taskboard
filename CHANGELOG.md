@@ -33,6 +33,13 @@ HTTP routes without changing behaviour.
   anchors/census/asks set) reports equal snapshot, state, lane, buckets, ask summary, session
   summary and poller reports (absent/service/http/degraded).
 
+- **`0.12.0-rc.5` — routes.** `src/routes.ts` types the HTTP surface: `RouteRequest` /
+  `RouteResponse` (the node slice actually used), `RouteHandler`, `RouteWebServer`,
+  `RouteServices` (every lazy getter optional), and the `IntParam` / `Failure` shapes.
+  The 11-path route set, the status codes (503/400/405/404/409/200), the `readJson` guards
+  and the `guard()` async wrapper are unchanged: `test/routes.test.mjs` stays green and the
+  registered path set equals the frozen baseline list exactly.
+
 ## 0.11.0 (2026-12-14)
 
 ### Plans, archives and the read faces move to TypeScript
