@@ -25,6 +25,14 @@ HTTP routes without changing behaviour.
   over absent/service/service-with-map-list/failing-service/throwing-ctx/http-ok/http-error/
   http-throw/explicit-mode reports equal mode, get, list and subscribe results.
 
+- **`0.12.0-rc.4` — live.** `src/live.ts` types the board projection and the poller:
+  `LiveCard` / `CardView` / `LaneRow` / `CensusRow`, `AggregateResult` / `SessionProgress`,
+  `AskView` / `AskSummary`, `LiveSnapshot` / `LiveStatePayload`, `LiveView`, plus
+  `PollerAnchorClient` / `ProgressPoller` / `PollerReport`. A differential over a seeded
+  temp ledger (one execution card with a bound session, one parked plan card, one plan card,
+  anchors/census/asks set) reports equal snapshot, state, lane, buckets, ask summary, session
+  summary and poller reports (absent/service/http/degraded).
+
 ## 0.11.0 (2026-12-14)
 
 ### Plans, archives and the read faces move to TypeScript

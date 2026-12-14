@@ -1,17 +1,284 @@
 import { bindingsByTask, getPlanCache, listTasks, maxCursor, readEvents } from './ledger.js'
+import type { BindingView, EventRow, PlanCacheView, TaskView } from './ledger.js'
+import type { SqliteDatabase } from './db.js'
 import { STAGES } from './schema.js'
 import { classifySession } from './watch-states.js'
+import type { SessionState } from './watch-states.js'
 import { runningSessions } from './sessions.js'
 
-function countByStage(tasks) {
-  const counts = Object.fromEntries(STAGES.map(stage => [stage, 0]))
-  for (const task of tasks) counts[task.stage] = (counts[task.stage] ?? 0) + 1
+/** A card projection as the live view reads it. */
+export interface LiveCard {
+  id: string
+  title?: string | null
+  stage?: string | null
+  planSlug?: string | null
+  archivedAt?: number | null
+  bindings?: Array<BindingView | null> | null
+  [field: string]: unknown
+}
+
+/** One pending question, as the board renders it. */
+export interface AskView {
+  kind: string
+  count: number
+  question: string
+  header: string
+  callId: string
+}
+
+export interface AskMeta {
+  mode: string
+  source: string
+}
+
+export interface AskSummary {
+  mode: string
+  source: string
+  count: number
+  questions: number
+  sessions: Array<AskView & { sessionId: string }>
+}
+
+/** The slack slice of a progress-union anchor the live view reads. */
+export interface LiveAnchor {
+  board?: {
+    summary?: {
+      percent?: number | string | null
+      done?: number | string | null
+      total?: number | string | null
+      inFlight?: number | string | null
+    } | null
+    enabled?: boolean
+    inFlight?: unknown[]
+    segment?: { objective?: string | null } | null
+  } | null
+  time?: {
+    staleMin?: number | string | null
+    etaMin?: number | string | null
+    todoDone?: number | string | null
+    todoTotal?: number | string | null
+  } | null
+  planSlug?: string | null
+}
+
+/** Anchors keyed by session id: a Map, a plain object, or nothing. */
+export type AnchorStore = ReadonlyMap<string, unknown> | Record<string, unknown> | null | undefined
+
+/** One bound session's sub-progress. */
+export interface SessionProgress {
+  sessionId: string
+  title: string
+  absent: boolean
+  percent: number | null
+  done: number
+  total: number
+  inFlight: number
+  staleMin: number | null
+  etaMin: number | null
+  state: SessionState
+}
+
+/** Aggregate of one card's bound sessions. */
+export interface AggregateResult {
+  sessions: SessionProgress[]
+  anchorState: SessionState | null
+  sessionPercent: number | null
+  worstStaleMin: number | null
+  absent: boolean
+}
+
+/** Card view the board renders: the row plus its plan/sub-progress sections. */
+export interface CardView extends LiveCard {
+  plan: PlanCacheView | null
+  bindings: Array<BindingView | null>
+  ask: unknown
+  sessions: SessionProgress[]
+  sessionPercent: number | null
+  worstStaleMin: number | null
+  anchorAbsent: boolean
+  anchorState: SessionState | null
+  archived: boolean
+}
+
+/** One row of the separated execution columns (running/finished vs stalled). */
+export interface LaneRow {
+  sessionId: string
+  percent: number
+  done: number
+  total: number
+  todoDone: number
+  todoTotal: number
+  staleMin: number
+  etaMin: number | string | null
+  state: string
+  objective: string
+  step: string
+  doing: number
+  blocked: number
+  items: unknown[]
+  planSlug: string
+  planTitle: string
+  ask: AskView | null
+  cardId: string | null
+  bound: boolean
+  stage: string | null
+}
+
+/** The census row shape the live view keeps (superset of the header reading). */
+export interface CensusRow {
+  sessionId: string
+  percent: number
+  done: number
+  total: number
+  todoDone: number
+  todoTotal: number
+  staleMin: number
+  etaMin: number | string | null
+  state: string
+  doing?: number
+  blocked?: number
+  items?: unknown[]
+  plan: boolean
+  planSlug: string
+  objective: string
+  step: string
+}
+
+/** The config slice the view reads. */
+export interface LiveConfig {
+  maxCards?: number
+  streamThrottleMs?: number
+}
+
+export interface ConfigReaderLike {
+  get?: () => LiveConfig
+}
+
+export interface LiveViewOptions {
+  db: SqliteDatabase
+  configReader?: ConfigReaderLike | null
+  now?: () => number
+  anchorClient?: unknown
+}
+
+export interface LiveSnapshot {
+  viewRev: number
+  cursor: number
+  tasks: CardView[]
+  counts: Record<string, number>
+  generatedAt: number
+}
+
+export interface LiveStateParams {
+  cursor?: number | string | null
+  limit?: number | string | null
+  capability?: unknown
+  includeEvents?: boolean
+}
+
+export interface LiveStatePayload {
+  ok: true
+  viewRev: number
+  cursor: number
+  tasks: CardView[]
+  counts: Record<string, number>
+  execution: { sessions: LaneRow[]; stalled: LaneRow[] }
+  stages: { byStage: Record<string, LiveCard[]>; relocated: unknown[] }
+  asks: AskSummary
+  events: EventRow[]
+  generatedAt: number
+  capability: unknown
+  limits: { maxCards: number | undefined; streamThrottleMs: number | undefined }
+}
+
+export interface SessionSummaryPayload {
+  mode: string
+  total: number
+  sessions: unknown[]
+  running: unknown[]
+}
+
+/** Everything an ask read needs to look one session up. */
+export interface AskLookup {
+  get?: (sessionId: string) => AskView | null | undefined
+}
+
+export interface LiveView {
+  readonly viewRev: number
+  config(): LiveConfig
+  snapshot(): LiveSnapshot
+  bump(): number
+  state(params?: LiveStateParams): LiveStatePayload
+  setAnchors(next: AnchorStore): number
+  setCensus(rows: unknown): number
+  setAsks(rows: unknown, meta?: AskMeta | null): number
+  askSummary(): AskSummary
+  askCandidates(): string[]
+  sessionSummary(mode?: string, tasks?: LiveCard[] | null): SessionSummaryPayload
+  executionLane(tasks?: LiveCard[] | null): { sessions: LaneRow[]; stalled: LaneRow[] }
+  stageBuckets(tasks: unknown, lane: unknown): { byStage: Record<string, LiveCard[]>; relocated: unknown[] }
+  readonly anchorCount: number
+}
+
+/** The anchor-client slice the poller uses. */
+export interface PollerAnchorClient {
+  mode?: string
+  list?: () => Promise<Array<{ sessionId: string; anchor: unknown }>>
+  get?: (sessionId: string) => Promise<unknown>
+  subscribe?: (handler: () => void, sessionId: string) => unknown
+}
+
+export interface ProgressPollerOptions {
+  db?: SqliteDatabase | null
+  anchorClient?: PollerAnchorClient | null
+  onAnchors?: (anchors: Map<string, unknown>) => void
+  intervalMs?: number | string | null
+  setIntervalImpl?: typeof setInterval
+  clearIntervalImpl?: typeof clearInterval
+}
+
+export interface PollerReport {
+  targets: number
+  polled: boolean
+  anchors: number
+  degraded?: boolean
+}
+
+export interface PollerTimers {
+  ticks: number
+  started: number
+  cleared: number
+  subscribed: number
+  unsubscribed: number
+}
+
+export interface ProgressPoller {
+  targets(): Array<{ taskId: string; sessionId: string }>
+  refresh(): Promise<PollerReport>
+  start(): ReturnType<typeof setInterval> | null
+  stop(): void
+  dispose(): void
+  setAnchorClient(next: PollerAnchorClient | null | undefined): PollerAnchorClient | null
+  timers: PollerTimers
+  readonly active: boolean
+  readonly mode: string
+}
+
+function countByStage(tasks: readonly LiveCard[]): Record<string, number> {
+  const counts: Record<string, number> = Object.fromEntries(STAGES.map(stage => [stage, 0]))
+  for (const task of tasks) counts[String(task.stage)] = (counts[String(task.stage)] ?? 0) + 1
   return counts
 }
 
-function number(value) {
+function number(value: unknown): number {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : 0
+}
+
+function readAnchor(anchors: AnchorStore, sessionId: string): unknown {
+  if (anchors instanceof Map) return anchors.get(sessionId) ?? null
+  if (anchors && typeof anchors === 'object') return (anchors as Record<string, unknown>)[sessionId] ?? null
+  return null
 }
 
 /**
@@ -24,20 +291,20 @@ function number(value) {
  * @param anchors - `Map`/`object` of sessionId → progress-union anchor
  * @returns `{sessions, sessionPercent, worstStaleMin, absent}`
  */
-export function aggregateProgress(task, bindings, anchors) {
-  const list = []
-  const read = (sessionId) => {
-    if (anchors instanceof Map) return anchors.get(sessionId) ?? null
-    if (anchors && typeof anchors === 'object') return anchors[sessionId] ?? null
-    return null
-  }
+export function aggregateProgress(
+  task: LiveCard | null | undefined,
+  bindings: Array<BindingView | null> | null | undefined,
+  anchors: AnchorStore,
+): AggregateResult {
+  void task
+  const list: SessionProgress[] = []
   for (const binding of Array.isArray(bindings) ? bindings : []) {
-    const sessionId = String(binding.sessionId ?? '')
-    const anchor = read(sessionId)
+    const sessionId = String(binding?.sessionId ?? '')
+    const anchor = readAnchor(anchors, sessionId) as LiveAnchor | null
     if (!anchor) {
       list.push({
         sessionId,
-        title: binding.sessionTitle || sessionId,
+        title: binding?.sessionTitle || sessionId,
         absent: true,
         percent: null,
         done: 0,
@@ -53,7 +320,7 @@ export function aggregateProgress(task, bindings, anchors) {
     const time = anchor.time || {}
     list.push({
       sessionId,
-      title: binding.sessionTitle || sessionId,
+      title: binding?.sessionTitle || sessionId,
       absent: false,
       state: classifySession(anchor),
       percent: number(summary.percent),
@@ -66,7 +333,7 @@ export function aggregateProgress(task, bindings, anchors) {
   }
   const present = list.filter(session => !session.absent)
   const states = new Set(list.map(session => session.state))
-  const anchorState = list.length === 0
+  const anchorState: SessionState | null = list.length === 0
     ? null
     : states.has('offline')
       ? 'offline'
@@ -95,13 +362,19 @@ export function aggregateProgress(task, bindings, anchors) {
  * @param anchors - sessionId → anchor map
  * @returns card view
  */
-export function buildCard(db, task, bindings, anchors, asks = null) {
+export function buildCard(
+  db: SqliteDatabase,
+  task: LiveCard,
+  bindings: Array<BindingView | null>,
+  anchors: AnchorStore,
+  asks: AskLookup | null = null,
+): CardView {
   const plan = getPlanCache(db, task.id)
   const progress = aggregateProgress(task, bindings, anchors)
   /* The first bound session that is waiting on a human; a card with three bound
      sessions but no question must not be marked as waiting. */
   const ask = Array.isArray(bindings)
-    ? bindings.map(binding => asks && typeof asks.get === 'function' ? asks.get(String(binding.sessionId || '')) : null).find(Boolean) || null
+    ? bindings.map(binding => asks && typeof asks.get === 'function' ? asks.get(String(binding?.sessionId || '')) : null).find(Boolean) || null
     : null
   return {
     ...task,
@@ -113,6 +386,7 @@ export function buildCard(db, task, bindings, anchors, asks = null) {
     worstStaleMin: progress.worstStaleMin,
     anchorAbsent: progress.absent,
     anchorState: progress.anchorState,
+    archived: Number(task.archivedAt || 0) > 0,
   }
 }
 
@@ -122,22 +396,22 @@ export function buildCard(db, task, bindings, anchors, asks = null) {
  * @param options - `{db, configReader, now?, anchorClient?}`
  * @returns live view API
  */
-export function createLiveView(options = {}) {
+export function createLiveView(options: LiveViewOptions): LiveView {
   const db = options.db
-  const configReader = options.configReader
+  const configReader = options.configReader || null
   const now = options.now || Date.now
-  const anchors = new Map()
-  const asks = new Map()
-  let asksMeta = { mode: 'absent', source: 'absent' }
-  let census = []
+  const anchors = new Map<string, unknown>()
+  const asks = new Map<string, AskView>()
+  let asksMeta: AskMeta = { mode: 'absent', source: 'absent' }
+  let census: CensusRow[] = []
   let viewRev = 1
 
-  function config() {
-    return configReader ? configReader.get() : { maxCards: 500 }
+  function config(): LiveConfig {
+    return configReader && typeof configReader.get === 'function' ? configReader.get() : { maxCards: 500 }
   }
 
   /** Replace the anchor snapshot (in memory only). */
-  function setAnchors(next) {
+  function setAnchors(next: AnchorStore): number {
     anchors.clear()
     if (next instanceof Map) {
       for (const [sessionId, anchor] of next) anchors.set(String(sessionId), anchor)
@@ -151,9 +425,9 @@ export function createLiveView(options = {}) {
    * Replace the pending-question snapshot (in memory only). An empty list is the
    * normal "nobody is waiting" state and must clear the map, not be ignored.
    */
-  function setAsks(rows, meta = null) {
+  function setAsks(rows: unknown, meta: AskMeta | null = null): number {
     asks.clear()
-    for (const row of Array.isArray(rows) ? rows : []) {
+    for (const row of Array.isArray(rows) ? (rows as Array<Record<string, unknown>>) : []) {
       const sessionId = String((row && row.sessionId) || '')
       if (!sessionId) continue
       asks.set(sessionId, {
@@ -169,7 +443,7 @@ export function createLiveView(options = {}) {
   }
 
   /** Pending questions as one payload section; `count` is sessions *and* questions. */
-  function askSummary() {
+  function askSummary(): AskSummary {
     const sessions = [...asks.entries()].map(([sessionId, ask]) => ({ sessionId, ...ask }))
     return {
       mode: asksMeta.mode,
@@ -181,19 +455,16 @@ export function createLiveView(options = {}) {
   }
 
   /** Session ids the board already shows: the only candidates an ask read may touch. */
-  function askCandidates() {
+  function askCandidates(): string[] {
     return sessionRows().map(row => String(row.sessionId || '')).filter(Boolean)
   }
 
   /** Full card list plus counters. */
-  function snapshot() {
+  function snapshot(): LiveSnapshot {
     const cfg = config()
-    const tasks = listTasks(db, { limit: cfg.maxCards })
+    const tasks = listTasks(db, { limit: cfg.maxCards }) as unknown as LiveCard[]
     const bindingMap = bindingsByTask(db)
-    const cards = tasks.map(task => {
-      const card = buildCard(db, task, bindingMap.get(task.id) ?? [], anchors, asks)
-      return { ...card, archived: Number(card.archivedAt || 0) > 0 }
-    })
+    const cards = tasks.map(task => buildCard(db, task, bindingMap.get(task.id) ?? [], anchors, asks as AskLookup))
     return {
       viewRev,
       cursor: maxCursor(db),
@@ -204,7 +475,7 @@ export function createLiveView(options = {}) {
   }
 
   /** Increment the view revision (after a ledger write or an anchor change). */
-  function bump() {
+  function bump(): number {
     viewRev += 1
     return viewRev
   }
@@ -214,7 +485,7 @@ export function createLiveView(options = {}) {
    * @param params - `{cursor?, limit?, capability?, includeEvents?}`
    * @returns state payload
    */
-  function state(params = {}) {
+  function state(params: LiveStateParams = {}): LiveStatePayload {
     const cfg = config()
     const snapshotValue = snapshot()
     const cursor = Math.max(0, Number(params.cursor) || 0)
@@ -255,20 +526,20 @@ export function createLiveView(options = {}) {
    * @param lane - execution-lane rows (they carry `bound`)
    * @returns `{byStage: {stage: [cards]}, relocated: [cardIds]}`
    */
-  function stageBuckets(tasks, lane) {
-    const list = Array.isArray(tasks) ? tasks : []
-    const running = new Set()
-    for (const row of Array.isArray(lane) ? lane : []) {
+  function stageBuckets(tasks: unknown, lane: unknown): { byStage: Record<string, LiveCard[]>; relocated: unknown[] } {
+    const list = Array.isArray(tasks) ? (tasks as LiveCard[]) : []
+    const running = new Set<string>()
+    for (const row of Array.isArray(lane) ? (lane as LaneRow[]) : []) {
       /* Only a *running* bound session relocates a card; a stale one does not,
          otherwise a dead session would keep a parked card out of the parking zone. */
       if (row && row.bound === true && row.sessionId && row.state === 'running') running.add(String(row.sessionId))
     }
-    const byStage = {}
-    const relocated = []
+    const byStage: Record<string, LiveCard[]> = {}
+    const relocated: unknown[] = []
     for (const card of list) {
       let stage = String(card.stage || '')
       if (stage === 'parked') {
-        const boundIds = (Array.isArray(card.bindings) ? card.bindings : []).map(binding => String(binding.sessionId || ''))
+        const boundIds = (Array.isArray(card.bindings) ? card.bindings : []).map(binding => String(binding?.sessionId || ''))
         const live = boundIds.find(id => id && running.has(id))
         if (live) {
           stage = 'execution'
@@ -285,8 +556,8 @@ export function createLiveView(options = {}) {
    * holds the sessions bound to execution-zone cards: a running-but-unbound
    * session must still reach the header.
    */
-  function setCensus(rows) {
-    census = (Array.isArray(rows) ? rows : []).map(row => ({
+  function setCensus(rows: unknown): number {
+    census = (Array.isArray(rows) ? (rows as Array<Record<string, unknown>>) : []).map(row => ({
       sessionId: String((row && row.sessionId) || ''),
       percent: number(row && row.percent),
       done: number(row && row.done),
@@ -299,7 +570,7 @@ export function createLiveView(options = {}) {
       state: String((row && row.state) || (number(row && row.staleMin) < 5 ? 'running' : 'stale')),
       doing: number(row && row.doing),
       blocked: number(row && row.blocked),
-      items: Array.isArray(row && row.items) ? row.items : [],
+      items: Array.isArray(row && row.items) ? (row.items as unknown[]) : [],
       plan: row && row.plan === true,
       /* Same field the anchor plane now carries: the slug a session is bound to,
          or '' when it is not bound to a plan directory. */
@@ -326,13 +597,13 @@ export function createLiveView(options = {}) {
    * @param tasks - card projections, for the `cardId` back-reference
    * @returns `{sessions: [...], stalled: [...]}`
    */
-  function executionLane(tasks = null) {
+  function executionLane(tasks: LiveCard[] | null = null): { sessions: LaneRow[]; stalled: LaneRow[] } {
     const cards = Array.isArray(tasks) ? tasks : snapshot().tasks
-    const bySession = new Map()
+    const bySession = new Map<string, { cardId: string; stage: string }>()
     /* The Chinese title lives on the card, not on the anchor: index it by card id
        (bound sessions) and by plan slug (a plan running with no card bound yet). */
-    const titleByCard = new Map()
-    const titleBySlug = new Map()
+    const titleByCard = new Map<string, string>()
+    const titleBySlug = new Map<string, string>()
     for (const card of cards) {
       const slug = String(card.planSlug || '')
       const title = String(card.title || '')
@@ -342,13 +613,13 @@ export function createLiveView(options = {}) {
     }
     for (const card of cards) {
       for (const binding of Array.isArray(card.bindings) ? card.bindings : []) {
-        const id = String(binding.sessionId || '')
-        if (id) bySession.set(id, { cardId: card.id, stage: card.stage })
+        const id = String(binding?.sessionId || '')
+        if (id) bySession.set(id, { cardId: card.id, stage: String(card.stage ?? '') })
       }
     }
     const rows = new Map(sessionRows().map(row => [row.sessionId, row]))
-    const sessions = []
-    const stalled = []
+    const sessions: LaneRow[] = []
+    const stalled: LaneRow[] = []
     for (const [sessionId, row] of rows) {
       const binding = bySession.get(sessionId) || null
       /* A registered plan is not work; an *unfinished* plan is. Otherwise every
@@ -358,7 +629,7 @@ export function createLiveView(options = {}) {
       if (!binding && !(planBacked && owes)) continue
       const state = String(row.state || 'offline')
       if (state === 'offline') continue
-      const laneRow = {
+      const laneRow: LaneRow = {
         sessionId,
         percent: Math.max(0, Math.min(100, Math.round(number(row.percent)))),
         done: number(row.done),
@@ -389,8 +660,8 @@ export function createLiveView(options = {}) {
     }
     /* A waiting session outranks a fresh one: the board exists to show what needs
        a human. open first, then continued (timed out but still answerable). */
-    const rank = (row) => (row.ask && row.ask.kind === 'open' ? 0 : row.ask ? 1 : 2)
-    const order = (a, b) => (rank(a) - rank(b)) || (a.staleMin - b.staleMin) || (b.percent - a.percent) || a.sessionId.localeCompare(b.sessionId)
+    const rank = (row: LaneRow): number => (row.ask && row.ask.kind === 'open' ? 0 : row.ask ? 1 : 2)
+    const order = (a: LaneRow, b: LaneRow): number => (rank(a) - rank(b)) || (a.staleMin - b.staleMin) || (b.percent - a.percent) || a.sessionId.localeCompare(b.sessionId)
     return { sessions: sessions.sort(order), stalled: stalled.sort(order) }
   }
 
@@ -399,14 +670,16 @@ export function createLiveView(options = {}) {
    * the card poller knows about (a bound session must never be missing just
    * because the census has not ticked yet).
    */
-  function sessionRows() {
+  function sessionRows(): CensusRow[] {
     const seen = new Set(census.map(row => row.sessionId))
-    const out = census.slice()
-    for (const [sessionId, anchor] of anchors.entries()) {
+    const out: CensusRow[] = census.slice()
+    for (const [sessionId, anchorValue] of anchors.entries()) {
       if (seen.has(sessionId)) continue
+      const anchor = anchorValue as LiveAnchor | null
       const summary = (anchor && anchor.board && anchor.board.summary) || {}
       const time = (anchor && anchor.time) || {}
-      const inFlight = Array.isArray(anchor?.board?.inFlight) ? anchor.board.inFlight[0] : null
+      const boardInFlight = anchor?.board?.inFlight
+      const inFlight = Array.isArray(boardInFlight) ? boardInFlight[0] as Record<string, unknown> : null
       out.push({
         sessionId,
         percent: number(summary.percent),
@@ -434,10 +707,11 @@ export function createLiveView(options = {}) {
    * sessions that are active right now but bound to no card yet — without it a
    * busy, unbound session looked like nothing was happening on the board.
    */
-  function sessionSummary(mode = 'absent', tasks = null) {
+  function sessionSummary(mode = 'absent', tasks: LiveCard[] | null = null): SessionSummaryPayload {
     const sessions = sessionRows()
     const cards = tasks ?? snapshot().tasks
-    return { mode, total: sessions.length, sessions, running: runningSessions({ sessions }, cards) }
+    const reading = { sessions } as unknown as { sessions: Array<{ sessionId?: string | null; percent?: number | null; staleMin?: number | null }> }
+    return { mode, total: sessions.length, sessions, running: runningSessions(reading, cards) }
   }
 
   return {
@@ -467,36 +741,37 @@ export function createLiveView(options = {}) {
  * @param options - `{db, anchorClient, onAnchors, intervalMs?, setIntervalImpl?, clearIntervalImpl?}`
  * @returns `{targets, refresh, start, stop, dispose, timers, active}`
  */
-export function createProgressPoller(options = {}) {
-  const db = options.db
-  let anchorClient = options.anchorClient || null
+export function createProgressPoller(options: ProgressPollerOptions = {}): ProgressPoller {
+  const db = options.db || null
+  let anchorClient: PollerAnchorClient | null = options.anchorClient || null
   const intervalMs = Math.max(100, Number(options.intervalMs) || 1000)
   const onAnchors = typeof options.onAnchors === 'function' ? options.onAnchors : () => {}
   const setIntervalImpl = options.setIntervalImpl || setInterval
   const clearIntervalImpl = options.clearIntervalImpl || clearInterval
-  const timers = { ticks: 0, started: 0, cleared: 0, subscribed: 0, unsubscribed: 0 }
-  const subscriptions = new Map()
-  let timer = null
+  const timers: PollerTimers = { ticks: 0, started: 0, cleared: 0, subscribed: 0, unsubscribed: 0 }
+  const subscriptions = new Map<string, () => void>()
+  let timer: ReturnType<typeof setInterval> | null = null
 
-  function targets() {
+  function targets(): Array<{ taskId: string; sessionId: string }> {
     if (!db) return []
     const bindingMap = bindingsByTask(db)
-    const out = []
+    const out: Array<{ taskId: string; sessionId: string }> = []
     for (const task of listTasks(db, { limit: 500 })) {
-      if (task.stage !== 'execution') continue
+      if (!task || task.stage !== 'execution') continue
       for (const binding of bindingMap.get(task.id) ?? []) {
-        out.push({ taskId: task.id, sessionId: String(binding.sessionId ?? '') })
+        out.push({ taskId: task.id, sessionId: String(binding?.sessionId ?? '') })
       }
     }
     return out
   }
 
-  function subscribe(list) {
+  function subscribe(list: Array<{ taskId: string; sessionId: string }>): void {
     if (!anchorClient || anchorClient.mode !== 'service' || typeof anchorClient.subscribe !== 'function') return
     const wanted = new Set(list.map(entry => entry.sessionId))
     for (const sessionId of [...subscriptions.keys()]) {
       if (wanted.has(sessionId)) continue
-      subscriptions.get(sessionId)()
+      const off = subscriptions.get(sessionId)
+      if (off) off()
       subscriptions.delete(sessionId)
       timers.unsubscribed += 1
     }
@@ -504,7 +779,7 @@ export function createProgressPoller(options = {}) {
       if (subscriptions.has(sessionId)) continue
       const off = anchorClient.subscribe(() => { refresh().catch(() => {}) }, sessionId)
       if (typeof off === 'function') {
-        subscriptions.set(sessionId, off)
+        subscriptions.set(sessionId, off as () => void)
         timers.subscribed += 1
       }
     }
@@ -517,7 +792,7 @@ export function createProgressPoller(options = {}) {
    * @param next - new client, or `null` to go dark
    * @returns the client now in use
    */
-  function setAnchorClient(next) {
+  function setAnchorClient(next: PollerAnchorClient | null | undefined): PollerAnchorClient | null {
     for (const off of subscriptions.values()) {
       try { off() } catch { /* a broken subscription must not block the swap */ }
     }
@@ -526,7 +801,7 @@ export function createProgressPoller(options = {}) {
     return anchorClient
   }
 
-  async function refresh() {
+  async function refresh(): Promise<PollerReport> {
     timers.ticks += 1
     const list = targets()
     if (list.length === 0) {
@@ -540,12 +815,12 @@ export function createProgressPoller(options = {}) {
       return { targets: list.length, polled: false, anchors: 0, degraded: true }
     }
     const wanted = new Set(list.map(entry => entry.sessionId))
-    const next = new Map()
+    const next = new Map<string, unknown>()
     try {
-      const entries = await anchorClient.list()
+      const entries = anchorClient.list ? await anchorClient.list() : []
       for (const entry of entries) {
         if (!wanted.has(entry.sessionId)) continue
-        const anchor = await anchorClient.get(entry.sessionId)
+        const anchor = anchorClient.get ? await anchorClient.get(entry.sessionId) : null
         if (anchor) next.set(entry.sessionId, anchor)
       }
     } catch {
@@ -555,7 +830,7 @@ export function createProgressPoller(options = {}) {
     return { targets: list.length, polled: true, anchors: next.size }
   }
 
-  function start() {
+  function start(): ReturnType<typeof setInterval> | null {
     if (timer) return timer
     if (targets().length === 0) return null
     timers.started += 1
@@ -564,14 +839,14 @@ export function createProgressPoller(options = {}) {
     return timer
   }
 
-  function stop() {
+  function stop(): void {
     if (!timer) return
     clearIntervalImpl(timer)
     timers.cleared += 1
     timer = null
   }
 
-  function dispose() {
+  function dispose(): void {
     stop()
     for (const off of subscriptions.values()) {
       try { off() } catch { /* an anchor subscription must not break dispose */ }
@@ -588,6 +863,6 @@ export function createProgressPoller(options = {}) {
     setAnchorClient,
     timers,
     get active() { return Boolean(timer) },
-    get mode() { return anchorClient ? anchorClient.mode : 'absent' },
+    get mode() { return anchorClient ? anchorClient.mode ?? 'absent' : 'absent' },
   }
 }
