@@ -129,8 +129,106 @@ export function maxCursor(db: SqliteDatabase): number {
   return row ? Number(row.cursor) : 0
 }
 
+/** A `big_task` row as SQLite returns it (snake_case, numeric columns may be bigint). */
+export interface TaskRow {
+  id: string
+  seq: number | string
+  title: string
+  objective: string
+  requirements: string
+  acceptance: string
+  stage: string
+  source: string
+  plan_slug: string
+  plan_root: string
+  workspace: string
+  created_by: string
+  updated_by: string
+  revision: number | string
+  created_at: number | string
+  updated_at: number | string
+  done_at: number | string | null
+  archived_at: number | string | null
+  archived_path: string
+}
+
+/** The public card projection (camelCase, numbers normalised). */
+export interface TaskView {
+  id: string
+  code: string
+  seq: number
+  title: string
+  objective: string
+  requirements: string
+  acceptance: string
+  stage: string
+  source: string
+  planSlug: string
+  planRoot: string
+  workspace: string
+  createdBy: string
+  updatedBy: string
+  revision: number
+  createdAt: number
+  updatedAt: number
+  doneAt: number | null
+  archivedAt: number | null
+  archivedPath: string
+}
+
+/** A `binding` row. */
+export interface BindingRow {
+  id: string
+  task_id: string
+  session_id: string
+  session_title: string
+  bound_by: string
+  bound_at: number | string
+}
+
+/** The public binding projection. */
+export interface BindingView {
+  id: string
+  taskId: string
+  sessionId: string
+  sessionTitle: string
+  boundBy: string
+  boundAt: number
+}
+
+/** A `plan_cache` row (JSON columns are strings in the row). */
+export interface PlanCacheRow {
+  task_id: string
+  plan_slug: string
+  tasks_total: number | string
+  tasks_done: number | string
+  checklist_total: number | string
+  checklist_done: number | string
+  phases: string
+  current_phase: string
+  next_items: string
+  plan_mtime: number | string
+  scanned_at: number | string
+}
+
+/** The public plan-cache projection. */
+export interface PlanCacheView {
+  taskId: string
+  planSlug: string
+  tasksTotal: number
+  tasksDone: number
+  checklistTotal: number
+  checklistDone: number
+  phases: unknown
+  currentPhase: string
+  nextItems: unknown
+  planMtime: number
+  scannedAt: number
+  ok: boolean
+}
+
 /** Turn a `big_task` row into the public card projection. */
-export function serializeTask(row: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+export function serializeTask(row: TaskRow | null | undefined): TaskView | null {
   if (!row) return null
   return {
     id: row.id,
@@ -162,20 +260,20 @@ export function serializeTask(row: Record<string, unknown> | null | undefined): 
  * @param ref - internal id or `UT-<seq>`
  * @returns the raw row or null
  */
-export function findTaskRow(db: SqliteDatabase, ref: unknown): Record<string, unknown> | null {
+export function findTaskRow(db: SqliteDatabase, ref: unknown): TaskRow | null {
   const raw = str(ref).trim()
   if (!raw) return null
   const code = /^UT-(\d+)$/i.exec(raw)
   if (code) {
     const row = db.prepare('SELECT * FROM big_task WHERE seq = ?').get(Number(code[1]))
-    return row ?? null
+    return (row as TaskRow | undefined) ?? null
   }
   const row = db.prepare('SELECT * FROM big_task WHERE id = ?').get(raw)
-  return row ?? null
+  return (row as TaskRow | undefined) ?? null
 }
 
 /** Public projection for one card reference. */
-export function getTask(db: SqliteDatabase, ref: unknown): Record<string, unknown> | null {
+export function getTask(db: SqliteDatabase, ref: unknown): TaskView | null {
   return serializeTask(findTaskRow(db, ref))
 }
 
@@ -324,7 +422,7 @@ export function deleteTask(db: SqliteDatabase, input: Record<string, unknown> = 
 }
 
 /** Public projection for a binding row. */
-export function serializeBinding(row: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+export function serializeBinding(row: BindingRow | null | undefined): BindingView | null {
   if (!row) return null
   return {
     id: row.id,
@@ -347,7 +445,7 @@ export function addBinding(db: SqliteDatabase, input: Record<string, unknown> = 
   if (!task) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
   const sessionId = str(input.sessionId).trim()
   if (!sessionId) return { ok: false, error: { code: 'INVALID_SESSION', message: 'sessionId 不能为空' } }
-  const existing = db.prepare('SELECT * FROM binding WHERE task_id = ? AND session_id = ?').get(task.id, sessionId)
+  const existing = db.prepare('SELECT * FROM binding WHERE task_id = ? AND session_id = ?').get(task.id, sessionId) as BindingRow | undefined
   if (existing) return { ok: true, existed: true, binding: serializeBinding(existing), cursor: null }
   const id = `ubd_${randomUUID()}`
   const at = nowMs(input.at)
@@ -355,7 +453,7 @@ export function addBinding(db: SqliteDatabase, input: Record<string, unknown> = 
     db.prepare('INSERT INTO binding (id, task_id, session_id, session_title, bound_by, bound_at) VALUES (?, ?, ?, ?, ?, ?)')
       .run(id, task.id, sessionId, str(input.sessionTitle), str(input.boundBy), at)
     const cursor = appendEvent(db, { taskId: task.id, kind: 'binding.added', actor: str(input.boundBy), payload: { sessionId, sessionTitle: str(input.sessionTitle) }, at })
-    return { ok: true, existed: false, binding: serializeBinding(db.prepare('SELECT * FROM binding WHERE id = ?').get(id)), cursor }
+    return { ok: true, existed: false, binding: serializeBinding(db.prepare('SELECT * FROM binding WHERE id = ?').get(id) as unknown as BindingRow | undefined), cursor }
   })
 }
 
@@ -369,7 +467,7 @@ export function removeBinding(db: SqliteDatabase, input: Record<string, unknown>
   const task = findTaskRow(db, input.taskId)
   if (!task) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
   const sessionId = str(input.sessionId).trim()
-  const existing = db.prepare('SELECT * FROM binding WHERE task_id = ? AND session_id = ?').get(task.id, sessionId)
+  const existing = db.prepare('SELECT * FROM binding WHERE task_id = ? AND session_id = ?').get(task.id, sessionId) as BindingRow | undefined
   if (!existing) return { ok: true, removed: false, cursor: null }
   const at = nowMs(input.at)
   return withTransaction(db, () => {
@@ -380,16 +478,17 @@ export function removeBinding(db: SqliteDatabase, input: Record<string, unknown>
 }
 
 /** Bindings of one card. */
-export function listBindings(db: SqliteDatabase, taskId: unknown): (Record<string, unknown> | null)[] {
+export function listBindings(db: SqliteDatabase, taskId: unknown): (BindingView | null)[] {
   const task = findTaskRow(db, taskId)
   if (!task) return []
-  return db.prepare('SELECT * FROM binding WHERE task_id = ? ORDER BY bound_at ASC').all(task.id).map(serializeBinding)
+  return db.prepare('SELECT * FROM binding WHERE task_id = ? ORDER BY bound_at ASC').all(task.id).map(row => serializeBinding(row as unknown as BindingRow))
 }
 
 /** All bindings, grouped by task id. */
-export function bindingsByTask(db: SqliteDatabase): Map<unknown, (Record<string, unknown> | null)[]> {
-  const out = new Map<unknown, (Record<string, unknown> | null)[]>()
-  for (const row of db.prepare('SELECT * FROM binding ORDER BY bound_at ASC').all()) {
+export function bindingsByTask(db: SqliteDatabase): Map<string, (BindingView | null)[]> {
+  const out = new Map<string, (BindingView | null)[]>()
+  for (const raw of db.prepare('SELECT * FROM binding ORDER BY bound_at ASC').all()) {
+    const row = raw as unknown as BindingRow
     const taskId = row.task_id
     if (!out.has(taskId)) out.set(taskId, [])
     const list = out.get(taskId)
@@ -399,13 +498,13 @@ export function bindingsByTask(db: SqliteDatabase): Map<unknown, (Record<string,
 }
 
 /** Cards, oldest first, capped. */
-export function listTasks(db: SqliteDatabase, input: Record<string, unknown> = {}): (Record<string, unknown> | null)[] {
+export function listTasks(db: SqliteDatabase, input: Record<string, unknown> = {}): (TaskView | null)[] {
   const limit = Math.max(1, Math.min(Number(input.limit) || 500, 10_000))
-  return db.prepare('SELECT * FROM big_task ORDER BY seq ASC LIMIT ?').all(limit).map(serializeTask)
+  return db.prepare('SELECT * FROM big_task ORDER BY seq ASC LIMIT ?').all(limit).map(row => serializeTask(row as unknown as TaskRow))
 }
 
 /** Public projection for a `plan_cache` row. */
-export function serializePlanCache(row: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+export function serializePlanCache(row: PlanCacheRow | null | undefined): PlanCacheView | null {
   if (!row) return null
   return {
     taskId: row.task_id,
@@ -424,10 +523,10 @@ export function serializePlanCache(row: Record<string, unknown> | null | undefin
 }
 
 /** Cached plan parse for one card. */
-export function getPlanCache(db: SqliteDatabase, taskId: unknown): Record<string, unknown> | null {
+export function getPlanCache(db: SqliteDatabase, taskId: unknown): PlanCacheView | null {
   const task = findTaskRow(db, taskId)
   if (!task) return null
-  return serializePlanCache(db.prepare('SELECT * FROM plan_cache WHERE task_id = ?').get(task.id))
+  return serializePlanCache(db.prepare('SELECT * FROM plan_cache WHERE task_id = ?').get(task.id) as PlanCacheRow | undefined)
 }
 
 /**
@@ -437,7 +536,7 @@ export function getPlanCache(db: SqliteDatabase, taskId: unknown): Record<string
  * @param input - parsed plan fields
  * @returns the stored cache projection
  */
-export function upsertPlanCache(db: SqliteDatabase, input: Record<string, unknown> = {}): Record<string, unknown> | null {
+export function upsertPlanCache(db: SqliteDatabase, input: Record<string, unknown> = {}): PlanCacheView | null {
   const task = findTaskRow(db, input.taskId)
   if (!task) return null
   db.prepare(`INSERT INTO plan_cache

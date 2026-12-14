@@ -20,6 +20,12 @@ The 0.10.0 line types the five-zone gate table and the ledger/write layer withou
   `maxCursor` comment now records as an invariant. A migration run against a copy of the live
   `board.sqlite` (schema V3, 10 cards, cursor 723) reads back unchanged.
 
+- **`0.10.0-rc.3` — ledger projections.** `src/ledger.ts` names the row shapes it reads
+  (`TaskRow`, `BindingRow`, `PlanCacheRow`) and the views it returns (`TaskView`,
+  `BindingView`, `PlanCacheView`). No value semantics changed: `null` stays `null`
+  (never `undefined`), the snake_case→camelCase mapping and numeric coercion are the same,
+  and a 19-case differential against the pre-migration `.js` reports 0 mismatches.
+
 ## 0.9.0 (2026-12-14)
 
 ### The infrastructure layer moves to TypeScript
