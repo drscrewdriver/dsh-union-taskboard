@@ -81,5 +81,11 @@
   "exec.noPlan": "Kein Plan gebunden",
   "exec.copyId": "ID kopieren",
   "exec.stalled": "Festgefahren",
-  "exec.stalledHint": "Diese Sitzungen haben ohne Abschluss gestoppt; aufklappen für den letzten Schritt"
+  "exec.stalledHint": "Diese Sitzungen haben ohne Abschluss gestoppt; aufklappen für den letzten Schritt",
+  "exec.ask": "Wartet auf dich",
+  "exec.askCount": "{n} warten auf dich",
+  "exec.askHint": "Die Sitzung wartet auf eine Antwort; danach läuft sie weiter",
+  "card.ask": "Wartet",
+  "card.askHint": "Eine verknüpfte Sitzung wartet auf deine Antwort",
+  "toast.sessionOpenFallback": "Sitzung hier nicht zu öffnen; sessionId kopiert"
 }

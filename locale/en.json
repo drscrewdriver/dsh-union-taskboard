@@ -81,5 +81,11 @@
   "exec.noPlan": "No plan bound",
   "exec.copyId": "Copy id",
   "exec.stalled": "Stalled",
-  "exec.stalledHint": "These sessions stopped without finishing; expand to see the last step"
+  "exec.stalledHint": "These sessions stopped without finishing; expand to see the last step",
+  "exec.ask": "Waiting for you",
+  "exec.askCount": "{n} waiting for you",
+  "exec.askHint": "The session is blocked on a question; answering resumes it",
+  "card.ask": "Waiting for you",
+  "card.askHint": "A bound session is waiting for your answer",
+  "toast.sessionOpenFallback": "Could not open the session here; sessionId copied"
 }

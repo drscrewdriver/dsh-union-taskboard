@@ -18,6 +18,7 @@ window.__ModuleLoader__.load({
         "archive.folder": "归档", "archive.card": "归档此卡", "archive.restore": "取消归档", "card.source.plan": "导入", "card.source.manual": "手工", "card.source.model": "模型", "card.next": "下一步", "card.updated": "更新于", "card.bindings": "绑定", "detail.objective": "目标", "detail.requirements": "需求", "detail.acceptance": "验收", "detail.plan": "计划目录", "detail.noPlan": "不绑定计划", "detail.sessions": "会话绑定",
         "detail.none": "暂无", "detail.bind": "绑定", "detail.unbind": "解绑", "detail.timeline": "事件时间线", "detail.save": "保存", "detail.confirm": "验收备注（人工覆盖 checklist 时填依据）", "detail.accept": "人工验收 → 完成区", "toast.reminder": "提醒：", "detail.saved": "已保存", "toast.rejected": "被拒绝：", "toast.notAdjacent": "只能拖到相邻的下一区", "card.state.running": "运行中", "card.state.stale": "停滞", "card.state.offline": "离线", "card.state.finished": "已完成", "sort.label": "排序", "sort.seqAsc": "编号 ↑", "sort.seqDesc": "编号 ↓",
         "sort.updatedAsc": "更新时间 ↑", "sort.updatedDesc": "更新时间 ↓", "sort.titleAsc": "名称 ↑", "sort.titleDesc": "名称 ↓", "running.label": "运行中会话", "exec.title": "执行中会话", "exec.todos": "待办", "exec.eta": "预计", "exec.bound": "已绑定", "exec.unbound": "未绑定", "exec.plan": "计划", "exec.none": "无目标", "exec.copyHint": "点击复制完整会话 ID", "exec.planName": "计划", "exec.noPlan": "未绑定计划", "exec.copyId": "复制 ID", "exec.stalled": "停滞", "exec.stalledHint": "这些会话已停止推进但没跑完，点开查看最后一步", "exec.copied": "已复制", "exec.doing": "进行中", "exec.blocked": "阻塞", "exec.card": "卡片",
+        "exec.ask": "等你回答", "exec.askCount": "{n} 个在等你回答", "exec.askHint": "该会话挂在 ask_user_question 上，回答后才会继续", "card.ask": "等你回答", "card.askHint": "有绑定会话正在等你回答", "toast.sessionOpenFallback": "无法在当前窗口打开会话，已复制 sessionId",
       },
       en: {
         "entry.title": "Task board", "page.title": "Task board", "page.subtitle": "Concept → Requirements → Plan → Execution → Done", "page.close": "Close", "page.refresh": "Refresh", "page.scan": "Rescan plan directories", "page.scanning": "Scanning…", "page.offline": "Offline (SSE down, 5s polling)", "page.online": "Live", "page.loading": "Loading…", "page.empty": "No cards yet",
@@ -26,8 +27,11 @@ window.__ModuleLoader__.load({
         "card.source.model": "Model", "card.next": "Next", "card.updated": "Updated", "card.bindings": "Bindings", "detail.objective": "Objective", "detail.requirements": "Requirements", "detail.acceptance": "Acceptance", "detail.plan": "Plan directory", "detail.noPlan": "No plan", "detail.sessions": "Session bindings", "detail.none": "None yet", "detail.bind": "Bind", "detail.unbind": "Unbind",
         "detail.timeline": "Event timeline", "detail.save": "Save", "detail.confirm": "Acceptance note (needed to override the checklist)", "detail.accept": "Accept as done", "toast.reminder": "Note:", "detail.saved": "Saved", "toast.rejected": "Rejected:", "toast.notAdjacent": "only the next adjacent zone accepts a drop", "card.state.running": "Running", "card.state.stale": "Stale", "card.state.offline": "Offline", "card.state.finished": "Finished", "sort.label": "Sort", "sort.seqAsc": "Sequence ↑",
         "sort.seqDesc": "Sequence ↓", "sort.updatedAsc": "Updated ↑", "sort.updatedDesc": "Updated ↓", "sort.titleAsc": "Name ↑", "sort.titleDesc": "Name ↓", "running.label": "Running sessions", "exec.title": "Live sessions", "exec.todos": "Todos", "exec.eta": "ETA", "exec.bound": "Bound", "exec.unbound": "Unbound", "exec.plan": "Plan", "exec.none": "No objective", "exec.copyHint": "Click to copy the full session id", "exec.planName": "Plan", "exec.noPlan": "No plan bound", "exec.copyId": "Copy id", "exec.stalled": "Stalled", "exec.stalledHint": "These sessions stopped without finishing; expand to see the last step", "exec.copied": "Copied", "exec.doing": "Doing", "exec.blocked": "Blocked", "exec.card": "Card",
+        "exec.ask": "Waiting for you", "exec.askCount": "{n} waiting for you", "exec.askHint": "The session is blocked on a question; answering resumes it", "card.ask": "Waiting for you", "card.askHint": "A bound session is waiting for your answer", "toast.sessionOpenFallback": "Could not open the session here; sessionId copied",
       },
     }
+    /* 宿主 ctx：双击打开会话需要它，模块加载时还没有，只能等 apply 拿到。 */
+    let hostCtx = null
     let translate = (key) => key
     const openListeners = new Set()
     let boardOpen = false
@@ -46,7 +50,7 @@ window.__ModuleLoader__.load({
       return value
     }
     const CSS = [
-      '.utb-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:stretch;justify-content:center;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden;position:relative}.utb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(127,127,127,.22);flex-wrap:wrap}.utb-title{font-size:15px;font-weight:650}.utb-sub{font-size:12px;opacity:.62}.utb-spacer{flex:1}.utb-btn{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}.utb-btn[disabled]{opacity:.5;cursor:default}.utb-badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(127,127,127,.3)}.utb-badge.on{color:#0a7f4b;border-color:rgba(10,127,75,.5)}.utb-badge.off{color:#a55200;border-color:rgba(165,82,0,.5)}.utb-body{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px;overflow:auto}.utb-col{display:flex;flex-direction:column;min-width:0;background:rgba(127,127,127,.06);border-radius:10px;overflow:hidden}.utb-col-head{display:flex;align-items:center;gap:6px;padding:9px 10px;font-size:12px;font-weight:600;border-bottom:1px solid rgba(127,127,127,.16)}.utb-col-count{margin-left:auto;font-weight:500;opacity:.6}.utb-col-body{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;min-height:64px;scrollbar-width:none}.utb-col-scroll{position:relative;display:flex;flex:1;min-height:0}.utb-rail{position:absolute;top:4px;right:3px;bottom:4px;width:8px;border-radius:999px;opacity:0;transition:opacity .15s ease;touch-action:none}.utb-col-scroll:hover .utb-rail[data-visible="true"]{opacity:1}.utb-rail[data-visible="false"]{display:none}.utb-rail-thumb{position:absolute;left:1px;right:1px;border-radius:999px;background:rgba(127,127,127,.5);cursor:grab}.utb-sort{display:inline-flex;align-items:center;gap:6px}.utb-select{font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-empty{font-size:11px;opacity:.5;padding:6px 4px}.utb-card{background:var(--dsw-alias-surface,#fff);border:1px solid rgba(127,127,127,.2);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px}.utb-card-top{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.7}.utb-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.utb-card-title{font-size:12.5px;line-height:1.35;font-weight:560;word-break:break-word}.utb-bar{height:5px;border-radius:999px;background:rgba(127,127,127,.24);overflow:hidden}.utb-bar-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e)}.utb-meta{display:flex;align-items:center;gap:6px;font-size:10.5px;opacity:.72;flex-wrap:wrap}.utb-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(127,127,127,.14)}.utb-foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(127,127,127,.18);font-size:11px;opacity:.72;flex-wrap:wrap}.utb-err{color:#b23b3b}.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}.utb-page{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}.utb-page-panel{flex:1 1 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;box-shadow:none;background:transparent}.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}.utb-card[data-dragging="true"]{opacity:.55}.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}.utb-col[data-drop="skip"]{outline:2px dashed rgba(34,197,94,.6);outline-offset:-2px}.utb-col-archived{font-size:10px;padding:2px 6px;margin-left:6px;opacity:.8}.utb-archived-group{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(127,127,127,.35)}.utb-card[data-archived="true"]{opacity:.72}.utb-btn-xs{font-size:10px;padding:2px 7px;border-radius:6px}.utb-lane{display:flex;flex-direction:column;gap:6px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed rgba(127,127,127,.35)}.utb-lane-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;opacity:.8}.utb-lane-row{display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:8px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25)}.utb-lane-top{display:flex;align-items:center;gap:6px;font-size:10.5px}.utb-lane-sub{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.72;flex-wrap:wrap}.utb-lane-obj{font-size:11.5px;font-weight:600;line-height:1.35;word-break:break-word}.utb-lane-step{display:flex;align-items:flex-start;gap:5px;font-size:10.5px;line-height:1.4;opacity:.86;word-break:break-word}.utb-lane-step>.utb-chip{flex:0 0 auto;margin-top:1px}.utb-chip-mute{opacity:.55}.utb-root{display:contents}.utb-copy{display:inline-flex;align-items:center;gap:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;max-width:100%}.utb-copy-btn{font:inherit;font-size:10.5px;padding:1px 5px;border-radius:5px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.1);color:inherit;cursor:pointer;line-height:1.4}.utb-copy-btn:hover{border-color:rgba(47,111,237,.5);color:#2f6fed}.utb-copy-btn[data-copied="true"]{border-color:rgba(10,127,75,.5);color:#0a7f4b}.utb-lane-plan{max-width:47%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.utb-lane-detail{display:flex;flex-direction:column;gap:3px;padding:5px 6px;border-radius:7px;background:rgba(127,127,127,.1)}.utb-stalled{display:flex;flex-direction:column;gap:5px;margin-top:2px;padding-top:5px;border-top:1px dashed rgba(234,179,8,.4)}.utb-stalled-head{display:flex;align-items:center;gap:6px;width:100%;font:inherit;font-size:11px;font-weight:600;padding:4px 6px;border-radius:7px;border:1px solid rgba(234,179,8,.35);background:rgba(234,179,8,.1);color:inherit;cursor:pointer}.utb-stalled-head:hover{background:rgba(234,179,8,.18)}.utb-detail-plan{font-size:11.5px}.utb-detail-sessions{display:flex;flex-direction:column;gap:4px;font-size:11.5px}.utb-detail-timeline{font-size:11px}.utb-detail-confirm textarea{border-color:rgba(234,179,8,.45)}.utb-detail-save{font-weight:600}.utb-detail-accept{border-color:rgba(10,127,75,.55);color:#0a7f4b;font-weight:600}.utb-lane-row[data-state="stale"]{background:rgba(234,179,8,.1);border-color:rgba(234,179,8,.3)}.utb-lane-row[data-state="finished"]{background:rgba(127,127,127,.1);border-color:rgba(127,127,127,.3)}.utb-running{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.utb-running-chip{background:rgba(34,197,94,.16)}.utb-toast[data-tone="reminder"]{background:#132b1e;color:#c9f5da;border-color:rgba(10,127,75,.6)}.utb-toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);max-width:min(680px,90%);padding:9px 12px;border-radius:10px;background:#2b1d1d;color:#ffd9d4;border:1px solid rgba(178,59,59,.6);font-size:12px;z-index:3}.utb-detail{position:absolute;inset:0;display:flex;background:rgba(8,10,14,.35);z-index:2}.utb-drawer{margin-left:auto;width:min(520px,100%);height:100%;overflow:auto;background:var(--dsw-alias-surface,#fff);border-left:1px solid rgba(127,127,127,.25);padding:14px;display:flex;flex-direction:column;gap:12px}.utb-drawer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.utb-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px}.utb-field textarea,.utb-field select{font:inherit;font-size:12px;padding:6px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-timeline{display:flex;flex-direction:column;gap:4px;font-size:11px;max-height:180px;overflow:auto}.utb-timeline-row{display:flex;gap:8px;opacity:.82}@media (max-width:860px){.utb-body{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+      '.utb-overlay{position:fixed;inset:0;z-index:60;display:flex;align-items:stretch;justify-content:center;background:rgba(8,10,14,.55);backdrop-filter:blur(2px)}.utb-panel{display:flex;flex-direction:column;width:min(1200px,96vw);height:min(860px,92vh);margin:auto;background:var(--dsw-alias-surface,#fff);color:var(--dsw-alias-text,#1c1f24);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden;position:relative}.utb-head{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid rgba(127,127,127,.22);flex-wrap:wrap}.utb-title{font-size:15px;font-weight:650}.utb-sub{font-size:12px;opacity:.62}.utb-spacer{flex:1}.utb-btn{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit;cursor:pointer}.utb-btn[disabled]{opacity:.5;cursor:default}.utb-badge{font-size:11px;padding:3px 8px;border-radius:999px;border:1px solid rgba(127,127,127,.3)}.utb-badge.on{color:#0a7f4b;border-color:rgba(10,127,75,.5)}.utb-badge.off{color:#a55200;border-color:rgba(165,82,0,.5)}.utb-body{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:12px;overflow:auto}.utb-col{display:flex;flex-direction:column;min-width:0;background:rgba(127,127,127,.06);border-radius:10px;overflow:hidden}.utb-col-head{display:flex;align-items:center;gap:6px;padding:9px 10px;font-size:12px;font-weight:600;border-bottom:1px solid rgba(127,127,127,.16)}.utb-col-count{margin-left:auto;font-weight:500;opacity:.6}.utb-col-body{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:auto;min-height:64px;scrollbar-width:none}.utb-col-scroll{position:relative;display:flex;flex:1;min-height:0}.utb-rail{position:absolute;top:4px;right:3px;bottom:4px;width:8px;border-radius:999px;opacity:0;transition:opacity .15s ease;touch-action:none}.utb-col-scroll:hover .utb-rail[data-visible="true"]{opacity:1}.utb-rail[data-visible="false"]{display:none}.utb-rail-thumb{position:absolute;left:1px;right:1px;border-radius:999px;background:rgba(127,127,127,.5);cursor:grab}.utb-sort{display:inline-flex;align-items:center;gap:6px}.utb-select{font:inherit;font-size:12px;padding:4px 8px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-empty{font-size:11px;opacity:.5;padding:6px 4px}.utb-card{background:var(--dsw-alias-surface,#fff);border:1px solid rgba(127,127,127,.2);border-radius:9px;padding:9px;display:flex;flex-direction:column;gap:6px}.utb-card-top{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.7}.utb-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.utb-card-title{font-size:12.5px;line-height:1.35;font-weight:560;word-break:break-word}.utb-bar{height:5px;border-radius:999px;background:rgba(127,127,127,.24);overflow:hidden}.utb-bar-fill{height:100%;background:linear-gradient(90deg,#3b82f6,#22c55e)}.utb-meta{display:flex;align-items:center;gap:6px;font-size:10.5px;opacity:.72;flex-wrap:wrap}.utb-chip{font-size:10px;padding:2px 6px;border-radius:6px;background:rgba(127,127,127,.14)}.utb-foot{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid rgba(127,127,127,.18);font-size:11px;opacity:.72;flex-wrap:wrap}.utb-err{color:#b23b3b}.utb-entry{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid rgba(127,127,127,.32);border-radius:8px;background:transparent;color:inherit;cursor:pointer;font-size:13px;line-height:1}.utb-page{display:flex;flex-direction:column;width:100%;height:100%;min-height:0}.utb-page-panel{flex:1 1 auto;width:100%;max-width:none;height:100%;max-height:none;margin:0;border-radius:0;box-shadow:none;background:transparent}.utb-entry[aria-pressed="true"]{color:#2f6fed;border-color:rgba(47,111,237,.55)}.utb-card[data-dragging="true"]{opacity:.55}.utb-col[data-drop="advance"]{outline:2px dashed rgba(47,111,237,.55);outline-offset:-2px}.utb-col[data-drop="skip"]{outline:2px dashed rgba(34,197,94,.6);outline-offset:-2px}.utb-col-archived{font-size:10px;padding:2px 6px;margin-left:6px;opacity:.8}.utb-archived-group{display:flex;flex-direction:column;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed rgba(127,127,127,.35)}.utb-card[data-archived="true"]{opacity:.72}.utb-btn-xs{font-size:10px;padding:2px 7px;border-radius:6px}.utb-lane{display:flex;flex-direction:column;gap:6px;margin-bottom:6px;padding-bottom:6px;border-bottom:1px dashed rgba(127,127,127,.35)}.utb-lane-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;opacity:.8}.utb-lane-row{display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:8px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.25)}.utb-lane-top{display:flex;align-items:center;gap:6px;font-size:10.5px}.utb-lane-sub{display:flex;align-items:center;gap:6px;font-size:10px;opacity:.72;flex-wrap:wrap}.utb-lane-obj{font-size:11.5px;font-weight:600;line-height:1.35;word-break:break-word}.utb-lane-step{display:flex;align-items:flex-start;gap:5px;font-size:10.5px;line-height:1.4;opacity:.86;word-break:break-word}.utb-lane-step>.utb-chip{flex:0 0 auto;margin-top:1px}.utb-chip-mute{opacity:.55}.utb-root{display:contents}.utb-copy{display:inline-flex;align-items:center;gap:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;max-width:100%}.utb-copy-btn{font:inherit;font-size:10.5px;padding:1px 5px;border-radius:5px;border:1px solid rgba(127,127,127,.28);background:rgba(127,127,127,.1);color:inherit;cursor:pointer;line-height:1.4}.utb-copy-btn:hover{border-color:rgba(47,111,237,.5);color:#2f6fed}.utb-copy-btn[data-copied="true"]{border-color:rgba(10,127,75,.5);color:#0a7f4b}.utb-lane-plan{max-width:100%;white-space:normal;word-break:break-word;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}.utb-ask{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:7px;background:rgba(217,131,36,.13);border-left:3px solid #d98324;font-size:10.5px;line-height:1.35;word-break:break-word}.utb-ask-dot{width:7px;height:7px;border-radius:50%;background:#d98324;flex:0 0 auto}.utb-ask-label{font-weight:600;flex:0 0 auto}.utb-ask-text{opacity:.9;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.utb-ask[data-kind="continued"]{background:rgba(176,138,74,.12);border-left-color:#b08a4a;opacity:.85}.utb-ask[data-kind="continued"] .utb-ask-dot{background:#b08a4a}.utb-ask[data-pulse="true"] .utb-ask-dot{animation:utb-ask-pulse 1.4s ease-in-out infinite}@keyframes utb-ask-pulse{0%,100%{opacity:.35;transform:scale(.85)}50%{opacity:1;transform:scale(1.2)}}.utb-ask-chip{background:rgba(217,131,36,.18);border:1px solid rgba(217,131,36,.55);color:#8a5a10}.utb-lane-row[data-ask-kind]{border-color:rgba(217,131,36,.55)}.utb-lane-detail{display:flex;flex-direction:column;gap:3px;padding:5px 6px;border-radius:7px;background:rgba(127,127,127,.1)}.utb-stalled{display:flex;flex-direction:column;gap:5px;margin-top:2px;padding-top:5px;border-top:1px dashed rgba(234,179,8,.4)}.utb-stalled-head{display:flex;align-items:center;gap:6px;width:100%;font:inherit;font-size:11px;font-weight:600;padding:4px 6px;border-radius:7px;border:1px solid rgba(234,179,8,.35);background:rgba(234,179,8,.1);color:inherit;cursor:pointer}.utb-stalled-head:hover{background:rgba(234,179,8,.18)}.utb-detail-plan{font-size:11.5px}.utb-detail-sessions{display:flex;flex-direction:column;gap:4px;font-size:11.5px}.utb-detail-timeline{font-size:11px}.utb-detail-confirm textarea{border-color:rgba(234,179,8,.45)}.utb-detail-save{font-weight:600}.utb-detail-accept{border-color:rgba(10,127,75,.55);color:#0a7f4b;font-weight:600}.utb-lane-row[data-state="stale"]{background:rgba(234,179,8,.1);border-color:rgba(234,179,8,.3)}.utb-lane-row[data-state="finished"]{background:rgba(127,127,127,.1);border-color:rgba(127,127,127,.3)}.utb-running{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.utb-running-chip{background:rgba(34,197,94,.16)}.utb-toast[data-tone="reminder"]{background:#132b1e;color:#c9f5da;border-color:rgba(10,127,75,.6)}.utb-toast{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);max-width:min(680px,90%);padding:9px 12px;border-radius:10px;background:#2b1d1d;color:#ffd9d4;border:1px solid rgba(178,59,59,.6);font-size:12px;z-index:3}.utb-detail{position:absolute;inset:0;display:flex;background:rgba(8,10,14,.35);z-index:2}.utb-drawer{margin-left:auto;width:min(520px,100%);height:100%;overflow:auto;background:var(--dsw-alias-surface,#fff);border-left:1px solid rgba(127,127,127,.25);padding:14px;display:flex;flex-direction:column;gap:12px}.utb-drawer-head{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.utb-field{display:flex;flex-direction:column;gap:4px;font-size:11.5px}.utb-field textarea,.utb-field select{font:inherit;font-size:12px;padding:6px;border-radius:8px;border:1px solid rgba(127,127,127,.35);background:transparent;color:inherit}.utb-timeline{display:flex;flex-direction:column;gap:4px;font-size:11px;max-height:180px;overflow:auto}.utb-timeline-row{display:flex;gap:8px;opacity:.82}@media (max-width:860px){.utb-body{grid-template-columns:repeat(2,minmax(0,1fr))}}',
     ].join('')
     function ensureStyle() {
       if (typeof document === 'undefined' || document.getElementById(STYLE_ID)) return
@@ -228,6 +232,10 @@ window.__ModuleLoader__.load({
         progress ? planBar(progress, card, t) : h('div', { className: 'utb-meta' }, h('span', null, t('card.noPlan'))),
         chipCard(card.sessionPercent, t('card.sessions'), 'card.sessionPercent'),
         card.anchorState ? metaChip(t('card.state.' + card.anchorState)) : null,
+        card.ask ? h('div', { className: 'utb-meta' }, h('span', {
+          className: 'utb-chip utb-ask-chip', 'data-ask-kind': card.ask.kind,
+          title: card.ask.question || t('card.askHint'),
+        }, t('card.ask') + (card.ask.count > 1 ? ' ' + card.ask.count : ''))) : null,
         bindings.length === 0 ? null : metaChip(t('card.bindings') + ' ' + bindings.length),
         card.stage !== 'done' || (!onArchive && !onUnarchive) ? null : archiveButton(card, archived, onArchive, onUnarchive, t),
       )
@@ -267,22 +275,65 @@ window.__ModuleLoader__.load({
       const chips = list.map(session => h('span', { className: 'utb-chip utb-running-chip', key: session.sessionId, title: session.sessionId, 'data-percent': String(session.percent) }, shortId(session.sessionId) + ' ' + session.percent + '%'))
       return h('div', { className: 'utb-running', 'data-count': String(list.length) }, h('span', { className: 'utb-sub' }, t('running.label')), chips)
     }
+    /* 宿主服务软读：未 inject 的服务不能硬读 ctx[name]，代理层会抛错且被吞掉。 */
+    function probeService(ctx, name) {
+      if (!ctx) return undefined
+      const reflect = ctx.reflect
+      if (reflect && typeof reflect.get === 'function') {
+        try { const found = reflect.get(name); if (found !== undefined) return found } catch { /* 改走 get */ }
+      }
+      if (typeof ctx.get === 'function') {
+        try { return ctx.get(name) } catch { return undefined }
+      }
+      try { return ctx[name] } catch { return undefined }
+    }
+    /* 双击打开会话：uiWorkspace.openSession 优先；宿主有 sessions.retain 时
+       sessions.open 不写 mainView，禁止回退（否则点了等于没开）；全缺返回 false。 */
+    function openHostSession(sessionId) {
+      const id = String(sessionId || '')
+      if (!id) return false
+      try {
+        const workspace = probeService(hostCtx, 'uiWorkspace')
+        if (workspace && typeof workspace.openSession === 'function') { workspace.openSession(id); return true }
+        const sessions = probeService(hostCtx, 'sessions')
+        if (sessions && typeof sessions.retain === 'function') return false
+        if (sessions && typeof sessions.open === 'function') { sessions.open(id); return true }
+        if (typeof window !== 'undefined' && typeof window.__dshSessionsOpen === 'function') { window.__dshSessionsOpen(id); return true }
+        if (typeof location !== 'undefined' && location) { location.hash = '#/session/' + encodeURIComponent(id); return true }
+        return false
+      } catch { return false }
+    }
     const shortId = (sessionId) => { const text = String(sessionId || ''); return text.length > 8 ? text.slice(-8) : text }
     /* Live lane: one row per plan-carrying or card-bound session; a step's task code becomes a chip. */
     const splitStep = text => {
       const m = /^([A-Za-z]{1,4}[-_]?\d+[A-Za-z0-9_.-]*)\s*[:：]?\s+/.exec(String(text || ''))
       return m ? { code: m[1], rest: String(text).slice(m[0].length) } : { code: '', rest: String(text || '') }
     }
+    /* 60 字符封顶：题目可能一整段，道行只放首句，全文进 title。 */
+    const askText = (text) => { const value = String(text || ''); return value.length > 60 ? value.slice(0, 58) + '…' : value }
+    /* 与左侧栏黄标同源同义：open 才脉动，continued（超时仍可答）只弱化。 */
+    const askStrip = (item, t) => (item.ask
+      ? h('div', {
+        className: 'utb-ask', 'data-ask-kind': item.ask.kind, 'data-ask-count': String(item.ask.count || 1),
+        'data-pulse': item.ask.kind === 'open' ? 'true' : undefined,
+        title: item.ask.question || t('exec.askHint'),
+      },
+        h('span', { className: 'utb-ask-dot', 'aria-hidden': 'true' }), h('span', { className: 'utb-ask-label' }, t('exec.ask')),
+        item.ask.count > 1 ? h('span', { className: 'utb-chip utb-ask-chip' }, String(item.ask.count)) : null,
+        h('span', { className: 'utb-ask-text' }, askText(item.ask.question)))
+      : null)
     const laneMeta = (item, t) => [
       /* Which plan this session is bound to. `planSlug` is '' when unbound, and
          the chip weakens to say so instead of hiding the field entirely: "no
          plan" is information, and an absent chip reads as "not loaded yet". */
       h('span', {
         key: 'planSlug',
-        className: item.planSlug ? 'utb-chip utb-lane-plan' : 'utb-chip utb-chip-mute utb-lane-plan',
-        title: item.planSlug ? t('exec.planName') + ': ' + item.planSlug : t('exec.noPlan'),
-        'data-plan': item.planSlug || '',
-      }, item.planSlug || t('exec.noPlan')),
+        className: item.planTitle || item.planSlug ? 'utb-chip utb-lane-plan' : 'utb-chip utb-chip-mute utb-lane-plan',
+        title: item.planTitle || item.planSlug
+          ? t('exec.planName') + ': ' + (item.planTitle ? item.planTitle + (item.planSlug ? ' · ' + item.planSlug : '') : item.planSlug)
+          : t('exec.noPlan'),
+        'data-plan': item.planSlug || '', 'data-plan-title': item.planTitle || '',
+      }, item.planTitle || item.planSlug || t('exec.noPlan')),
       item.total > 0 ? h('span', { key: 'plan' }, t('exec.plan') + ' ' + item.done + '/' + item.total) : null,
       item.todoTotal > 0 ? h('span', { key: 'todo' }, t('exec.todos') + ' ' + item.todoDone + '/' + item.todoTotal) : null,
       item.etaMin ? h('span', { key: 'eta' }, t('exec.eta') + ' ' + item.etaMin + 'm') : null,
@@ -309,7 +360,7 @@ window.__ModuleLoader__.load({
     /* One lane row, shared by the live list and the collapsed stalled list.
        Both lists must render the *same* tree: a stalled session is the same
        object one state later, so a second renderer would drift. */
-    function LaneRow({ item, open, onToggle, copied, onCopy, t }) {
+    function LaneRow({ item, open, onToggle, copied, onCopy, onOpenSession, t }) {
       const step = splitStep(item.step)
       const head = h('button', {
         type: 'button', className: 'utb-code utb-copy utb-copy-btn', title: t('exec.copyHint'),
@@ -330,40 +381,41 @@ window.__ModuleLoader__.load({
         className: 'utb-lane-row', key: item.sessionId, 'data-session': item.sessionId, 'data-state': item.state, 'data-percent': String(item.percent),
         'data-open': open ? 'true' : 'false', title: item.sessionId,
         onClick: onToggle,
-        onDoubleClick: () => { const href = API + '/session?sessionId=' + encodeURIComponent(item.sessionId); if (typeof window !== 'undefined' && window.open) window.open(href, '_blank') },
+        onDoubleClick: () => { if (onOpenSession) onOpenSession(item.sessionId) },
       },
         h('div', { className: 'utb-lane-top' }, head, h('span', { className: 'utb-chip' }, t('card.state.' + (item.state || 'offline'))), h('span', { style: { marginLeft: 'auto' } }, item.percent + '%')),
         h('div', { className: 'utb-bar' }, h('div', { className: 'utb-bar-fill', style: { width: item.percent + '%' } })),
-        h('div', { className: 'utb-lane-obj' }, item.objective || t('exec.none')), h('div', { className: 'utb-lane-sub' }, ...laneMeta(item, t)),
+        h('div', { className: 'utb-lane-obj' }, item.objective || t('exec.none')), askStrip(item, t), h('div', { className: 'utb-lane-sub' }, ...laneMeta(item, t)),
         step.rest ? h('div', { className: 'utb-lane-step' }, step.code ? h('span', { className: 'utb-chip utb-code' }, step.code) : null, h('span', null, step.rest)) : null,
         open ? detail : null)
     }
     /* Row-list plumbing both lanes need: one expanded row at a time, one copied id. */
     function useLaneRows() {
-      const [openId, setOpenId] = useState(null)
-      const [copied, setCopied] = useState('')
+      const [openId, setOpenId] = useState(null), [copied, setCopied] = useState('')
       return {
-        openId,
-        copied,
+        openId, copied,
         toggle: (id) => setOpenId(openId === id ? null : id),
         copy: (id) => copyText(id).then(ok => setCopied(ok ? id : '')),
       }
     }
-    function LiveLane({ lane: rowsIn, t }) {
+    function LiveLane({ lane: rowsIn, onOpenSession, t }) {
       const list = Array.isArray(rowsIn) ? rowsIn : []
       const rows = useLaneRows()
       if (list.length === 0) return null
-      return h('div', { className: 'utb-lane', 'data-count': String(list.length) },
-        h('div', { className: 'utb-lane-head' }, h('span', null, t('exec.title')), h('span', { className: 'utb-col-count' }, String(list.length))),
+      const waiting = list.filter(row => row.ask).length
+      return h('div', { className: 'utb-lane', 'data-count': String(list.length), 'data-waiting': String(waiting) },
+        h('div', { className: 'utb-lane-head' }, h('span', null, t('exec.title')),
+          waiting > 0 ? h('span', { className: 'utb-chip utb-ask-chip' }, t('exec.askCount').replace('{n}', String(waiting))) : null,
+          h('span', { className: 'utb-col-count' }, String(list.length))),
         list.map(item => LaneRow({
           item, open: rows.openId === item.sessionId, onToggle: () => rows.toggle(item.sessionId),
-          copied: rows.copied, onCopy: rows.copy, t,
+          copied: rows.copied, onCopy: rows.copy, onOpenSession, t,
         })))
     }
     /* Sessions that stopped without finishing. Collapsed by default and absent
        entirely at 0: a dead session is worth one line of quiet evidence, not a
        block competing with what is actually running. */
-    function StalledLane({ stalled: rowsIn, t }) {
+    function StalledLane({ stalled: rowsIn, onOpenSession, t }) {
       const list = Array.isArray(rowsIn) ? rowsIn : []
       const [expanded, setExpanded] = useState(false)
       const rows = useLaneRows()
@@ -378,11 +430,11 @@ window.__ModuleLoader__.load({
           h('span', { className: 'utb-col-count' }, expanded ? '▾' : '▸')),
         expanded ? list.map(item => LaneRow({
           item, open: rows.openId === item.sessionId, onToggle: () => rows.toggle(item.sessionId),
-          copied: rows.copied, onCopy: rows.copy, t,
+          copied: rows.copied, onCopy: rows.copy, onOpenSession, t,
         })) : null)
     }
     /* Column = header + scroll body + rail; no overflow hides the rail. */
-    function Column({ stage, cards, archivedCards, archivedOpen, onToggleArchived, t, onOpen, onDragStart, onDrop, dropTarget, onArchive, onUnarchive, lane, stalled }) {
+    function Column({ stage, cards, archivedCards, archivedOpen, onToggleArchived, t, onOpen, onDragStart, onDrop, dropTarget, onArchive, onUnarchive, lane, stalled, onOpenSession }) {
       const bodyRef = useRef(null), thumbRef = useRef(null), releaseRef = useRef(null)
       const [rail, setRail] = useState({ visible: false, trackHeight: 0, thumbHeight: 0, ratio: 0 })
       const dropKind = dropTarget === true ? 'advance' : dropTarget || undefined
@@ -473,10 +525,10 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'utb-col-scroll' },
           h('div', { className: 'utb-col-body', ref: bodyRef, onScroll },
-            lane && lane.length > 0 ? h(LiveLane, { lane, t }) : null,
+            lane && lane.length > 0 ? h(LiveLane, { lane, onOpenSession, t }) : null,
             /* The stalled strip sits under the live list: same zone, quieter voice,
                collapsed until the human asks. */
-            stage === 'execution' && stalled && stalled.length > 0 ? h(StalledLane, { stalled, t }) : null,
+            stage === 'execution' && stalled && stalled.length > 0 ? h(StalledLane, { stalled, onOpenSession, t }) : null,
             cards.length === 0
               ? (lane && lane.length > 0 ? null : h('div', { className: 'utb-empty' }, t('page.empty')))
               : cards.map(card => h(Card, { key: card.id, card, t, onOpen, onDragStart, onArchive, onUnarchive })),
@@ -707,6 +759,12 @@ window.__ModuleLoader__.load({
         notice(result)
         await load()
       }, [load])
+      /* 打开失败不是「无反应」：复制 sessionId 再给一句说明，用户至少拿到了 id。 */
+      const openSessionRow = useCallback((sessionId) => {
+        if (openHostSession(sessionId)) return
+        copyText(sessionId)
+        setToast(translate('toast.sessionOpenFallback'))
+      }, [])
       const tasks = state && Array.isArray(state.tasks) ? state.tasks : []
       const dropKindFor = (stage) => (!dragging ? undefined : canAdvance(dragging.stage, stage) ? 'advance' : stage === 'done' && canSkipToDone(dragging) ? 'skip' : undefined)
       /* Archived cards are still `done` in the ledger; they leave the column body only. */
@@ -753,6 +811,9 @@ window.__ModuleLoader__.load({
           sqliteOk ? null : h('span', { className: 'utb-badge off' }, t('page.capability.sqliteMissing')),
           anchorMode === 'absent' ? h('span', { className: 'utb-badge off' }, t('page.capability.anchorMissing')) : null,
           plansFound === null ? null : h('span', { className: 'utb-badge' }, t('page.plansFound') + ' ' + plansFound),
+          state && state.asks && state.asks.count > 0
+            ? h('span', { className: 'utb-badge utb-ask-chip', 'data-ask-count': String(state.asks.count) }, t('exec.askCount').replace('{n}', String(state.asks.count)))
+            : null,
           h(RunningStrip, { running: state && state.sessions ? state.sessions.running : null, t }),
           h('button', { type: 'button', className: 'utb-btn', onClick: scan, disabled: scanning }, scanning ? t('page.scanning') : t('page.scan')),
           h('button', { type: 'button', className: 'utb-btn', onClick: load }, t('page.refresh')),
@@ -767,7 +828,7 @@ window.__ModuleLoader__.load({
             onToggleArchived: stage === 'done' ? () => setArchivedOpen(value => !value) : undefined,
             t, onOpen: openDetail, onDragStart: (card) => setDragging(card || null),
             onDrop: handleDrop, dropTarget: dropKindFor(stage),
-            lane: stage === 'execution' && state && state.execution ? state.execution.sessions : null,
+            lane: stage === 'execution' && state && state.execution ? state.execution.sessions : null, onOpenSession: openSessionRow,
             stalled: stage === 'execution' && state && state.execution ? state.execution.stalled : null,
             onArchive: archiveCard, onUnarchive: unarchiveCard,
           }))),
@@ -837,7 +898,7 @@ window.__ModuleLoader__.load({
     const __test = {
       Board, Column, Card, Detail, Page, OverlayPage, FooterEntry, TaskboardIcon,
       planProgress, planBar, metaChip, archiveButton, ARCHIVE_DAYS, fetchState, LOCALES, STAGES,
-      RunningStrip, shortId, LiveLane, StalledLane, LaneRow,
+      RunningStrip, shortId, LiveLane, StalledLane, LaneRow, openHostSession, probeService, askStrip, askText,
       canAdvance, canSkipToDone, attemptMove, missingText, submitWrite,
       sortCards, readSort, writeSort, parseSort, SortSelect, SORT_OPTIONS, SORT_KEY,
       railGeometry, railScrollFromPointer, paintThumb, RAIL_MIN_THUMB,
@@ -848,6 +909,7 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       __test,
       apply(ctx) {
+        hostCtx = ctx
         const safeEffect = (label, register) => ctx.effect(() => {
           try {
             return register()

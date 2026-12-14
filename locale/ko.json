@@ -81,5 +81,11 @@
   "exec.noPlan": "플랜 미연결",
   "exec.copyId": "ID 복사",
   "exec.stalled": "정체",
-  "exec.stalledHint": "끝내지 못하고 멈춘 세션입니다. 펼치면 마지막 단계를 볼 수 있습니다"
+  "exec.stalledHint": "끝내지 못하고 멈춘 세션입니다. 펼치면 마지막 단계를 볼 수 있습니다",
+  "exec.ask": "답변 대기",
+  "exec.askCount": "{n}개 답변 대기",
+  "exec.askHint": "이 세션은 질문에 막혀 있습니다. 답하면 계속됩니다",
+  "card.ask": "답변 대기",
+  "card.askHint": "연결된 세션이 답변을 기다립니다",
+  "toast.sessionOpenFallback": "이 창에서 세션을 열 수 없습니다. sessionId를 복사했습니다"
 }

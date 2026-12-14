@@ -81,5 +81,11 @@
   "exec.noPlan": "Nessun piano collegato",
   "exec.copyId": "Copia ID",
   "exec.stalled": "Bloccate",
-  "exec.stalledHint": "Queste sessioni si sono fermate senza finire; espandi per vedere l ultimo passo"
+  "exec.stalledHint": "Queste sessioni si sono fermate senza finire; espandi per vedere l ultimo passo",
+  "exec.ask": "In attesa di te",
+  "exec.askCount": "{n} in attesa",
+  "exec.askHint": "La sessione è bloccata su una domanda; rispondere la riprende",
+  "card.ask": "In attesa",
+  "card.askHint": "Una sessione collegata attende la tua risposta",
+  "toast.sessionOpenFallback": "Impossibile aprire la sessione qui; sessionId copiato"
 }

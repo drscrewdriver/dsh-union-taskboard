@@ -17,7 +17,7 @@ over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
 the progress of already-bound sessions in the execution zone; it does not move
 cards and does not write the ledger.
 
-## Status: `0.7.0` — board with sorting, scroll rails, live anchor re-probing, done-zone archiving, and an execution lane that names the plan
+## Status: `0.7.1-rc.0` — the execution lane now names the plan in its own language, opens the session on double click, and shouts when a session is waiting on you
 
 | Shipped | Deferred to |
 | --- | --- |
@@ -28,6 +28,9 @@ cards and does not write the ledger.
 | Tools `union_taskboard_list` / `union_taskboard_get` / `create` / `update` / `link` / `watch` | — |
 | Client: navigation row + main page (footer entry + overlay on older hosts), plan and session progress, detail drawer, SSE with 5s polling fallback | — |
 | Execution lane: plan-name chip per session (`planSlug` from the anchor), always-visible copy button for the full session id, and stalled sessions folded into a collapsed strip instead of competing with what is running | — |
+| Execution lane names the plan the way the card does: its title first, the slug only as the tooltip's second half (slug lookup covers a plan with no card bound) | — |
+| Double click on a lane row opens that session in the current window (`uiWorkspace.openSession` chain, no `sessions.open` fallback when the host keeps `sessions.retain`); if every door is missing it copies the id and says so | — |
+| Waiting-on-you alert from the same projection the sidebar's amber dot uses (`userQuestions`): `open` pulses, `continued` stays quiet, waiting rows move to the top of the lane, and the card, lane head and panel head all count them | — |
 | Client: global sort selector (sequence / updated / title × asc / desc, persisted) | — |
 | Client: per-column scroll rail (drag or click-to-jump, hidden without overflow) | — |
 | Done-zone archiving: past `archiveAfterDays` (default 30) a card's plan directory moves to `<workspace>/.archive/<slug>` and the card folds into the column's archive group | — |
@@ -57,7 +60,7 @@ in both directions. The two forms are exclusive: only one is mounted at a time.
 
 ```console
 npm pack
-dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0.tgz
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.1-rc.0.tgz
 ```
 
 Host compatibility: `engines.dsh` is `>=0.2.0-0 <0.4.0-0`, and the four
@@ -121,18 +124,20 @@ Every key renders in the settings card (each leaf is `.volatile()`):
 | `node:sqlite` | plugin still loads; routes return `503 SQLITE_UNAVAILABLE`, tools return the same code, UI shows a banner |
 | `progressAnchor` service and HTTP route | capability badge `ANCHOR_ABSENT`; the board keeps rendering plan progress |
 | SSE disconnect | client falls back to 5 s polling and labels itself offline |
+| `sessionProjections` (or the `agents` read needed for it) | `capability.ask.mode = 'absent'`; no waiting badge is drawn, nothing throws, and the lane keeps its usual order |
+| `uiWorkspace` / session-open doors | double click copies the session id and toasts instead of pretending it opened |
 
 ## Verification
 
 ```console
-npm test           # size gate + locale gate + 54 tests
+npm test           # size gate + locale gate + 171 tests
 npm run check:size
 npm run check:locales
 ```
 
-Measured on 2026-12-08: 54 tests pass / 0 fail across 9 suites; longest source
-file 413 lines (`src/ledger.js`) against the 1000-line budget; 2 locale files ×
-29 keys.
+Measured on 2026-12-14: 171 tests pass / 0 fail across 23 suites; longest source
+file 999 lines (`client.js`) against the 1000-line budget; 10 locale files × 89
+keys.
 
 ## Limitations
 

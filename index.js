@@ -16,6 +16,7 @@ import { registerTools } from './src/tools.js'
 import { importPlans, scanPlans } from './src/plan-scan.js'
 import { archiveSweep, reloadTask, restoreCard } from './src/archive.js'
 import { runningSessions } from './src/sessions.js'
+import { readAsks } from './src/asks.js'
 import { createSessionCensus } from './src/census.js'
 
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
@@ -93,6 +94,9 @@ export async function apply(ctx, config) {
     lastScan: null,
     lastError: null,
     scanTimer: null,
+    /* Session-id → ask reading, TTL'd by `src/asks.js`: the board and the SSE
+       frame both read the same map, so one frame never costs a second walk. */
+    askCache: new Map(),
   }
   const log = (level, message, detail) => {
     try {
@@ -286,11 +290,25 @@ export async function apply(ctx, config) {
     }
   }
 
+  /**
+   * Read the pending-question plane for the sessions the board already renders,
+   * then publish it into the live view. Called from `/state` and the SSE snapshot
+   * only, so a board that nobody watches costs no reads and no timer exists.
+   */
+  function refreshAsks() {
+    const candidates = internals.live ? internals.live.askCandidates() : []
+    const result = readAsks(ctx, Date.now(), candidates, internals.askCache)
+    if (internals.capability) internals.capability.ask = { ok: result.ok, mode: result.mode, source: result.source }
+    if (internals.live) internals.live.setAsks(result.rows, { mode: result.mode, source: result.source })
+    return result
+  }
+
   const services = {
     db: () => internals.db,
     live: () => internals.live,
     stream: () => internals.hub,
     capability: () => internals.capability,
+    ask: refreshAsks,
     viewRev: () => (internals.live ? internals.live.viewRev : 0),
     anchorMode: () => internals.capability.anchor.mode,
     listPlans: listPlansNow,
@@ -348,10 +366,15 @@ export async function apply(ctx, config) {
         /* The SSE snapshot must carry `sessions` too: the client replaces its
            whole state from each frame, so a frame without it wipes the running
            strip and the header silently loses every live session. */
-        getSnapshot: () => ({
-          ...internals.live.state({ includeEvents: false, capability: internals.capability }),
-          sessions: internals.live.sessionSummary(internals.capability.anchor.mode),
-        }),
+        getSnapshot: () => {
+          /* Refresh before assembling: the frame must carry the same ask rows the
+             cards and lane are about to be projected from. */
+          try { refreshAsks() } catch { /* an ask read never breaks a frame */ }
+          return {
+            ...internals.live.state({ includeEvents: false, capability: internals.capability }),
+            sessions: internals.live.sessionSummary(internals.capability.anchor.mode),
+          }
+        },
         throttleMs: cfg.streamThrottleMs,
         maxClients: cfg.sseMaxClients,
       })
@@ -397,7 +420,7 @@ export async function apply(ctx, config) {
       log('warn', '路由注册失败', error)
     }
     try {
-      disposeTools = registerTools({ tools: ctx.tools, services })
+      disposeTools = registerTools({ tools: ctx.tools, services, ctx, log })
     } catch (error) {
       log('warn', '工具注册失败', error)
     }

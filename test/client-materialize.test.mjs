@@ -817,3 +817,104 @@ test('详情抽屉：plan/execution 卡有人工验收备注与按钮，done 卡
   assert.equal(find(doneTree, element => element.props && element.props.name === 'confirm'), null, '已完成的卡不再显示备注位')
   assert.equal(find(doneTree, element => String((element.props || {}).className || '').split(' ').includes('utb-detail-accept')), null)
 })
+
+function applyWithServices(module, services) {
+  const ctx = {
+    effect: fn => fn(),
+    get: name => (name === 'slots' ? undefined : services[name]),
+    locale: { register: () => () => {}, bind: () => key => key },
+  }
+  module.apply(ctx)
+  return ctx
+}
+
+test('执行道计划 chip：中文标题优先，slug 降为悬浮提示与回退', () => {
+  const { LiveLane } = buildModule().__test
+  const t = key => key
+  const row = extra => ({ sessionId: 's1', percent: 50, state: 'running', planSlug: 'en-slug', done: 1, total: 2, ...extra })
+  const planChip = tree => find(tree, element => String((element.props || {}).className || '').split(' ').includes('utb-lane-plan'))
+
+  const chip = planChip(LiveLane({ lane: [row({ planTitle: '中文计划标题' })], t }))
+  assert.ok(chip, '计划 chip 必须存在')
+  assert.equal(chip.props['data-plan-title'], '中文计划标题')
+  assert.deepEqual(collectText(chip), ['中文计划标题'], '显示的是中文标题，不是 slug')
+  assert.ok(String(chip.props.title).includes('中文计划标题') && String(chip.props.title).includes('en-slug'), '悬浮同时给出标题与 slug')
+
+  const fallback = planChip(LiveLane({ lane: [row({ planTitle: '' })], t }))
+  assert.deepEqual(collectText(fallback), ['en-slug'], '没有标题时回退 slug')
+
+  const empty = planChip(LiveLane({ lane: [row({ planTitle: '', planSlug: '' })], t }))
+  assert.deepEqual(collectText(empty), ['exec.noPlan'], '两者都没有才显示占位文案')
+})
+
+test('双击打开会话：uiWorkspace 优先；有 sessions.retain 时禁止回退；全缺返回 false', () => {
+  const module = buildModule()
+  const { openHostSession } = module.__test
+  const opened = []
+  const sessionCalls = []
+
+  applyWithServices(module, {
+    uiWorkspace: { openSession: id => opened.push(id) },
+    sessions: { open: id => sessionCalls.push(id) },
+  })
+  assert.equal(openHostSession('sess-1'), true)
+  assert.deepEqual(opened, ['sess-1'], '走 uiWorkspace 打开，参数就是 sessionId')
+  assert.deepEqual(sessionCalls, [], 'uiWorkspace 在场就不碰 sessions.open')
+
+  applyWithServices(module, {
+    sessions: { retain: () => {}, open: id => sessionCalls.push(id) },
+  })
+  assert.equal(openHostSession('sess-2'), false, '有 retain 时必须承认打不开，不许假成功')
+  assert.deepEqual(sessionCalls, [], '不许回退到不写 mainView 的 sessions.open')
+
+  applyWithServices(module, {
+    sessions: { open: id => sessionCalls.push(id) },
+  })
+  assert.equal(openHostSession('sess-3'), true)
+  assert.deepEqual(sessionCalls, ['sess-3'], '没有 uiWorkspace 时 sessions.open 可用')
+
+  const fresh = buildModule().__test.openHostSession
+  assert.equal(fresh(''), false, '空 id 直接 false')
+})
+
+test('执行道等待条：open 脉动 + 题数徽标 + 截断，continued 不脉动，无 ask 不渲染', () => {
+  const { LiveLane } = buildModule().__test
+  const t = key => (key === 'exec.askCount' ? '{n} waiting' : key)
+  const askBar = tree => find(tree, element => String((element.props || {}).className || '').split(' ').includes('utb-ask'))
+  const row = extra => ({ sessionId: 's1', percent: 50, state: 'running', done: 1, total: 2, ...extra })
+  const long = '这是一段很长的题目'.repeat(10)
+
+  const open = askBar(LiveLane({ lane: [row({ ask: { kind: 'open', count: 3, question: long } })], t }))
+  assert.ok(open, 'open 必须渲染等待条')
+  assert.equal(open.props['data-ask-kind'], 'open')
+  assert.equal(open.props['data-ask-count'], '3')
+  assert.equal(open.props['data-pulse'], 'true', 'open 才脉动')
+  assert.ok(String(open.props.title).length > 60, '题目全文进 title')
+  const openText = collectText(open).join(' ')
+  assert.ok(openText.includes('exec.ask'), '条上写明「等你回答」')
+  assert.ok(openText.includes('…'), '正文题目要截断')
+
+  const continued = askBar(LiveLane({ lane: [row({ ask: { kind: 'continued', count: 1, question: '超时题' } })], t }))
+  assert.equal(continued.props['data-ask-kind'], 'continued')
+  assert.equal(continued.props['data-pulse'], undefined, 'continued 不许脉动（那是误报「正在等」）')
+
+  assert.equal(askBar(LiveLane({ lane: [row({})], t })), null, '没有 ask 就不渲染条')
+
+  const waitingHead = collectText(LiveLane({ lane: [row({ ask: { kind: 'open', count: 1, question: 'q' } }), row({ sessionId: 's2' })], t })).join(' ')
+  assert.ok(waitingHead.includes('1 waiting'), '道头显示等待计数')
+})
+
+test('卡片等待徽标：有等待会话才有 chip，题目进 title', () => {
+  const { Card } = buildModule().__test
+  const t = key => key
+  const base = { id: 'x', code: 'UT-1', title: '卡', stage: 'execution', plan: null }
+  const chipOf = tree => find(tree, element => String((element.props || {}).className || '').split(' ').includes('utb-ask-chip'))
+
+  const waited = chipOf(Card({ card: { ...base, ask: { kind: 'open', count: 2, question: '选哪个？' } }, t }))
+  assert.ok(waited, '等待中的卡必须有徽标')
+  assert.equal(waited.props['data-ask-kind'], 'open')
+  assert.equal(waited.props.title, '选哪个？')
+  assert.ok(collectText(waited).join(' ').includes('2'), '多题时徽标带题数')
+
+  assert.equal(chipOf(Card({ card: { ...base, ask: null }, t })), null, '没等待就没有徽标')
+})

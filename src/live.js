@@ -95,13 +95,19 @@ export function aggregateProgress(task, bindings, anchors) {
  * @param anchors - sessionId → anchor map
  * @returns card view
  */
-export function buildCard(db, task, bindings, anchors) {
+export function buildCard(db, task, bindings, anchors, asks = null) {
   const plan = getPlanCache(db, task.id)
   const progress = aggregateProgress(task, bindings, anchors)
+  /* The first bound session that is waiting on a human; a card with three bound
+     sessions but no question must not be marked as waiting. */
+  const ask = Array.isArray(bindings)
+    ? bindings.map(binding => asks && typeof asks.get === 'function' ? asks.get(String(binding.sessionId || '')) : null).find(Boolean) || null
+    : null
   return {
     ...task,
     plan,
     bindings,
+    ask,
     sessions: progress.sessions,
     sessionPercent: progress.sessionPercent,
     worstStaleMin: progress.worstStaleMin,
@@ -121,6 +127,8 @@ export function createLiveView(options = {}) {
   const configReader = options.configReader
   const now = options.now || Date.now
   const anchors = new Map()
+  const asks = new Map()
+  let asksMeta = { mode: 'absent', source: 'absent' }
   let census = []
   let viewRev = 1
 
@@ -139,13 +147,51 @@ export function createLiveView(options = {}) {
     return anchors.size
   }
 
+  /**
+   * Replace the pending-question snapshot (in memory only). An empty list is the
+   * normal "nobody is waiting" state and must clear the map, not be ignored.
+   */
+  function setAsks(rows, meta = null) {
+    asks.clear()
+    for (const row of Array.isArray(rows) ? rows : []) {
+      const sessionId = String((row && row.sessionId) || '')
+      if (!sessionId) continue
+      asks.set(sessionId, {
+        kind: String(row.kind || 'open'),
+        count: number(row.count),
+        question: String(row.question || ''),
+        header: String(row.header || ''),
+        callId: String(row.callId || ''),
+      })
+    }
+    if (meta) asksMeta = { mode: String(meta.mode || 'absent'), source: String(meta.source || 'absent') }
+    return asks.size
+  }
+
+  /** Pending questions as one payload section; `count` is sessions *and* questions. */
+  function askSummary() {
+    const sessions = [...asks.entries()].map(([sessionId, ask]) => ({ sessionId, ...ask }))
+    return {
+      mode: asksMeta.mode,
+      source: asksMeta.source,
+      count: sessions.length,
+      questions: sessions.reduce((sum, ask) => sum + number(ask.count), 0),
+      sessions,
+    }
+  }
+
+  /** Session ids the board already shows: the only candidates an ask read may touch. */
+  function askCandidates() {
+    return sessionRows().map(row => String(row.sessionId || '')).filter(Boolean)
+  }
+
   /** Full card list plus counters. */
   function snapshot() {
     const cfg = config()
     const tasks = listTasks(db, { limit: cfg.maxCards })
     const bindingMap = bindingsByTask(db)
     const cards = tasks.map(task => {
-      const card = buildCard(db, task, bindingMap.get(task.id) ?? [], anchors)
+      const card = buildCard(db, task, bindingMap.get(task.id) ?? [], anchors, asks)
       return { ...card, archived: Number(card.archivedAt || 0) > 0 }
     })
     return {
@@ -188,6 +234,7 @@ export function createLiveView(options = {}) {
          running rows, so the parked relocation rule is unchanged. */
       execution: { sessions: lane.sessions, stalled: lane.stalled },
       stages: stageBuckets(snapshotValue.tasks, lane.sessions),
+      asks: askSummary(),
       events,
       generatedAt: snapshotValue.generatedAt,
       capability: params.capability ?? null,
@@ -282,6 +329,17 @@ export function createLiveView(options = {}) {
   function executionLane(tasks = null) {
     const cards = Array.isArray(tasks) ? tasks : snapshot().tasks
     const bySession = new Map()
+    /* The Chinese title lives on the card, not on the anchor: index it by card id
+       (bound sessions) and by plan slug (a plan running with no card bound yet). */
+    const titleByCard = new Map()
+    const titleBySlug = new Map()
+    for (const card of cards) {
+      const slug = String(card.planSlug || '')
+      const title = String(card.title || '')
+      if (!title) continue
+      if (slug && !titleBySlug.has(slug)) titleBySlug.set(slug, title)
+      if (card.id) titleByCard.set(String(card.id), title)
+    }
     for (const card of cards) {
       for (const binding of Array.isArray(card.bindings) ? card.bindings : []) {
         const id = String(binding.sessionId || '')
@@ -318,13 +376,21 @@ export function createLiveView(options = {}) {
         /* The plan directory this session is bound to; '' renders as the weak
            "no plan" placeholder in the UI. Identical field on both lists. */
         planSlug: String(row.planSlug || ''),
+        /* Bound card first (a binding is exact), then a slug lookup; '' tells the
+           UI to fall back to the slug, which is still better than nothing. */
+        planTitle: (binding ? titleByCard.get(String(binding.cardId)) : '') ||
+          (row.planSlug ? titleBySlug.get(String(row.planSlug)) : '') || '',
+        ask: asks.get(sessionId) || null,
         cardId: binding ? String(binding.cardId) : null,
         bound: Boolean(binding),
         stage: binding ? String(binding.stage) : null,
       }
       ;(state === 'stale' ? stalled : sessions).push(laneRow)
     }
-    const order = (a, b) => (a.staleMin - b.staleMin) || (b.percent - a.percent) || a.sessionId.localeCompare(b.sessionId)
+    /* A waiting session outranks a fresh one: the board exists to show what needs
+       a human. open first, then continued (timed out but still answerable). */
+    const rank = (row) => (row.ask && row.ask.kind === 'open' ? 0 : row.ask ? 1 : 2)
+    const order = (a, b) => (rank(a) - rank(b)) || (a.staleMin - b.staleMin) || (b.percent - a.percent) || a.sessionId.localeCompare(b.sessionId)
     return { sessions: sessions.sort(order), stalled: stalled.sort(order) }
   }
 
@@ -382,6 +448,9 @@ export function createLiveView(options = {}) {
     state,
     setAnchors,
     setCensus,
+    setAsks,
+    askSummary,
+    askCandidates,
     sessionSummary,
     executionLane,
     stageBuckets,

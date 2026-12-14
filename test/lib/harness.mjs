@@ -103,33 +103,61 @@ export async function callRoute(webServer, target, options = {}) {
   return mock.read()
 }
 
-/** Context stub for `apply()`-level tests. */
+/**
+ * Context stub for `apply()`-level tests.
+ *
+ * `options.hostShape` selects the registration surface the mock exposes:
+ * - `'when'` (default): `register(def, options)` — the 0.2.2 line;
+ * - `'registry'`: single-argument `register(def)` plus `include(registry)` —
+ *   the 0.2.3-alpha.3+ line, where the second argument is silently ignored.
+ */
 export function mockHost(options = {}) {
   const registered = []
-  const tools = {
-    registered,
-    register(definition, registrationOptions) {
-      registered.push({ definition, registrationOptions })
+  const shape = options.hostShape === 'registry' ? 'registry' : 'when'
+  const record = (definition, registrationOptions) => {
+    registered.push({ definition, registrationOptions })
+    return () => {
+      const index = registered.findIndex(entry => entry.definition === definition)
+      if (index >= 0) registered.splice(index, 1)
+    }
+  }
+  const tools = { registered }
+  if (shape === 'registry') {
+    // Arity matters: `hostSupportsWhen` reads `register.length`, so the
+    // registry-line mock must declare exactly one parameter like rc.1 does.
+    tools.include = (registry) => {
+      tools.included = registry
       return () => {
-        const index = registered.findIndex(entry => entry.definition === definition)
-        if (index >= 0) registered.splice(index, 1)
+        tools.included = undefined
       }
-    },
+    }
+    tools.register = (definition) => record(definition, undefined)
+  } else {
+    tools.register = (definition, registrationOptions) => record(definition, registrationOptions)
   }
   const webServer = mockWebServer({ origin: options.origin })
   const effects = []
+  const listeners = new Map()
   let anchor = options.anchor ?? null
   const agents = options.agents ?? []
+  /* Optional session and projection services: the ask plane is soft-read. */
+  const projections = options.projections
+  const agentsGet = options.agentsGet
   const ctx = {
     tools,
     webServer,
     get(name) {
-      if (name === 'agents') return { list: () => agents }
+      if (name === 'agents') return { list: () => agents, get: id => (agentsGet ? agentsGet(id) : undefined) }
+      if (name === 'sessionProjections') return projections
       // The anchor service is resolved through `get`, so it can be swapped at
       // runtime — that is exactly the late-load ordering we need to test.
       if (name === 'progressAnchor') return anchor
       if (name === 'webServer') return webServer
       return null
+    },
+    on(event, listener) {
+      listeners.set(event, listener)
+      return () => listeners.delete(event)
     },
     effect(fn) {
       const dispose = fn()
@@ -142,6 +170,11 @@ export function mockHost(options = {}) {
     tools,
     webServer,
     effects,
+    /** Fire a host event at the listeners the plugin registered. */
+    emit(event, payload) {
+      const listener = listeners.get(event)
+      if (typeof listener === 'function') listener(payload)
+    },
     /** Install (or remove, with `null`) the progress-union anchor service. */
     setAnchor(next) {
       anchor = next ?? null

@@ -260,3 +260,26 @@ test('SSE 首帧快照必须带 sessions：否则客户端每次收到帧都会�
     fs.rmSync(dataDir, { recursive: true, force: true })
   }
 })
+
+test('/state 的等待题：无投影服务诚实降级 absent，有投影即读并如实上报来源', async () => {
+  const dataDir = tempDir('utb-ask-')
+  try {
+    const bare = mockHost({ agents: [] })
+    await entry.apply(bare.ctx, { dbPath: path.join(dataDir, 'bare.sqlite'), scanOnOpen: false })
+    const degraded = (await callRoute(bare.webServer, '/union-taskboard/state')).json()
+    assert.equal(degraded.asks.mode, 'absent', '没有会话投影就是 absent，不是假绿')
+    assert.equal(degraded.asks.count, 0)
+    assert.deepEqual(degraded.capability.ask, { ok: false, mode: 'absent', source: 'absent' })
+    bare.disposeAll()
+
+    const wired = mockHost({ agents: [], projections: { snapshot: () => ({ values: {} }) } })
+    await entry.apply(wired.ctx, { dbPath: path.join(dataDir, 'wired.sqlite'), scanOnOpen: false })
+    const body = (await callRoute(wired.webServer, '/union-taskboard/state')).json()
+    assert.equal(body.asks.mode, 'service', '有投影就该真读')
+    assert.equal(body.capability.ask.ok, true)
+    assert.equal(body.capability.ask.source, 'projections', '来源如实上报')
+    wired.disposeAll()
+  } finally {
+    fs.rmSync(dataDir, { recursive: true, force: true })
+  }
+})

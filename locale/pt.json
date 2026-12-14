@@ -81,5 +81,11 @@
   "exec.noPlan": "Nenhum plano vinculado",
   "exec.copyId": "Copiar ID",
   "exec.stalled": "Paradas",
-  "exec.stalledHint": "Estas sessões pararam sem terminar; expanda para ver o último passo"
+  "exec.stalledHint": "Estas sessões pararam sem terminar; expanda para ver o último passo",
+  "exec.ask": "Esperando você",
+  "exec.askCount": "{n} esperando você",
+  "exec.askHint": "A sessão está parada numa pergunta; responder retoma",
+  "card.ask": "Esperando",
+  "card.askHint": "Uma sessão vinculada espera sua resposta",
+  "toast.sessionOpenFallback": "Não foi possível abrir a sessão aqui; sessionId copiado"
 }

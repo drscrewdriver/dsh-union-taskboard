@@ -12,7 +12,7 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 因此不会对它所展示的计划持有写权。板内的 watch 子功能（0.4.0）只同步「已进入执行区
 且已绑定」的会话进度，不挪卡、不回写账本。
 
-## 状态：`0.7.0` — 带排序、列滑轨、锚点按需重探、完成区归档，以及会报出计划名的执行区实时道
+## 状态：`0.7.1-rc.0` — 执行道用计划本名（中文标题）显示、双击打开会话，并在会话等你回答时亮起同源提醒
 
 | 已交付 | 后续版本 |
 | --- | --- |
@@ -23,6 +23,9 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 | 工具 `union_taskboard_list`/`get`/`create`/`update`/`link`/`watch` | — |
 | 客户端：导航行 + 主栏整页（旧宿主退底栏按钮 + 浮层）、计划/会话进度、详情抽屉、SSE 断线退 5s 轮询 | — |
 | 执行区实时道：每行带计划名 chip（`planSlug` 来自锚点）、常显复制完整会话 ID 的按钮；停滞会话收起在独立折叠条里，不跟「在跑」抢位置 | — |
+| 执行道按卡片口径报计划名：优先显示计划卡的标题，slug 只做悬浮提示的第二段（无绑定卡时按 slug 反查） | — |
+| 双击道行在当前窗口打开该会话（`uiWorkspace.openSession` 链；宿主有 `sessions.retain` 时不回退 `sessions.open`）；四道门全缺则复制 sessionId 并说明 | — |
+| 「等你回答」提醒与左栏黄标同源（`userQuestions` 投影）：`open` 脉动、`continued` 静音，等待行置顶，卡片/道头/面板头三处一起计数 | — |
 | 客户端：头部全局排序（编号/更新时间/名称 × 升/降，持久化） | — |
 | 客户端：每列滚动滑轨（拖动或点击跳转，无溢出隐藏） | — |
 | 完成区归档：超过 `archiveAfterDays`（默认 30 天）的卡把计划目录挪到 `<workspace>/.archive/<slug>`，卡折进本列「归档」组 | — |
@@ -48,7 +51,7 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 
 ```console
 npm pack
-dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0.tgz
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.1-rc.0.tgz
 ```
 
 宿主兼容面：`engines.dsh` 为 `>=0.2.0-0 <0.4.0-0`，4 条可选 peer
@@ -100,18 +103,20 @@ GET 路由收到非 GET 返回 `405` 带 `allow`；参数非法 `400`；账本�
 | --- | --- |
 | `node:sqlite` | 插件仍可加载；路由 `503 SQLITE_UNAVAILABLE`、工具同错误码、UI 横幅 |
 | `progressAnchor` 服务与 HTTP 路由 | 能力徽标 `ANCHOR_ABSENT`；计划进度照常显示 |
-| SSE 断开 | 客户端退化 5s 轮询并标注「离线」 |
+| SSE 断线 | 客户端退回 5s 轮询并标记离线 |
+| `sessionProjections`（或它依赖的 `agents` 读法） | `capability.ask.mode = 'absent'`，不画等待徽标、不抛错，道行照常排序 |
+| `uiWorkspace` 等打开通道全缺 | 双击改为复制 sessionId 并 toast 说明，不假装已打开 |
 
 ## 验证
 
 ```console
-npm test           # 行数闸 + 语言包闸 + 54 个测试
+npm test           # 行数闸 + 语言包闸 + 171 个测试
 npm run check:size
 npm run check:locales
 ```
 
-2026-12-08 实测：9 个测试文件、54 个测试全绿 0 失败；最长源文件 413 行
-（`src/ledger.js`，预算 1000 行）；2 个语言包 × 29 键。
+2026-12-14 实测：23 个测试文件、171 个测试全绿 0 失败；最长源文件 999 行
+（`client.js`，预算 1000 行）；10 个语言包 × 89 键。
 
 ## 已知限制
 

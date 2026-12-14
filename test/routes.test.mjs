@@ -25,6 +25,8 @@ async function buildBoard() {
   const live = createLiveView({ db: env.db, configReader })
   const hub = createStreamHub({ getSnapshot: () => live.state({ includeEvents: false }), throttleMs: 100, maxClients: 1 })
   const lastScan = { value: null }
+  /* /state 组装前会刷新一次等待题：测试用可变队列驱动，不碰宿主投影。 */
+  const askRows = { value: [] }
   const services = {
     db: () => env.db,
     live: () => live,
@@ -52,6 +54,10 @@ async function buildBoard() {
       if (!result.ok) return { ok: false, error: { code: result.reason, message: result.reason } }
       return { ok: true, task: getTask(env.db, id) }
     },
+    ask: () => {
+      live.setAsks(askRows.value, { mode: 'service', source: 'projections' })
+      return { ok: true, mode: 'service', source: 'projections', rows: askRows.value }
+    },
     lastArchive: () => null,
     localeDir: fileURLToPath(new URL('../locale/', import.meta.url)),
   }
@@ -62,6 +68,7 @@ async function buildBoard() {
     workspace,
     live,
     hub,
+    setAsks: (rows) => { askRows.value = rows },
     webServer,
     dispose,
     cleanup() {
@@ -345,6 +352,27 @@ test('POST /archive op=restore：未归档的卡 400 NOT_ARCHIVED；不存在的
     const missing = await callRoute(board.webServer, '/union-taskboard/archive', { method: 'POST', body: { op: 'restore', id: 'utk_missing' } })
     assert.equal(missing.status, 404)
     assert.equal(missing.json().error.code, 'NOT_FOUND')
+  } finally {
+    board.cleanup()
+  }
+})
+
+test('/state 组装前刷新等待题：asks 与会话行同源，清空即归零', async () => {
+  const board = await buildBoard()
+  try {
+    board.setAsks([{ sessionId: 'sess-wait', kind: 'open', count: 2, question: '选哪个？', callId: 'c1' }])
+    const response = await callRoute(board.webServer, '/union-taskboard/state')
+    assert.equal(response.status, 200)
+    const body = response.json()
+    assert.equal(body.asks.mode, 'service')
+    assert.equal(body.asks.count, 1)
+    assert.equal(body.asks.questions, 2)
+    assert.deepEqual(body.asks.sessions.map(row => row.sessionId), ['sess-wait'])
+    assert.equal(body.asks.sessions[0].question, '选哪个？')
+
+    board.setAsks([])
+    const cleared = (await callRoute(board.webServer, '/union-taskboard/state')).json()
+    assert.equal(cleared.asks.count, 0, '/state 每一次都要按当前读数下发，不许留上一次的')
   } finally {
     board.cleanup()
   }

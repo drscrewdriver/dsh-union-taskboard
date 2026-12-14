@@ -81,5 +81,11 @@
   "exec.noPlan": "Aucun plan lié",
   "exec.copyId": "Copier l'ID",
   "exec.stalled": "En panne",
-  "exec.stalledHint": "Ces sessions se sont arrêtées sans finir ; dépliez pour voir la dernière étape"
+  "exec.stalledHint": "Ces sessions se sont arrêtées sans finir ; dépliez pour voir la dernière étape",
+  "exec.ask": "En attente de vous",
+  "exec.askCount": "{n} en attente",
+  "exec.askHint": "La session attend une réponse ; répondre la relance",
+  "card.ask": "En attente",
+  "card.askHint": "Une session liée attend votre réponse",
+  "toast.sessionOpenFallback": "Impossible d'ouvrir la session ici ; sessionId copié"
 }

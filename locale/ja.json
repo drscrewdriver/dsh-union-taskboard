@@ -81,5 +81,11 @@
   "exec.noPlan": "プラン未紐付け",
   "exec.copyId": "ID をコピー",
   "exec.stalled": "停滞",
-  "exec.stalledHint": "完了せずに止まったセッションです。展開すると最後のステップが見えます"
+  "exec.stalledHint": "完了せずに止まったセッションです。展開すると最後のステップが見えます",
+  "exec.ask": "回答待ち",
+  "exec.askCount": "{n} 件が回答待ち",
+  "exec.askHint": "このセッションは質問で停止中。回答すると再開します",
+  "card.ask": "回答待ち",
+  "card.askHint": "紐づいたセッションが回答を待っています",
+  "toast.sessionOpenFallback": "この画面でセッションを開けません。sessionId をコピーしました"
 }

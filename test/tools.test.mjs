@@ -10,7 +10,7 @@ const entry = await import('../index.js')
 async function buildHost(config = {}) {
   const dataDir = tempDir('utb-tools-data-')
   const workspace = tempDir('utb-tools-ws-')
-  const host = mockHost({ agents: [{ session: { header: { cwd: workspace } } }] })
+  const host = mockHost({ agents: [{ session: { header: { cwd: workspace } } }], hostShape: config.hostShape })
   await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: false, ...config })
   return {
     host,
@@ -109,6 +109,53 @@ test('link 工具绑定/解绑会话；watch 工具超时即返回且只读', as
     assert.equal(tick.ok, true)
     assert.equal(tick.timedOut, true)
     assert.ok(Array.isArray(tick.events))
+  } finally {
+    built.cleanup()
+  }
+})
+
+// --- registry 形状（0.2.3-alpha.3+：单参 register + include） -----------------
+// 反向验证：把 createToolSink 的 registry 分支删掉 → 下面两条必红
+// （工具会退回 legacy 全量可见，include 也不会被调用）。
+
+test('registry 形状：6 个工具只进注册表，include 已接、宿主未被直接注册', async () => {
+  const built = await buildHost({ hostShape: 'registry' })
+  try {
+    assert.equal(built.host.tools.registered.length, 0, 'registry 路不得直接向宿主注册')
+    assert.ok(built.host.tools.included !== undefined, 'bind() 必须把注册表接进宿主作用域')
+    assert.equal(built.host.tools.included.getAll().length, 6)
+  } finally {
+    built.cleanup()
+  }
+})
+
+test('registry 形状：子代理经 agent/created 只收窄到 list/get', async () => {
+  const built = await buildHost({ hostShape: 'registry' })
+  try {
+    const subagent = { session: { header: { origin: 'subagent' } } }
+    built.host.emit('agent/created', { agent: subagent })
+    const visible = built.host.tools.included.getAll(subagent).map(tool => tool.name).sort()
+    assert.deepEqual(visible, [publicToolName('get'), publicToolName('list')].sort())
+
+    const main = { session: { header: { origin: 'user' } } }
+    built.host.emit('agent/created', { agent: main })
+    assert.equal(built.host.tools.included.getAll(main).length, 6)
+  } finally {
+    built.cleanup()
+  }
+})
+
+test('registry 形状：set() 抛错时该 agent 保持全量可见（fail-open），不抛回宿主', async () => {
+  const built = await buildHost({ hostShape: 'registry' })
+  try {
+    // visibleNames() 读 header 时抛错 → 判定不出就该 fail-open 成全量，而不是收窄成空。
+    const hostile = { get session() { throw new Error('boom') } }
+    assert.doesNotThrow(() => built.host.emit('agent/created', { agent: hostile }))
+    assert.equal(
+      built.host.tools.included.getAll(hostile).length,
+      6,
+      'fail-open 必须是全量 6 个，不是 0 个（收窄失败不能变成"一个工具都没有"）',
+    )
   } finally {
     built.cleanup()
   }

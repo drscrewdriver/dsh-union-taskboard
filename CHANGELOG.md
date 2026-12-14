@@ -1,3 +1,81 @@
+## 0.7.1-rc.0 (2026-12-14)
+
+Two readability upgrades for the execution lane. Both only read planes the host
+already exposes; neither touches the ledger, the schema or the card semantics.
+
+### Added
+
+- **The lane names the plan in its own language.** A session row shows the title
+  of the card it is bound to (the same Chinese title the plan zone renders). With
+  no binding it falls back to a slug → card-title index, and only then to the raw
+  slug. The slug is demoted to the second half of the tooltip. `laneRow.planTitle`
+  is additive: the card zone is untouched, and the row contract stays identical on
+  the running and the stalled list.
+- **Double click opens the session.** The lane row uses the chain already proven on
+  this host (`uiWorkspace.openSession`). When the host exposes `sessions.retain`
+  the plugin refuses to fall back to `sessions.open`, because that no longer writes
+  the main view — clicking would look like a no-op. With every door missing it
+  copies the session id and toasts, so the click is never silent.
+- **Waiting-on-you alert, from the sidebar's own source.** The plugin reads the
+  `userQuestions` session projection and grades it: `state === 'open'` pulses,
+  `'continued'` (timed out but still answerable) stays quiet, `settled` is ignored.
+  Waiting rows move to the top of the lane (open group, then continued, then the
+  existing stale/percent order), and the row, the card, the lane head and the panel
+  head all show how many sessions are waiting.
+- `src/asks.js`: candidates are exactly the sessions the board already renders
+  (a few dozen, never the full session list), each session's reading is cached for
+  1.5 s, a single broken session only drops its own row, and `capability.ask`
+  reports `service` / `absent` / `error` plus the real `source` instead of writing
+  "not tried" as "absent".
+
+### Tests
+
+- 171/171 green (new `test/asks.test.mjs` with 4 cases, plus 15 in
+  live/client/routes/apply), `client.js` 999 lines against the 1000-line gate,
+  10 locales × 89 keys.
+- Every new behaviour has an assertion that fails when reverted: the lane-title
+  fallback order, the `retain` no-fallback rule, open-vs-continued pulsing, the
+  top-of-lane ordering, and the honest `absent` degradation.
+
+## Unreleased — 0.3 线运行期门控改造（收窄失效修复）
+
+**The bug.** From 0.2.3-alpha.3 the host registration surface is
+`register(tool)` (one argument) plus `include(registry)`, and per-agent
+narrowing moved to `AgentToolRegistry.set(agent, names)`. Every one of the six
+registrations here passed `{ when }` as a second argument. On the rc.1 surface
+that argument is **silently dropped** — no error, no warning — so the tools
+registered for every agent and the subagent restriction (`list`/`get` only)
+stopped existing. A read-only policy that reports success while doing nothing is
+worse than one that fails.
+
+**The fix.**
+
+- `hostSupportsWhen()` / `hostScopedRegistries()`: two pure probes at the top of
+  `src/tools.js`. They are mutually exclusive by tag (`when` line: two-argument
+  `register` or a `resolve`; registry line: `include` present).
+- `createToolSink()`: one dispatcher for the six call sites — `when` keeps the
+  per-step predicate, `registry` registers into a local `AgentToolRegistry`
+  twin, includes it once, and narrows per agent on `agent/created`, `legacy`
+  (neither surface) keeps the pre-0.2.2 status quo of a plain single-argument
+  registration.
+- The narrowing reuses the existing facts — `subagentAllows()` via
+  `visibleNames()` — rather than restating the policy in a second place.
+- `set()` throwing marks that agent fully visible and warns once (fail open):
+  the exception must never escape into the host's assembly.
+- `agent/created` is subscribed with the listener-slot-is-a-function probe order
+  this repo already uses; on 0.2.x an object in that slot is wrapped in a Proxy
+  without throwing and only explodes later, inside `Reflect.apply`.
+
+**Verification.**
+
+- `node --test test/tools.test.mjs` → 8/8 pass. The three existing
+  `registrationOptions.when` assertions are untouched.
+- Force `canRegistry` to `false` → the three new registry-line tests go red
+  (the tools fall back to legacy full visibility, which is the bug); restore →
+  green.
+- `npm test` → exit 0: file-size, locales and surface-class gates plus
+  159/159 tests.
+
 ## 0.7.0 (2026-12-14)
 
 ### The board learns five zones, archiving, and a live execution lane

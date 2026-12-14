@@ -160,6 +160,11 @@ export function registerRoutes(options = {}) {
           }
         }
       }
+      if (services.ask) {
+        /* Read the pending-question plane first, so `cards[].ask`,
+           `execution.sessions[].ask` and `asks` describe the same instant. */
+        try { services.ask() } catch { /* a read failure must not fail /state */ }
+      }
       const payload = live.state({ cursor: cursor.value, limit: limit.value, capability: services.capability ? services.capability() : null })
       sendJson(res, 200, {
         ...payload,

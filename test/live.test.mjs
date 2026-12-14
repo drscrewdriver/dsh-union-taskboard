@@ -300,3 +300,70 @@ test('搁置区归位：关联会话在跑的搁置卡只出现在执行区，�
     env.cleanup()
   }
 })
+
+test('执行道标题：绑定卡标题优先，slug 反查兜底，都没有给空串', async () => {
+  const env = await openTestDb()
+  try {
+    const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
+    const bound = createTask(env.db, { title: '中文计划标题', stage: 'execution', planSlug: 'en-slug', actor: 'user' })
+    assert.equal(bound.ok, true, JSON.stringify(bound.error))
+    addBinding(env.db, { taskId: bound.task.id, sessionId: 'sess-bound', actor: 'user' })
+    const slugOnly = createTask(env.db, { title: '按 slug 命中的标题', stage: 'plan', planSlug: 'slug-only', actor: 'user' })
+    assert.equal(slugOnly.ok, true, JSON.stringify(slugOnly.error))
+
+    live.setCensus([
+      { sessionId: 'sess-bound', percent: 40, done: 4, total: 10, staleMin: 0, planSlug: 'en-slug' },
+      { sessionId: 'sess-slug', percent: 20, done: 2, total: 10, staleMin: 0, planSlug: 'slug-only' },
+      { sessionId: 'sess-noplan', percent: 10, done: 1, total: 10, staleMin: 0, planSlug: '' },
+    ])
+    const rowOf = (id) => live.executionLane().sessions.find(row => row.sessionId === id) || {}
+    assert.equal(rowOf('sess-bound').planTitle, '中文计划标题', '绑定卡的中文标题直接上道行')
+    assert.equal(rowOf('sess-slug').planTitle, '按 slug 命中的标题', '没绑定就按 slug 反查计划卡标题')
+    assert.equal(rowOf('sess-noplan').planTitle, '', '两者都没有给空串，前端才好回退 slug')
+    assert.equal(rowOf('sess-bound').planSlug, 'en-slug', 'slug 仍在，降级为悬浮提示的来源')
+  } finally {
+    env.cleanup()
+  }
+})
+
+test('ask：道行带等待字段、等待行置顶、卡片同源、/state 汇总，清空即归零', async () => {
+  const env = await openTestDb()
+  try {
+    const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
+    const waiting = createTask(env.db, { title: '等待卡', stage: 'execution', actor: 'user' })
+    assert.equal(waiting.ok, true, JSON.stringify(waiting.error))
+    addBinding(env.db, { taskId: waiting.task.id, sessionId: 'sess-wait', actor: 'user' })
+    const busy = createTask(env.db, { title: '在跑的卡', stage: 'execution', actor: 'user' })
+    addBinding(env.db, { taskId: busy.task.id, sessionId: 'sess-fresh', actor: 'user' })
+
+    live.setCensus([
+      { sessionId: 'sess-wait', percent: 10, done: 1, total: 10, staleMin: 0 },
+      { sessionId: 'sess-fresh', percent: 90, done: 9, total: 10, staleMin: 0 },
+    ])
+    live.setAsks([{ sessionId: 'sess-wait', kind: 'open', count: 2, question: '选哪个？', callId: 'c1' }], { mode: 'service', source: 'projections' })
+
+    const lane = live.executionLane()
+    assert.equal(lane.sessions[0].sessionId, 'sess-wait', '等待中的行必须置顶，即使它进度最低')
+    assert.equal(lane.sessions[0].ask.kind, 'open')
+    assert.equal(lane.sessions[0].ask.question, '选哪个？')
+    assert.equal(lane.sessions.every(row => 'ask' in row), true, '两条道每行都带 ask 字段（无等待为 null）')
+
+    const state = live.state({ includeEvents: false })
+    assert.equal(state.asks.mode, 'service')
+    assert.equal(state.asks.source, 'projections')
+    assert.equal(state.asks.count, 1, '等待中的会话数')
+    assert.equal(state.asks.questions, 2, '等待中的问题数')
+    assert.deepEqual(state.asks.sessions.map(row => row.sessionId), ['sess-wait'])
+    const cardOf = (id) => state.tasks.find(task => task.id === id)
+    assert.equal(cardOf(waiting.task.id).ask.question, '选哪个？', '卡片与道行同源')
+    assert.equal(cardOf(busy.task.id).ask, null, '没有等待会话的卡不得有徽标')
+
+    live.setAsks([])
+    const cleared = live.state({ includeEvents: false })
+    assert.equal(cleared.asks.count, 0)
+    assert.equal(cleared.tasks.every(task => task.ask === null), true, '清空要能真的清空')
+    assert.equal(live.executionLane().sessions.every(row => row.ask === null), true)
+  } finally {
+    env.cleanup()
+  }
+})

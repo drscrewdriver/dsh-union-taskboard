@@ -22,6 +22,172 @@ export function subagentAllows(suffix) {
 }
 
 /**
+ * Host shape probe: does `tools.register(def, {when})` take a second argument?
+ * @param tools - host tools service
+ * @returns true on the 0.2.2 line
+ */
+export function hostSupportsWhen(tools) {
+  if (!tools || typeof tools.register !== 'function') return false
+  if (typeof tools.resolve === 'function') return true
+  return tools.register.length >= 2
+}
+
+/**
+ * Host shape probe: does `tools.include(registry)` exist (0.2.3-alpha.3+)?
+ *
+ * Mutually exclusive with {@link hostSupportsWhen} by tag: the rc.1 `register`
+ * takes one argument and the second-argument options are silently ignored, so
+ * a `when` written for the old line would register the tool for every agent.
+ * @param tools - host tools service
+ * @returns true on the registry line
+ */
+export function hostScopedRegistries(tools) {
+  if (!tools || typeof tools.register !== 'function') return false
+  return typeof tools.include === 'function'
+}
+
+/** Tool names one agent may see, derived from the same facts as {@link toolWhen}. */
+export function visibleNames(agent) {
+  let origin
+  try {
+    origin = agent && agent.session && agent.session.header ? agent.session.header.origin : undefined
+  } catch {
+    origin = undefined
+  }
+  if (origin === 'subagent') return TOOL_SUFFIXES.filter(subagentAllows).map(publicToolName)
+  return TOOL_SUFFIXES.map(publicToolName)
+}
+
+/**
+ * Minimal `AgentToolRegistry` twin: `set(agent, names)` accepts only registered
+ * names (same message as the host), `get/getAll` narrow per agent, and an
+ * unscoped read lists everything so `include()` can publish the catalog.
+ * @returns registry usable as the argument of `tools.include()`
+ */
+export function createLocalRegistry() {
+  const entries = []
+  const byName = new Map()
+  const added = new WeakMap()
+  const nameOf = (tool) => String(tool && tool.name !== undefined ? tool.name : '')
+  return {
+    register(tool) {
+      const name = nameOf(tool)
+      if (name === '') throw new Error('tool without a name cannot be registered')
+      if (byName.has(name)) throw new Error(`tool "${name}" is already registered`)
+      entries.push(tool)
+      byName.set(name, tool)
+      return () => {
+        const index = entries.indexOf(tool)
+        if (index >= 0) entries.splice(index, 1)
+        byName.delete(name)
+      }
+    },
+    get(name, scope) {
+      if (scope !== undefined && scope !== null
+        && (typeof scope === 'object' || typeof scope === 'function')
+        && !(added.get(scope) || new Set()).has(name)) return undefined
+      return byName.get(name)
+    },
+    getAll(scope) {
+      if (scope === undefined || scope === null) return entries.slice()
+      const names = (typeof scope === 'object' || typeof scope === 'function') ? added.get(scope) : undefined
+      return names === undefined ? [] : entries.filter((tool) => names.has(String(tool.name)))
+    },
+    set(agent, names) {
+      if (agent === null || (typeof agent !== 'object' && typeof agent !== 'function')) {
+        throw new Error('cannot add tools to a non-object agent')
+      }
+      const unknown = names.filter((name) => !byName.has(name))
+      if (unknown.length > 0) {
+        throw new Error(`cannot add unregistered tool${unknown.length > 1 ? 's' : ''} ${unknown.map((name) => `"${name}"`).join(', ')} to an Agent`)
+      }
+      added.set(agent, new Set(names))
+    },
+  }
+}
+
+/**
+ * Subscribe to `agent/created` with the probe order this repo already trusts:
+ * the 3-argument `(event, listener, options)` form first — the listener slot
+ * must really be a function, because on 0.2.x an object there is wrapped in a
+ * Proxy without throwing and only explodes later inside `Reflect.apply`.
+ * @param ctx - host context
+ * @param handler - listener
+ * @returns unsubscribe
+ */
+function subscribeAgentCreated(ctx, handler) {
+  const on = ctx && ctx.on
+  if (typeof on !== 'function') return () => {}
+  const attempts = [
+    () => on.call(ctx, 'agent/created', handler, {}),
+    () => on.call(ctx, 'agent/created', handler),
+  ]
+  for (const attempt of attempts) {
+    try {
+      const off = attempt()
+      return typeof off === 'function' ? off : () => {}
+    } catch {
+      // try the next overload
+    }
+  }
+  return () => {}
+}
+
+/**
+ * Build the registration sink for one host shape.
+ *
+ * A `when` line keeps the per-step predicate; the registry line registers into
+ * a local `AgentToolRegistry`, includes it once, and narrows per agent on
+ * `agent/created`. A host with neither is `legacy`: it gets a plain single
+ * argument registration and no narrowing (the pre-0.2.2 status quo).
+ * @param ctx - host context (`effect`, `on`); may be undefined in unit tests
+ * @param tools - host tools service
+ * @param log - `(level, ...args)` logger
+ * @returns `{ mode, register(def, when), bind(), sync(agent, names) }`
+ */
+export function createToolSink(ctx, tools, log = () => {}) {
+  const canWhen = hostSupportsWhen(tools)
+  const canRegistry = hostScopedRegistries(tools)
+  const call = (def, options) => tools.register(def, options)
+  if (canWhen) {
+    return { mode: 'when', register: (def, when) => call(def, when ? { when } : undefined), bind: () => {}, sync: () => {} }
+  }
+  if (!canRegistry) {
+    return { mode: 'legacy', register: (def) => call(def, undefined), bind: () => {}, sync: () => {} }
+  }
+  const registry = createLocalRegistry()
+  const full = new WeakSet()
+  const setOne = (agent, names) => {
+    if (agent === null || typeof agent !== 'object') return
+    if (full.has(agent)) return
+    try {
+      registry.set(agent, names)
+    } catch (error) {
+      full.add(agent)
+      log('warn', '工具注册表拒绝了某个 agent 的工具集，该 agent 保持全量可见（fail-open）', error)
+    }
+  }
+  return {
+    mode: 'registry',
+    register: (def) => registry.register(def),
+    bind() {
+      const include = tools.include
+      if (typeof include === 'function') {
+        const dispose = include.call(tools, registry)
+        if (ctx && typeof ctx.effect === 'function') ctx.effect(() => dispose)
+      }
+      const off = subscribeAgentCreated(ctx, (payload) => {
+        const agent = payload && payload.agent
+        if (agent !== undefined) setOne(agent, visibleNames(agent))
+      })
+      if (ctx && typeof ctx.effect === 'function') ctx.effect(() => off)
+    },
+    sync: (agent, names) => setOne(agent, names),
+  }
+}
+
+
+/**
  * Build the step-time availability predicate for one tool. Fail-open by design:
  * a predicate exception must never hide the tool, because a hidden tool looks
  * like a missing feature to the model.
@@ -82,16 +248,18 @@ function renderText(_args, value) {
 
 /**
  * Register the model-facing tools.
- * @param options - `{tools, services}` where `services` exposes `db()`, `live()`
+ * @param options - `{tools, services, ctx, log}` where `services` exposes `db()`, `live()`
  * @returns dispose function
  */
 export function registerTools(options = {}) {
   const tools = options.tools
   const services = options.services || {}
+  const log = typeof options.log === 'function' ? options.log : () => {}
   if (!tools || typeof tools.register !== 'function') return () => {}
   const disposers = []
+  const sink = createToolSink(options.ctx, tools, log)
 
-  disposers.push(tools.register({
+  disposers.push(sink.register({
     name: publicToolName('list'),
     description: '列出大任务板的卡（按区过滤）。卡上有计划进度（tasks.md 勾选 x/y）与会话子进度；本插件只监看不派发。',
     parameters: {
@@ -127,9 +295,9 @@ export function registerTools(options = {}) {
         truncated: cards.length > limit,
       }
     },
-  }, { when: toolWhen('list') }))
+  }, toolWhen('list')))
 
-  disposers.push(tools.register({
+  disposers.push(sink.register({
     name: publicToolName('get'),
     description: '读一张大任务卡：目标/需求/验收、计划进度、绑定的会话与最近事件。',
     parameters: {
@@ -164,9 +332,9 @@ export function registerTools(options = {}) {
         },
       }
     },
-  }, { when: toolWhen('get') }))
+  }, toolWhen('get')))
 
-  disposers.push(tools.register({
+  disposers.push(sink.register({
     name: publicToolName('create'),
     description: '在大任务板建卡（总是落在概念区，来源=手工）。计划卡由扫描 .agents/plans 自动建，不用这个工具。',
     parameters: {
@@ -193,9 +361,9 @@ export function registerTools(options = {}) {
       if (services.notifyWrite) services.notifyWrite('create')
       return { ok: true, task: compactCard(serializeTask(findTaskRow(db, result.task.id))), cursor: result.cursor }
     },
-  }, { when: toolWhen('create') }))
+  }, toolWhen('create')))
 
-  disposers.push(tools.register({
+  disposers.push(sink.register({
     name: publicToolName('update'),
     description: '改卡字段或推进分区。推进要过五区硬门槛，被拒时返回 missing[] 并保持卡不动；手工卡的 done 只能由人确认。',
     parameters: {
@@ -258,9 +426,9 @@ export function registerTools(options = {}) {
       if (services.notifyWrite) services.notifyWrite('update')
       return { ok: true, task: compactCard(serializeTask(findTaskRow(db, row.id))), changed: patched.changed, cursor: patched.cursor }
     },
-  }, { when: toolWhen('update') }))
+  }, toolWhen('update')))
 
-  disposers.push(tools.register({
+  disposers.push(sink.register({
     name: publicToolName('link'),
     description: '把会话绑定到卡（或解绑）。执行区门槛要求至少一条绑定且有 progress-union 活动。',
     parameters: {
@@ -293,9 +461,9 @@ export function registerTools(options = {}) {
       const task = cardWithBindings(db, args.id)
       return { ok: true, binding: result.binding ?? null, existed: result.existed === true, removed: result.removed === true, bindings: task ? task.bindings : [], cursor: result.cursor }
     },
-  }, { when: toolWhen('link') }))
+  }, toolWhen('link')))
 
-  disposers.push(tools.register({
+  disposers.push(sink.register({
     name: publicToolName('watch'),
     description: '只读长轮询：等到 cursor 之后有新事件或超时（上限 25s）就返回。本插件不是 watcher，不派发任何动作。',
     parameters: {
@@ -334,7 +502,14 @@ export function registerTools(options = {}) {
         await waitFor(since, remaining)
       }
     },
-  }, { when: toolWhen('watch') }))
+  }, toolWhen('watch')))
+
+  // Registry line: publish the catalog and narrow per agent on `agent/created`.
+  try {
+    sink.bind()
+  } catch (error) {
+    log('warn', '工具注册表接入失败（工具已注册但收窄可能失效）', error)
+  }
 
   return () => {
     const pending = disposers.splice(0, disposers.length)

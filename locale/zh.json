@@ -81,5 +81,11 @@
   "exec.noPlan": "未绑定计划",
   "exec.copyId": "复制 ID",
   "exec.stalled": "停滞",
-  "exec.stalledHint": "这些会话已停止推进但没跑完，点开查看最后一步"
+  "exec.stalledHint": "这些会话已停止推进但没跑完，点开查看最后一步",
+  "exec.ask": "等你回答",
+  "exec.askCount": "{n} 个在等你回答",
+  "exec.askHint": "该会话挂在 ask_user_question 上，回答后才会继续",
+  "card.ask": "等你回答",
+  "card.askHint": "有绑定会话正在等你回答",
+  "toast.sessionOpenFallback": "无法在当前窗口打开会话，已复制 sessionId"
 }

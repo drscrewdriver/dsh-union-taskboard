@@ -81,5 +81,11 @@
   "exec.noPlan": "Sin plan vinculado",
   "exec.copyId": "Copiar ID",
   "exec.stalled": "Estancadas",
-  "exec.stalledHint": "Estas sesiones se detuvieron sin terminar; expande para ver el último paso"
+  "exec.stalledHint": "Estas sesiones se detuvieron sin terminar; expande para ver el último paso",
+  "exec.ask": "Esperando tu respuesta",
+  "exec.askCount": "{n} esperando respuesta",
+  "exec.askHint": "La sesión está bloqueada en una pregunta; responderla la reanuda",
+  "card.ask": "Esperando",
+  "card.askHint": "Una sesión vinculada espera tu respuesta",
+  "toast.sessionOpenFallback": "No se pudo abrir la sesión aquí; sessionId copiado"
 }
