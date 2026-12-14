@@ -1,4 +1,4 @@
-## 0.12.0 (unreleased)
+## 0.12.0 (2026-12-14)
 
 ### The realtime and route faces move to TypeScript
 
