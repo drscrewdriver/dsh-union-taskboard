@@ -1,3 +1,16 @@
+## 0.10.0 (unreleased)
+
+### The ledger and write faces move to TypeScript
+
+The 0.10.0 line types the five-zone gate table and the ledger/write layer without changing behaviour.
+
+- **`0.10.0-rc.1` — zones.** `src/zones.ts` names the gate result shape (`GateResult`, `MissingItem`),
+  the card projection every gate reads (`GateTask`), the plan-cache slice (`PlanCacheLike`),
+  the binding/anchor context (`GateContext`) and the relaxed-done options. The five-zone
+  transition table, the parked side branch, the 85%/90% thresholds and every rejection message
+  are byte-for-byte unchanged: a 565-case differential against the pre-migration module reports
+  0 mismatches.
+
 ## 0.9.0 (2026-12-14)
 
 ### The infrastructure layer moves to TypeScript
