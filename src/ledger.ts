@@ -1,21 +1,56 @@
 import { randomUUID } from 'node:crypto'
 import { EVENT_KINDS, SOURCES, STAGES } from './schema.js'
+import type { Stage, Source } from './schema.js'
+import type { SqliteDatabase } from './db.js'
 
 /** Event kinds, re-exported so callers never hand-write a string. */
-export const EVENT = Object.freeze(Object.fromEntries(EVENT_KINDS.map(kind => [kind.toUpperCase().replace(/[^A-Z]+/g, '_'), kind])))
+export const EVENT: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(EVENT_KINDS.map(kind => [kind.toUpperCase().replace(/[^A-Z]+/g, '_'), kind])),
+)
 
 /** Readable card id derived from `seq`: `UT-1`, `UT-2`, … */
-export function taskCode(seq) {
+export function taskCode(seq: unknown): string {
   return `UT-${Number(seq)}`
 }
 
-function str(value, fallback = '') {
+function str(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : value === undefined || value === null ? fallback : String(value)
 }
 
-function nowMs(value) {
+function nowMs(value: unknown): number {
   const n = Number(value)
   return Number.isFinite(n) ? n : Date.now()
+}
+
+/** The shape `node:sqlite` returns from `run()`; declared locally to stay decoupled. */
+interface RunInfo {
+  changes?: number | bigint
+  lastInsertRowid?: number | bigint
+}
+
+/** `EventRow` as it is stored; `payload` is a JSON string in the row and an object after read. */
+export interface EventInput {
+  taskId?: unknown
+  kind?: unknown
+  actor?: unknown
+  payload?: unknown
+  at?: unknown
+}
+
+/** One parsed audit row, oldest first. */
+export interface EventRow {
+  cursor: number
+  taskId: unknown
+  kind: unknown
+  actor: unknown
+  payload: unknown
+  at: number
+}
+
+/** `readEvents` paging input. */
+export interface ReadEventsInput {
+  since?: unknown
+  limit?: unknown
 }
 
 /**
@@ -24,7 +59,7 @@ function nowMs(value) {
  * @param fn - synchronous work to run inside the transaction
  * @returns whatever `fn` returns
  */
-export function withTransaction(db, fn) {
+export function withTransaction<T>(db: SqliteDatabase, fn: () => T): T {
   db.exec('BEGIN IMMEDIATE')
   try {
     const out = fn()
@@ -39,20 +74,23 @@ export function withTransaction(db, fn) {
 /**
  * Append one audit event and return its cursor. Callers append exactly once per
  * write operation; the cursor is the only change-notification source.
+ *
+ * Invariant: the returned cursor is strictly greater than every cursor returned
+ * before it (SQLite `INTEGER PRIMARY KEY AUTOINCREMENT`, never reused).
  * @param db - open DatabaseSync
  * @param input - `{taskId?, kind, actor?, payload?, at?}`
  * @returns the new cursor
  */
-export function appendEvent(db, input = {}) {
+export function appendEvent(db: SqliteDatabase, input: EventInput = {}): number {
   const kind = str(input.kind).trim()
   if (!kind) throw Object.assign(new Error('appendEvent 需要 kind'), { code: 'INVALID_EVENT' })
   if (!EVENT_KINDS.includes(kind)) throw Object.assign(new Error(`未知事件类型 ${kind}`), { code: 'INVALID_EVENT' })
   const info = db.prepare('INSERT INTO event (task_id, kind, actor, payload, at) VALUES (?, ?, ?, ?, ?)')
-    .run(str(input.taskId), kind, str(input.actor), JSON.stringify(input.payload ?? {}), nowMs(input.at))
+    .run(str(input.taskId), kind, str(input.actor), JSON.stringify(input.payload ?? {}), nowMs(input.at)) as RunInfo
   return Number(info.lastInsertRowid)
 }
 
-function serializable(value) {
+function serializable(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value ?? {}))
 }
 
@@ -62,7 +100,7 @@ function serializable(value) {
  * @param input - `{since?, limit?}`
  * @returns event rows with parsed payloads
  */
-export function readEvents(db, input = {}) {
+export function readEvents(db: SqliteDatabase, input: ReadEventsInput = {}): EventRow[] {
   const since = Math.max(0, Number(input.since) || 0)
   const limit = Math.min(500, Math.max(1, Number(input.limit) || 200))
   const rows = db.prepare('SELECT cursor, task_id, kind, actor, payload, at FROM event WHERE cursor > ? ORDER BY cursor ASC LIMIT ?')
@@ -77,18 +115,22 @@ export function readEvents(db, input = {}) {
   }))
 }
 
-function safeJson(text) {
-  try { return JSON.parse(text || '{}') } catch { return {} }
+function safeJson(text: unknown): unknown {
+  try { return JSON.parse(String(text || '{}')) } catch { return {} }
 }
 
-/** Highest event cursor (0 for an empty log). */
-export function maxCursor(db) {
+/**
+ * Highest event cursor (0 for an empty log). Monotone: a call can never return
+ * less than a previous call on the same connection, because `cursor` is
+ * AUTOINCREMENT and rows are never deleted.
+ */
+export function maxCursor(db: SqliteDatabase): number {
   const row = db.prepare('SELECT COALESCE(MAX(cursor), 0) AS cursor FROM event').get()
   return row ? Number(row.cursor) : 0
 }
 
 /** Turn a `big_task` row into the public card projection. */
-export function serializeTask(row) {
+export function serializeTask(row: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
   if (!row) return null
   return {
     id: row.id,
@@ -120,7 +162,7 @@ export function serializeTask(row) {
  * @param ref - internal id or `UT-<seq>`
  * @returns the raw row or null
  */
-export function findTaskRow(db, ref) {
+export function findTaskRow(db: SqliteDatabase, ref: unknown): Record<string, unknown> | null {
   const raw = str(ref).trim()
   if (!raw) return null
   const code = /^UT-(\d+)$/i.exec(raw)
@@ -133,7 +175,7 @@ export function findTaskRow(db, ref) {
 }
 
 /** Public projection for one card reference. */
-export function getTask(db, ref) {
+export function getTask(db: SqliteDatabase, ref: unknown): Record<string, unknown> | null {
   return serializeTask(findTaskRow(db, ref))
 }
 
@@ -143,11 +185,11 @@ export function getTask(db, ref) {
  * @param input - title plus optional objective/requirements/acceptance/stage/source/plan fields
  * @returns `{ok, task, cursor}` or `{ok:false, error}`
  */
-export function createTask(db, input = {}) {
+export function createTask(db: SqliteDatabase, input: Record<string, unknown> = {}): Record<string, unknown> {
   const title = str(input.title).trim()
   if (!title) return { ok: false, error: { code: 'INVALID_TITLE', message: 'title 不能为空' } }
-  const stage = STAGES.includes(input.stage) ? input.stage : 'requirements'
-  const source = SOURCES.includes(input.source) ? input.source : 'manual'
+  const stage: Stage = STAGES.includes(input.stage as Stage) ? (input.stage as Stage) : 'requirements'
+  const source: Source = SOURCES.includes(input.source as Source) ? (input.source as Source) : 'manual'
   const id = `utk_${randomUUID()}`
   const at = nowMs(input.at)
   try {
@@ -162,7 +204,7 @@ export function createTask(db, input = {}) {
       return { ok: true, task: serializeTask(findTaskRow(db, id)), cursor }
     })
   } catch (error) {
-    const message = String(error && error.message)
+    const message = String(error && (error as Error).message)
     if (message.includes('UNIQUE constraint failed: big_task.plan_root')) {
       return { ok: false, error: { code: 'DUPLICATE_PLAN', message: '该计划目录已经建过卡' } }
     }
@@ -170,7 +212,7 @@ export function createTask(db, input = {}) {
   }
 }
 
-const PATCH_COLUMNS = [
+const PATCH_COLUMNS: ReadonlyArray<readonly [string, string]> = [
   ['title', 'title'],
   ['objective', 'objective'],
   ['requirements', 'requirements'],
@@ -186,14 +228,14 @@ const PATCH_COLUMNS = [
  * @param input - `{id, expectedRevision?, actor?, ...patch}`
  * @returns `{ok, task, cursor, changed}` or `{ok:false, error}`
  */
-export function updateTask(db, input = {}) {
+export function updateTask(db: SqliteDatabase, input: Record<string, unknown> = {}): Record<string, unknown> {
   const row = findTaskRow(db, input.id)
   if (!row) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
   const expected = input.expectedRevision
   if (expected !== undefined && expected !== null && Number(expected) !== Number(row.revision)) {
     return { ok: false, error: { code: 'CONFLICT', message: 'revision 不匹配', current: Number(row.revision) } }
   }
-  const patch = {}
+  const patch: Record<string, string> = {}
   for (const [key, column] of PATCH_COLUMNS) {
     if (input[key] === undefined) continue
     const value = key === 'title' ? str(input[key]).trim() : str(input[key])
@@ -206,7 +248,7 @@ export function updateTask(db, input = {}) {
     const at = nowMs(input.at)
     const sets = changed.map(column => `${column} = ?`).join(', ')
     const info = db.prepare(`UPDATE big_task SET ${sets}, revision = revision + 1, updated_by = ?, updated_at = ? WHERE id = ? AND revision = ?`)
-      .run(...Object.values(patch), str(input.actor), at, row.id, Number(row.revision))
+      .run(...Object.values(patch), str(input.actor), at, row.id, Number(row.revision)) as RunInfo
     if (Number(info.changes) === 0) {
       const current = findTaskRow(db, row.id)
       return { ok: false, error: { code: 'CONFLICT', message: 'revision 不匹配', current: current ? Number(current.revision) : null } }
@@ -224,13 +266,13 @@ export function updateTask(db, input = {}) {
  * @param input - `{id, to, actor, gate, forced?, at?}`
  * @returns `{ok, task, cursor}` or `{ok:false, error, cursor}`
  */
-export function moveStage(db, input = {}) {
+export function moveStage(db: SqliteDatabase, input: Record<string, unknown> = {}): Record<string, unknown> {
   const row = findTaskRow(db, input.id)
   if (!row) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
   const to = str(input.to).trim()
-  if (!STAGES.includes(to)) return { ok: false, error: { code: 'INVALID_STAGE', message: `未知阶段 ${to}`, allowed: [...STAGES] } }
+  if (!STAGES.includes(to as Stage)) return { ok: false, error: { code: 'INVALID_STAGE', message: `未知阶段 ${to}`, allowed: [...STAGES] } }
   const actor = str(input.actor)
-  const gate = input.gate && typeof input.gate === 'object' ? input.gate : { ok: true }
+  const gate = (input.gate && typeof input.gate === 'object' ? input.gate : { ok: true }) as Record<string, unknown>
   if (!gate.ok) {
     const at = nowMs(input.at)
     const cursor = appendEvent(db, {
@@ -245,7 +287,7 @@ export function moveStage(db, input = {}) {
   return withTransaction(db, () => {
     const at = nowMs(input.at)
     const info = db.prepare('UPDATE big_task SET stage = ?, done_at = ?, revision = revision + 1, updated_by = ?, updated_at = ? WHERE id = ? AND revision = ?')
-      .run(to, to === 'done' ? at : null, actor, at, row.id, Number(row.revision))
+      .run(to, to === 'done' ? at : null, actor, at, row.id, Number(row.revision)) as RunInfo
     if (Number(info.changes) === 0) {
       return { ok: false, error: { code: 'CONFLICT', message: 'revision 不匹配' } }
     }
@@ -271,7 +313,7 @@ export function moveStage(db, input = {}) {
  * @param input - `{id, actor?, at?}`
  * @returns `{ok, cursor}` or `{ok:false, error}`
  */
-export function deleteTask(db, input = {}) {
+export function deleteTask(db: SqliteDatabase, input: Record<string, unknown> = {}): Record<string, unknown> {
   const row = findTaskRow(db, input.id)
   if (!row) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
   return withTransaction(db, () => {
@@ -282,7 +324,7 @@ export function deleteTask(db, input = {}) {
 }
 
 /** Public projection for a binding row. */
-export function serializeBinding(row) {
+export function serializeBinding(row: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
   if (!row) return null
   return {
     id: row.id,
@@ -300,7 +342,7 @@ export function serializeBinding(row) {
  * @param input - `{taskId, sessionId, sessionTitle?, boundBy?, at?}`
  * @returns `{ok, binding, existed, cursor}`
  */
-export function addBinding(db, input = {}) {
+export function addBinding(db: SqliteDatabase, input: Record<string, unknown> = {}): Record<string, unknown> {
   const task = findTaskRow(db, input.taskId)
   if (!task) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
   const sessionId = str(input.sessionId).trim()
@@ -323,7 +365,7 @@ export function addBinding(db, input = {}) {
  * @param input - `{taskId, sessionId, actor?, at?}`
  * @returns `{ok, removed, cursor}`
  */
-export function removeBinding(db, input = {}) {
+export function removeBinding(db: SqliteDatabase, input: Record<string, unknown> = {}): Record<string, unknown> {
   const task = findTaskRow(db, input.taskId)
   if (!task) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
   const sessionId = str(input.sessionId).trim()
@@ -338,30 +380,32 @@ export function removeBinding(db, input = {}) {
 }
 
 /** Bindings of one card. */
-export function listBindings(db, taskId) {
+export function listBindings(db: SqliteDatabase, taskId: unknown): (Record<string, unknown> | null)[] {
   const task = findTaskRow(db, taskId)
   if (!task) return []
   return db.prepare('SELECT * FROM binding WHERE task_id = ? ORDER BY bound_at ASC').all(task.id).map(serializeBinding)
 }
 
 /** All bindings, grouped by task id. */
-export function bindingsByTask(db) {
-  const out = new Map()
+export function bindingsByTask(db: SqliteDatabase): Map<unknown, (Record<string, unknown> | null)[]> {
+  const out = new Map<unknown, (Record<string, unknown> | null)[]>()
   for (const row of db.prepare('SELECT * FROM binding ORDER BY bound_at ASC').all()) {
-    if (!out.has(row.task_id)) out.set(row.task_id, [])
-    out.get(row.task_id).push(serializeBinding(row))
+    const taskId = row.task_id
+    if (!out.has(taskId)) out.set(taskId, [])
+    const list = out.get(taskId)
+    if (list) list.push(serializeBinding(row))
   }
   return out
 }
 
 /** Cards, oldest first, capped. */
-export function listTasks(db, input = {}) {
+export function listTasks(db: SqliteDatabase, input: Record<string, unknown> = {}): (Record<string, unknown> | null)[] {
   const limit = Math.max(1, Math.min(Number(input.limit) || 500, 10_000))
   return db.prepare('SELECT * FROM big_task ORDER BY seq ASC LIMIT ?').all(limit).map(serializeTask)
 }
 
 /** Public projection for a `plan_cache` row. */
-export function serializePlanCache(row) {
+export function serializePlanCache(row: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
   if (!row) return null
   return {
     taskId: row.task_id,
@@ -380,7 +424,7 @@ export function serializePlanCache(row) {
 }
 
 /** Cached plan parse for one card. */
-export function getPlanCache(db, taskId) {
+export function getPlanCache(db: SqliteDatabase, taskId: unknown): Record<string, unknown> | null {
   const task = findTaskRow(db, taskId)
   if (!task) return null
   return serializePlanCache(db.prepare('SELECT * FROM plan_cache WHERE task_id = ?').get(task.id))
@@ -393,7 +437,7 @@ export function getPlanCache(db, taskId) {
  * @param input - parsed plan fields
  * @returns the stored cache projection
  */
-export function upsertPlanCache(db, input = {}) {
+export function upsertPlanCache(db: SqliteDatabase, input: Record<string, unknown> = {}): Record<string, unknown> | null {
   const task = findTaskRow(db, input.taskId)
   if (!task) return null
   db.prepare(`INSERT INTO plan_cache

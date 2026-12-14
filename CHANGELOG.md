@@ -13,6 +13,13 @@ The 0.10.0 line types the five-zone gate table and the ledger/write layer withou
   friends) at module load, so a test run inside a live host session cannot probe the real
   anchor over HTTP and time out its `/state` read.
 
+- **`0.10.0-rc.2` — ledger events and cursor.** `src/ledger.ts` types the event face:
+  `EventInput` / `EventRow`, `ReadEventsInput`, the `withTransaction<T>` generic and the
+  `RunInfo` slice of `node:sqlite`'s `run()`. `appendEvent` / `readEvents` / `maxCursor`
+  keep their runtime behaviour — the cursor is AUTOINCREMENT and never reused, which the
+  `maxCursor` comment now records as an invariant. A migration run against a copy of the live
+  `board.sqlite` (schema V3, 10 cards, cursor 723) reads back unchanged.
+
 ## 0.9.0 (2026-12-14)
 
 ### The infrastructure layer moves to TypeScript
