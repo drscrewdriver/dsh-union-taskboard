@@ -11,6 +11,11 @@ single public string.
   shapes. Tool names, descriptions, JSON parameter schemas, the `when` predicate and the
   fail-open registry narrowing are unchanged; `test/tools.test.mjs` stays green.
 
+- **`0.13.0-rc.2` — tools, second half.** `update` / `link` / `watch` get their own argument
+  shapes (`UpdateArgs`, `LinkArgs`, `WatchArgs`) and the shared `ToolWriteResult`;
+  `grep -c ': any' src/tools.ts` is 0 and all six tools are fully typed. The JSON schemas,
+  status branches and the 25 s watch ceiling are unchanged.
+
 ## 0.12.0 (2026-12-14)
 
 ### The realtime and route faces move to TypeScript

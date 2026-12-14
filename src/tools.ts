@@ -1,7 +1,8 @@
 import { findTaskRow, getPlanCache, readEvents, serializeTask } from './ledger.js'
 import type { EventRow } from './ledger.js'
 import { applyWrite, cardWithBindings } from './writes.js'
-import type { WriteResult } from './writes.js'
+import type { WriteError, WriteResult } from './writes.js'
+import type { GateResult } from './zones.js'
 import { STAGES } from './schema.js'
 import type { SqliteDatabase } from './db.js'
 import type { CardView, LiveView } from './live.js'
@@ -146,6 +147,48 @@ export interface ToolCardLike {
 export interface ListArgs {
   stage?: unknown
   limit?: unknown
+}
+
+export interface UpdateArgs {
+  id?: unknown
+  revision?: unknown
+  title?: unknown
+  objective?: unknown
+  requirements?: unknown
+  acceptance?: unknown
+  stage?: unknown
+  confirm?: unknown
+}
+
+export interface LinkArgs {
+  id?: unknown
+  sessionId?: unknown
+  sessionTitle?: unknown
+  action?: unknown
+}
+
+export interface WatchArgs {
+  cursor?: unknown
+  timeoutMs?: unknown
+  limit?: unknown
+}
+
+/** Return shape of the write-shaped tools (they forward `WriteResult` on failure). */
+export interface ToolWriteResult {
+  ok: boolean
+  error?: WriteError | null
+  gate?: GateResult | null
+  task?: unknown
+  binding?: unknown
+  existed?: boolean
+  removed?: boolean
+  changed?: unknown
+  cursor?: unknown
+  missing?: unknown
+  stage?: unknown
+  bindings?: unknown
+  events?: unknown
+  timedOut?: boolean
 }
 
 /**
@@ -561,8 +604,8 @@ export function registerTools(options: RegisterToolsOptions = {}): () => void {
       schema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean' }, task: { type: 'object', additionalProperties: true }, missing: { type: 'array', items: { type: 'object', additionalProperties: true } } } },
       render: renderText,
     },
-    async execute(rawArgs: unknown = {}): Promise<unknown> {
-      const args = (rawArgs ?? {}) as Record<string, unknown>
+    async execute(rawArgs: unknown = {}): Promise<ToolWriteResult> {
+      const args = (rawArgs ?? {}) as UpdateArgs
       const db = services.db ? services.db() : null
       if (!db) return unavailable()
       const row = findTaskRow(db, args.id)
@@ -623,8 +666,8 @@ export function registerTools(options: RegisterToolsOptions = {}): () => void {
       schema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean' }, binding: { type: 'object', additionalProperties: true } } },
       render: renderText,
     },
-    async execute(rawArgs: unknown = {}): Promise<unknown> {
-      const args = (rawArgs ?? {}) as Record<string, unknown>
+    async execute(rawArgs: unknown = {}): Promise<ToolWriteResult> {
+      const args = (rawArgs ?? {}) as LinkArgs
       const db = services.db ? services.db() : null
       if (!db) return unavailable()
       const verb = String(args.action || 'bind')
@@ -657,8 +700,8 @@ export function registerTools(options: RegisterToolsOptions = {}): () => void {
       schema: { type: 'object', additionalProperties: true, properties: { ok: { type: 'boolean' }, cursor: { type: 'number' }, events: { type: 'array', items: { type: 'object', additionalProperties: true } } } },
       render: renderText,
     },
-    async execute(rawArgs: unknown = {}): Promise<unknown> {
-      const args = (rawArgs ?? {}) as Record<string, unknown>
+    async execute(rawArgs: unknown = {}): Promise<ToolWriteResult> {
+      const args = (rawArgs ?? {}) as WatchArgs
       const db = services.db ? services.db() : null
       if (!db) return unavailable()
       const since = Math.max(0, Number(args.cursor) || 0)
