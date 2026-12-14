@@ -18,6 +18,11 @@ verified on a real host: `/state` carries `asks`, every lane row carries
 - **Waiting-on-you alert.** The lane reads the host's `userQuestions`
   projection — the same source as the sidebar badge — and grades it: open
   questions pulse, sort to the top of the lane, and badge the bound card.
+- **Host probe reads the parameter list.** `hostSupportsWhen` no longer trusts
+  `register.length`: the 0.2.2 line declares `register(definition, options = {})`,
+  whose arity stays 1, so the probe now inspects the declared parameters and
+  checks `include` first (0.2.3-alpha.3 added it and dropped
+  `ToolRegistrationOptions`). Ships in the same tarball as the lane work.
 - Read-only throughout: no ledger write, no schema change, no card semantics
   touched. 172 tests green, `client.js` 999 lines (limit 1000), locales 10 × 89 keys.
 
