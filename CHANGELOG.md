@@ -1,3 +1,14 @@
+## 0.15.0 (unreleased)
+
+### The TypeScript migration closes: no JavaScript source left
+
+The 0.15.0 line removes the migration scaffolding itself and documents the road.
+
+- **`0.15.0-rc.1` — `allowJs`/\`checkJs\` retire.** `tsconfig.json` now compiles only
+  `index.ts` + `src/**/*.ts`; the `allowJs`/\`checkJs\` escape hatches are gone. `git ls-files
+  'src/*.js'` is empty, so a stray `.js` source can no longer hide from the compiler.
+  `npm test` stays green (186/186).
+
 ## 0.14.0 (2026-12-14)
 
 ### The client half moves into modules and the entry becomes a build product
