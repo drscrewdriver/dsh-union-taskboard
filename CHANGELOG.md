@@ -1,3 +1,18 @@
+# Changelog
+
+TypeScript migration lines, each released as a ladder of rc units plus one stable:
+
+| Line | rc units | Tests at release |
+| --- | --- | --- |
+| 0.8.0 | rc.1–rc.4 | 173 → 177 |
+| 0.9.0 | rc.1–rc.3 | 177 |
+| 0.10.0 | rc.1–rc.5 | 177 |
+| 0.11.0 | rc.1–rc.5 | 177 |
+| 0.12.0 | rc.1–rc.5 | 177 |
+| 0.13.0 | rc.1–rc.3 | 178 |
+| 0.14.0 | rc.1–rc.5 | 186 |
+| 0.15.0 | rc.1–rc.3 | 186 |
+
 ## 0.15.0 (unreleased)
 
 ### The TypeScript migration closes: no JavaScript source left

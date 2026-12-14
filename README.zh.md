@@ -12,13 +12,16 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 因此不会对它所展示的计划持有写权。板内的 watch 子功能（0.4.0）只同步「已进入执行区
 且已绑定」的会话进度，不挪卡、不回写账本。
 
-## 状态：`0.8.0` — 源码统一构建到 `lib/`，并有一道打包闸守着入口；行为与客户端未变
+## 状态：`0.15.0` — 全仓 TypeScript，统一构建到 `lib/`
+
+宿主半场走 `tsc`，客户端半场由 esbuild 打成单文件；旧的 `client.js` 已删除，
+行为与 0.13.0 一致。
 
 | 已交付 | 后续版本 |
 | --- | --- |
 | SQLite 账本（schema V3、WAL、乐观 `revision`、追加式 `event`） | — |
 | `.agents/plans` 扫描 + `tasks.md`/`checklist.md`/`spec.md` 解析、`plan_cache` `mtime` 短路 | — |
-| 五区门槛纯函数（`src/zones.js`） | — |
+| 五区门槛纯函数（`src/zones.ts`） | — |
 | HTTP 面：`state`/`events`/`plans`/`sessions`/`locale`/`stream`（SSE 首帧快照）/`scan`（POST 导入）/`archive`（POST 归档与还原） | — |
 | 工具 `union_taskboard_list`/`get`/`create`/`update`/`link`/`watch` | — |
 | 客户端：导航行 + 主栏整页（旧宿主退底栏按钮 + 浮层）、计划/会话进度、详情抽屉、SSE 断线退 5s 轮询 | — |
@@ -63,7 +66,7 @@ dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.1.tgz
 ## 五区硬门槛
 
 只允许前进一格，且目标区准入条件全部成立；被拒时列出缺什么、零列变更；`force` 仅人可用。
-唯一真源是 `src/zones.js`。
+唯一真源是 `src/zones.ts`。
 
 | 迁移 | 准入条件 |
 | --- | --- |
@@ -110,13 +113,12 @@ GET 路由收到非 GET 返回 `405` 带 `allow`；参数非法 `400`；账本�
 ## 验证
 
 ```console
-npm test           # 行数闸 + 语言包闸 + 171 个测试
-npm run check:size
-npm run check:locales
+npm test           # typecheck → build → 三闸 → assert-pack → 186 个测试
+npm run build      # tsc 宿主半场 + esbuild 客户端 → lib/
 ```
 
-2026-12-14 实测：23 个测试文件、171 个测试全绿 0 失败；最长源文件 999 行
-（`client.js`，预算 1000 行）；10 个语言包 × 89 键。
+2026-12-14 实测：186 个测试全绿 0 失败；所有源文件都在 1000 行预算以内；10 个语言包 × 89 键；
+打包产物 70 个文件，含 `lib/index.js`、`lib/client.js`、`lib/src/**`、10 个语言包与 `dsh.plugin.json`。
 
 ## 已知限制
 

@@ -17,13 +17,16 @@ over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
 the progress of already-bound sessions in the execution zone; it does not move
 cards and does not write the ledger.
 
-## Status: `0.8.0` — the sources build into `lib/` behind a pack gate; behaviour and the client are unchanged
+## Status: `0.15.0` — the whole repository is TypeScript and builds into `lib/`
+
+The host half compiles with `tsc` and the client half is bundled by esbuild; the
+legacy single-file `client.js` is gone. Behaviour is unchanged from 0.13.0.
 
 | Shipped | Deferred to |
 | --- | --- |
 | SQLite ledger (schema V3, WAL, optimistic `revision`, append-only `event`) | — |
 | `.agents/plans` scan + `tasks.md` / `checklist.md` / `spec.md` parse, `plan_cache` with `mtime` short-circuit | — |
-| Five-zone gate table as pure functions (`src/zones.js`) | — |
+| Five-zone gate table as pure functions (`src/zones.ts`) | — |
 | HTTP read surface: `state`, `events`, `plans`, `sessions`, `locale`, `stream` (SSE first snapshot), `scan` (POST import) | — |
 | Tools `union_taskboard_list` / `union_taskboard_get` / `create` / `update` / `link` / `watch` | — |
 | Client: navigation row + main page (footer entry + overlay on older hosts), plan and session progress, detail drawer, SSE with 5s polling fallback | — |
@@ -75,7 +78,7 @@ transactions with `busy_timeout=3000`.
 
 A card may only move one zone forward, and only when the target zone's
 preconditions hold. A rejection lists what is missing and changes no column;
-`force` is user-only. `src/zones.js` is the single source of truth.
+`force` is user-only. `src/zones.ts` is the single source of truth.
 
 | Transition | Preconditions |
 | --- | --- |
@@ -127,18 +130,29 @@ Every key renders in the settings card (each leaf is `.volatile()`):
 | `sessionProjections` (or the `agents` read needed for it) | `capability.ask.mode = 'absent'`; no waiting badge is drawn, nothing throws, and the lane keeps its usual order |
 | `uiWorkspace` / session-open doors | double click copies the session id and toasts instead of pretending it opened |
 
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `src/` | Host half, TypeScript only (`zones`, `ledger`, `live`, `routes`, `tools`, `index` assembly at the repo root) |
+| `src/client/` | Client half modules (`core`, `styles`, `lookup`, `lanes`, `asks`, `cards`, `drawer`, `panel`, `types`, `index`) |
+| `scripts/` | Zero-dependency gates (`check-file-size`, `check-locales`, `check-surface-classes`, `check-test-imports`, `assert-pack`, `release`, `bundle-client`) |
+| `lib/` | Build output (`tsc` for the host, esbuild for the client); never edited by hand |
+| `test/` | `node:test` suites, parity gates and the frozen legacy fixtures |
+
 ## Verification
 
 ```console
 npm test           # typecheck → build → size → locales → classes → assert-pack → tests
 npm run build      # tsc -p tsconfig.json → lib/index.js + lib/src/*.js
+                   # esbuild src/client/index.ts → lib/client.js
 npm run typecheck  # host (strict) + client halves
 ```
 
-Measured on 2026-12-14: **177 tests pass / 0 fail**; longest source file 999 lines
-(`client.js`) against the 1000-line budget; 10 locale files × 89 keys; the packed
-tarball installs into a host-farm cell and serves `/union-taskboard/state` and
-`/union-taskboard/locale`.
+Measured on 2026-12-14: **186 tests pass / 0 fail**; every source file is well under
+the 1000-line budget; 10 locale files × 89 keys; the packed tarball (70 files) carries
+`lib/index.js`, `lib/client.js`, `lib/src/**`, the 10 locale files and `dsh.plugin.json`,
+and installs into a host-farm cell serving `/union-taskboard/state` and `/union-taskboard/locale`.
 
 ## Limitations
 
