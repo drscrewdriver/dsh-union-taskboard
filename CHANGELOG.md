@@ -11,6 +11,13 @@ HTTP routes without changing behaviour.
   unchanged: a differential against the pre-migration module reports equal frames, cap and
   client counts.
 
+- **`0.12.0-rc.2` — watch.** `src/watch.ts` types the in-board execution watch:
+  `WatchTask`/`WatchTaskBinding` (card slice), `WatchAnchor`/`WatchAnchorSummary` (anchor
+  slice), `WatchTarget`, `WatchRow` and `ExecutionWatch`. The inclusion rule
+  (execution + binding), the subscription swap, the five projected fields and the
+  state classifier are unchanged: a differential against the pre-migration module reports
+  equal targets, rows, size, mode and post-dispose state.
+
 ## 0.11.0 (2026-12-14)
 
 ### Plans, archives and the read faces move to TypeScript
