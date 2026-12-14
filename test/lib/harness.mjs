@@ -133,7 +133,10 @@ export function mockHost(options = {}) {
     }
     tools.register = (definition) => record(definition, undefined)
   } else {
-    tools.register = (definition, registrationOptions) => record(definition, registrationOptions)
+    // Mirror the real 0.2.2 host: `register(definition, options = {})`. The
+    // default value keeps `.length` at 1, which is why `hostSupportsWhen`
+    // cannot rely on arity — a mock without the default would hide that.
+    tools.register = (definition, registrationOptions = {}) => record(definition, registrationOptions)
   }
   const webServer = mockWebServer({ origin: options.origin })
   const effects = []

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { mockHost, tempDir } from './lib/harness.mjs'
-import { publicToolName, TOOL_SUFFIXES } from '../src/tools.js'
+import { hostSupportsWhen, publicToolName, TOOL_SUFFIXES } from '../src/tools.js'
 
 const entry = await import('../index.js')
 
@@ -25,6 +25,25 @@ async function buildHost(config = {}) {
 function toolOf(host, suffix) {
   return host.tools.registered.find(item => item.definition.name === publicToolName(suffix))
 }
+
+test('hostSupportsWhen 不信 Function.length：0.2.2 宿主第二参带默认值仍是 when 线', () => {
+  // 宿主原文 register(definition, options: ToolRegistrationOptions = {})：默认值让 length 恒为 1，
+  // 与 0.2.1 的真·单参无法用 length 区分。判据是形参表 + include 缺席。
+  const whenLine = {
+    register(definition, registrationOptions = {}) {
+      return () => {}
+    },
+  }
+  assert.equal(whenLine.register.length, 1, '默认值把 length 压回 1')
+  assert.equal(hostSupportsWhen(whenLine), true, '有第二个形参就是 0.2.2 线')
+  assert.equal(hostSupportsWhen({ register(definition) {} }), false, '真·单参（0.2.1）不是 when 线')
+  assert.equal(hostSupportsWhen({
+    register(definition) {
+      return () => {}
+    },
+    include() {},
+  }), false, 'rc.1 有 include，when 已被删除')
+})
 
 test('工具面放出 6 个，名字全部来自 publicToolName', async () => {
   const built = await buildHost()

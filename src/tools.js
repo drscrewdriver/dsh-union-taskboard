@@ -22,14 +22,54 @@ export function subagentAllows(suffix) {
 }
 
 /**
+ * Does the function declare a second parameter?
+ *
+ * `register.length` alone cannot answer this: the 0.2.2 line declares
+ * `register(definition, options = {})`, and a default value keeps `.length` at
+ * 1 — exactly like the genuinely single-argument `register(definition)` of
+ * 0.2.1 and earlier. Only the parameter list distinguishes them.
+ * @param fn - the host method
+ * @returns true when a second parameter is declared
+ */
+function declaresSecondParameter(fn) {
+  if (fn.length >= 2) return true
+  let source = ''
+  try {
+    source = Function.prototype.toString.call(fn)
+  } catch {
+    return false
+  }
+  const open = source.indexOf('(')
+  if (open < 0) return false
+  // Only trust this list when the text starts like a function name, `function`, or `(`:
+  // `def => f(a, b)` has its parentheses inside the body.
+  const head = source.slice(0, open).replace(/\s+/g, '')
+  if (head !== '' && head !== 'register' && !/^(?:async)?function[\w$]*$/.test(head)) return false
+  let depth = 0
+  for (let index = open; index < source.length; index += 1) {
+    const char = source[index]
+    if (char === '(') depth += 1
+    else if (char === ')') {
+      depth -= 1
+      if (depth === 0) return source.slice(open + 1, index).includes(',')
+    }
+  }
+  return false
+}
+
+/**
  * Host shape probe: does `tools.register(def, {when})` take a second argument?
+ *
+ * `include` presence is checked first because 0.2.3-alpha.3 both added it and
+ * deleted `ToolRegistrationOptions`; reading it first keeps a host that has
+ * both (a transition build) on the registry line.
  * @param tools - host tools service
  * @returns true on the 0.2.2 line
  */
 export function hostSupportsWhen(tools) {
   if (!tools || typeof tools.register !== 'function') return false
-  if (typeof tools.resolve === 'function') return true
-  return tools.register.length >= 2
+  if (typeof tools.include === 'function') return false
+  return declaresSecondParameter(tools.register)
 }
 
 /**
