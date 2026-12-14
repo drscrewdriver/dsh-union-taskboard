@@ -8,6 +8,27 @@ export function tempDir(prefix = 'utb-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix))
 }
 
+/**
+ * Save, then clear, the env vars that steer `anchorBaseUrl()`. Without this,
+ * a test run inside a live host session (DSH_WEB_URL set) makes `apply()`
+ * probe the real host over HTTP, which is slow enough to break /state reads.
+ * @returns restore function putting the previous values back
+ */
+export function clearAnchorEnv() {
+  const keys = ['DSH_UNION_TASKBOARD_ANCHOR_BASE', 'DSH_WEB_URL', 'DSH_WEB_PORT']
+  const saved = {}
+  for (const key of keys) {
+    saved[key] = process.env[key]
+    delete process.env[key]
+  }
+  return () => {
+    for (const key of keys) {
+      if (saved[key] === undefined) delete process.env[key]
+      else process.env[key] = saved[key]
+    }
+  }
+}
+
 /** Open a ledger in a fresh temp dir. */
 export async function openTestDb() {
   const dir = tempDir()

@@ -2,8 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { callRoute, mockHost, planMarkdown, tempDir } from './lib/harness.mjs'
+import { callRoute, clearAnchorEnv, mockHost, planMarkdown, tempDir } from './lib/harness.mjs'
 
+clearAnchorEnv()
 const entry = await import('../lib/index.js')
 
 test('入口导出 name / inject / Config / apply', () => {
@@ -44,6 +45,7 @@ test('apply 注册 10 条路由 + 6 个工具，scanOnOpen 导入计划卡，dis
     assert.equal(body.tasks[0].plan.tasksTotal, 2)
     assert.equal(body.plans.plans, 1)
     assert.equal(body.capability.sqlite.ok, true)
+    assert.equal(body.capability.anchor.mode, 'absent', '测试进程不继承宿主 DSH_WEB_URL：锚点探针不应打真机')
 
     const listTool = host.tools.registered.find(tool => tool.definition.name === 'union_taskboard_list')
     const listed = await listTool.definition.execute({ stage: 'plan' })
@@ -120,22 +122,6 @@ function fakeAnchorService() {
     put(sessionId, anchor) {
       anchors.set(String(sessionId), anchor)
     },
-  }
-}
-
-/** Drop the env inputs `anchorBaseUrl` reads, and hand back a restorer. */
-function clearAnchorEnv() {
-  const keys = ['DSH_UNION_TASKBOARD_ANCHOR_BASE', 'DSH_WEB_URL', 'DSH_WEB_PORT']
-  const saved = {}
-  for (const key of keys) {
-    saved[key] = process.env[key]
-    delete process.env[key]
-  }
-  return () => {
-    for (const key of keys) {
-      if (saved[key] === undefined) delete process.env[key]
-      else process.env[key] = saved[key]
-    }
   }
 }
 

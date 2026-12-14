@@ -9,7 +9,9 @@ The 0.10.0 line types the five-zone gate table and the ledger/write layer withou
   the binding/anchor context (`GateContext`) and the relaxed-done options. The five-zone
   transition table, the parked side branch, the 85%/90% thresholds and every rejection message
   are byte-for-byte unchanged: a 565-case differential against the pre-migration module reports
-  0 mismatches.
+  0 mismatches. `test/apply.test.mjs` now clears the host anchor env (`DSH_WEB_URL` and
+  friends) at module load, so a test run inside a live host session cannot probe the real
+  anchor over HTTP and time out its `/state` read.
 
 ## 0.9.0 (2026-12-14)
 
