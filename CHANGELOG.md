@@ -18,6 +18,13 @@ HTTP routes without changing behaviour.
   state classifier are unchanged: a differential against the pre-migration module reports
   equal targets, rows, size, mode and post-dispose state.
 
+- **`0.12.0-rc.3` — anchor-client.** `src/anchor-client.ts` types the read-only anchor
+  client: `AnchorFetch`, `ProgressAnchorService`, `AnchorClientOptions`, `AnchorEntry`,
+  `AnchorClient` and `createAnchorClientFor`. The service-over-HTTP-over-absent resolution
+  order, the snapshot subscribe semantics and every null path are unchanged: a differential
+  over absent/service/service-with-map-list/failing-service/throwing-ctx/http-ok/http-error/
+  http-throw/explicit-mode reports equal mode, get, list and subscribe results.
+
 ## 0.11.0 (2026-12-14)
 
 ### Plans, archives and the read faces move to TypeScript
