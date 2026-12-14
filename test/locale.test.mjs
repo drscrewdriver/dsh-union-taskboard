@@ -5,7 +5,10 @@ import fs from 'node:fs'
 const root = new URL('../', import.meta.url)
 const zh = JSON.parse(fs.readFileSync(new URL('locale/zh.json', root), 'utf8'))
 const en = JSON.parse(fs.readFileSync(new URL('locale/en.json', root), 'utf8'))
-const clientSource = fs.readFileSync(new URL('client.js', root), 'utf8')
+const clientSource = fs.readdirSync(new URL('src/client', root))
+  .filter(name => name.endsWith('.ts'))
+  .map(name => fs.readFileSync(new URL('src/client/' + name, root), 'utf8'))
+  .join('\n')
 
 const loads = []
 globalThis.window = { __ModuleLoader__: { load: spec => loads.push(spec) }, addEventListener() {}, removeEventListener() {} }
@@ -23,7 +26,7 @@ const ReactStub = {
   useCallback: fn => fn,
   useRef: initial => ({ current: initial }),
 }
-await import('../client.js')
+await import('../lib/client.js')
 
 function registeredDict() {
   const dicts = []

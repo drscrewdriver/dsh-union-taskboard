@@ -14,6 +14,12 @@ function collectText(node, out = []) {
 
 const PACKAGE_NAME = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).name
 
+/** The client sources behind the bundle: the root plus the shared core constants. */
+function clientSources() {
+  return fs.readFileSync(new URL('../src/client/index.ts', import.meta.url), 'utf8')
+    + '\n' + fs.readFileSync(new URL('../src/client/core.ts', import.meta.url), 'utf8')
+}
+
 const loads = []
 const styles = []
 
@@ -160,7 +166,7 @@ test('席位缺席：退回底栏按钮 + shell.overlay 浮层', () => {
 })
 
 test('两种入口形态互斥：任一时刻只挂一套', () => {
-  const clientSource = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const clientSource = clientSources()
   assert.ok(/const PANEL_SEAT = 'sidebar\.panellist'/.test(clientSource), '导航行席位必须是 sidebar.panellist')
   assert.ok(/const MAIN_SEAT = 'main'/.test(clientSource), '整页席位必须是 main')
   assert.ok(/const want = rowSeat && mainSeat \? 'page' : 'overlay'/.test(clientSource), '形态选择必须由席位探测决定')
@@ -353,7 +359,7 @@ test('拖拽：仅相邻前进可放；被拒回原位并带 missing[]，绝不�
 })
 
 test('离线退化：SSE 断开转 5s 轮询，恢复后清定时器（源码级接线断言）', () => {
-  const clientSource = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+  const clientSource = clientSources()
   assert.ok(/const POLL_MS = 5000/.test(clientSource), '轮询间隔必须是 5000ms')
   assert.ok(/source\.onerror = \(\) => \{\s*setOffline\(true\)/.test(clientSource), 'onerror 必须先置离线')
   assert.ok(/if \(!pollRef\.current\) pollRef\.current = setInterval\(load, POLL_MS\)/.test(clientSource), '离线期间必须起轮询')

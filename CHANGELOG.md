@@ -1,4 +1,4 @@
-## 0.14.0 (unreleased)
+## 0.14.0 (2026-12-14)
 
 ### The client half moves into modules and the entry becomes a build product
 
@@ -16,6 +16,10 @@ switches the shipped client entry to the esbuild bundle `lib/client.js`.
   types.ts. Because `src/client/index.ts` exists, `scripts/bundle-client.mjs` now
   builds `lib/client.js` from it — the shipped panel is the assembled bundle, and
   `test/client-materialize.test.mjs` executes it in the vm sandbox (186/186).
+- **0.14.0 — the legacy entry retires.** `client.js` is deleted from the repository and
+  from the npm `files` list; the stylesheet parity baseline is frozen as
+  `test/fixtures/legacy-client-css.txt` and the two source-level assertions read the new
+  sources instead of the removed file.
 
 - **`0.14.0-rc.4` — asks and the column scaffolding.** `src/client/asks.ts` owns the
   ask plane (`askStrip` for lanes, `askChip` for cards) and is now shared by the

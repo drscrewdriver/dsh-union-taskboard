@@ -3,27 +3,16 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import vm from 'node:vm'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import * as esbuild from 'esbuild'
 
 /**
- * Parity gate: the extracted `src/client/styles.ts` must carry the exact stylesheet
- * the legacy `client.js` shipped. Both strings are compared verbatim, so neither
- * side can drift silently while the panel is still served from the old file.
+ * Frozen baseline gate: `test/fixtures/legacy-client-css.txt` is the stylesheet the
+ * pre-0.14.0 `client.js` shipped. `src/client/styles.ts` must stay byte-identical
+ * to it — the module split is a move, never a rewrite. The fixture is the snapshot;
+ * deleting the legacy entry file does not weaken the assertion.
  */
-function legacyCss() {
-  const source = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
-  const start = source.indexOf('const CSS = [')
-  const end = source.indexOf("].join('')", start)
-  assert.ok(start >= 0 && end > start, 'client.js 里找不到 CSS 数组')
-  const literal = source.slice(start + 'const CSS = '.length, end + 1)
-  const sandbox = {}
-  const css = vm.runInNewContext(`${literal}.join('')`, sandbox)
-  assert.equal(typeof css, 'string')
-  assert.ok(css.length > 1000, 'legacy CSS 意外地短')
-  return css
-}
+const FIXTURE = new URL('./fixtures/legacy-client-css.txt', import.meta.url)
 
 async function typedCss() {
   const tmpRoot = fileURLToPath(new URL('../.tmp', import.meta.url))
@@ -43,8 +32,8 @@ async function typedCss() {
   return module.CSS
 }
 
-test('styles.ts 与 client.js 的 CSS 完全一致（切分不是重写）', async () => {
-  const leg = legacyCss()
-  const typed = await typedCss()
-  assert.equal(typed, leg)
+test('styles.ts 与冻结的 legacy CSS 基线完全一致（切分不是重写）', async () => {
+  const legacy = fs.readFileSync(FIXTURE, 'utf8')
+  assert.ok(legacy.length > 1000, 'legacy CSS 基线意外地短')
+  assert.equal(await typedCss(), legacy)
 })
