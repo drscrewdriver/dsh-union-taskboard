@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { openTestDb, tempDir } from './lib/harness.mjs'
-import { createTask, findTaskRow, listBindings, readEvents, upsertPlanCache } from '../src/ledger.js'
-import { createCard, hasSpecFile, linkCard, moveCard, patchCard, unlinkCard } from '../src/writes.js'
+import { createTask, findTaskRow, listBindings, readEvents, upsertPlanCache } from '../lib/src/ledger.js'
+import { createCard, hasSpecFile, linkCard, moveCard, patchCard, unlinkCard } from '../lib/src/writes.js'
 
 const READY = {
   objective: '把大任务板的写面做稳',

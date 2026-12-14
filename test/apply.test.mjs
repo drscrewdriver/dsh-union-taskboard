@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { callRoute, mockHost, planMarkdown, tempDir } from './lib/harness.mjs'
 
-const entry = await import('../index.js')
+const entry = await import('../lib/index.js')
 
 test('入口导出 name / inject / Config / apply', () => {
   assert.equal(entry.name, 'dsh-union-taskboard')
@@ -89,7 +89,7 @@ test('SQLite 打不开时降级：路由 503、工具返回 SQLITE_UNAVAILABLE',
 })
 
 test('工具的 when 谓词：子代理只见 list/get，谓词异常时 fail-open', async () => {
-  const { toolWhen } = await import('../src/tools.js')
+  const { toolWhen } = await import('../lib/src/tools.js')
   const subagent = { agent: { session: { header: { origin: 'subagent' } } } }
   assert.equal(toolWhen('list')(subagent), true)
   assert.equal(toolWhen('get')(subagent), true)

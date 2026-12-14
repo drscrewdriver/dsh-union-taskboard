@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RUNNING_STALE_MIN, boundSessionIds, runningSessions } from '../src/sessions.js'
+import { RUNNING_STALE_MIN, boundSessionIds, runningSessions } from '../lib/src/sessions.js'
 
 test('boundSessionIds：把所有卡上的绑定会话收成集合（重复与空值不算）', () => {
   const ids = boundSessionIds([

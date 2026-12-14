@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createAnchorClient } from '../src/anchor-client.js'
+import { createAnchorClient } from '../lib/src/anchor-client.js'
 
 const sampleAnchor = { board: { enabled: true, summary: { percent: 40, done: 2, total: 5, inFlight: 1 } }, time: { staleMin: 2, etaMin: 9, steps: 7 } }
 

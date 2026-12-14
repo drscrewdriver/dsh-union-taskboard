@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { openTestDb } from './lib/harness.mjs'
-import { addBinding, appendEvent, createTask, deleteTask, getPlanCache, listBindings, moveStage, readEvents, removeBinding, updateTask, upsertPlanCache } from '../src/ledger.js'
+import { addBinding, appendEvent, createTask, deleteTask, getPlanCache, listBindings, moveStage, readEvents, removeBinding, updateTask, upsertPlanCache } from '../lib/src/ledger.js'
 
 test('createTask 追加一条事件并返回可读编号', async () => {
   const env = await openTestDb()

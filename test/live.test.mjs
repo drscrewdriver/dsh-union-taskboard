@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { addBinding, createTask, deleteTask, listTasks } from '../src/ledger.js'
-import { aggregateProgress, buildCard, createLiveView, createProgressPoller } from '../src/live.js'
+import { addBinding, createTask, deleteTask, listTasks } from '../lib/src/ledger.js'
+import { aggregateProgress, buildCard, createLiveView, createProgressPoller } from '../lib/src/live.js'
 import { openTestDb } from './lib/harness.mjs'
 
 const anchorOf = (percent, staleMin) => ({ board: { summary: { percent, done: 1, total: 2, inFlight: 1 } }, time: { staleMin, etaMin: 5 } })

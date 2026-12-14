@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { mockHost, tempDir } from './lib/harness.mjs'
-import { hostSupportsWhen, publicToolName, TOOL_SUFFIXES } from '../src/tools.js'
+import { hostSupportsWhen, publicToolName, TOOL_SUFFIXES } from '../lib/src/tools.js'
 
-const entry = await import('../index.js')
+const entry = await import('../lib/index.js')
 
 async function buildHost(config = {}) {
   const dataDir = tempDir('utb-tools-data-')

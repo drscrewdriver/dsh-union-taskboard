@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createStreamHub } from '../src/stream.js'
+import { createStreamHub } from '../lib/src/stream.js'
 
 function mockRes() {
   const chunks = []

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createLiveView } from '../src/live.js'
+import { createLiveView } from '../lib/src/live.js'
 import { openTestDb } from './lib/harness.mjs'
 
 /*

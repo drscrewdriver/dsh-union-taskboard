@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { CENSUS_INTERVAL_MS, censusRow, createSessionCensus, pickStep } from '../src/census.js'
+import { CENSUS_INTERVAL_MS, censusRow, createSessionCensus, pickStep } from '../lib/src/census.js'
 
 function fakeTimers() {
   const scheduled = []

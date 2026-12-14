@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DONE_CHECKLIST_THRESHOLD, DONE_PROGRESS_THRESHOLD, FLOW, checkGate, checkModelAuthority, isAdjacentForward, nextStage, planRatio } from '../src/zones.js'
-import { STAGES } from '../src/schema.js'
+import { DONE_CHECKLIST_THRESHOLD, DONE_PROGRESS_THRESHOLD, FLOW, checkGate, checkModelAuthority, isAdjacentForward, nextStage, planRatio } from '../lib/src/zones.js'
+import { STAGES } from '../lib/src/schema.js'
 
 const READY_FOR_REQUIREMENTS = {
   stage: 'requirements',

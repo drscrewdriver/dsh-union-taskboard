@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { addBinding, bindingsByTask, createTask, listTasks, removeBinding } from '../src/ledger.js'
-import { classifySession, createExecutionWatch } from '../src/watch.js'
+import { addBinding, bindingsByTask, createTask, listTasks, removeBinding } from '../lib/src/ledger.js'
+import { classifySession, createExecutionWatch } from '../lib/src/watch.js'
 import { openTestDb } from './lib/harness.mjs'
 
 const anchorWith = ({ staleMin = 0, done = 0, total = 0, percent = 0 } = {}) => ({
@@ -107,7 +107,7 @@ test('dispose() 释放订阅并清空行集', async () => {
 })
 
 test('只读不变量闸：watch.js 不 import 账本/DB，也不含写 SQL 字面（反向验证见注释）', () => {
-  const source = fs.readFileSync(new URL('../src/watch.js', import.meta.url), 'utf8')
+  const source = fs.readFileSync(new URL('../lib/src/watch.js', import.meta.url), 'utf8')
   const imports = [...source.matchAll(/from '([^']+)'/g)].map(match => match[1])
   assert.deepEqual(imports, ['./watch-states.js'], 'watch.js 只允许 import 纯状态机：' + JSON.stringify(imports))
   for (const banned of ['./ledger.js', './db.js', 'node:sqlite']) {
@@ -118,6 +118,6 @@ test('只读不变量闸：watch.js 不 import 账本/DB，也不含写 SQL 字�
   for (const verb of ['INSERT', 'UPDATE', 'DELETE']) {
     assert.equal(new RegExp('\\b' + verb + '\\b').test(source), false, 'watch.js 不得出现 ' + verb)
   }
-  const states = fs.readFileSync(new URL('../src/watch-states.js', import.meta.url), 'utf8')
+  const states = fs.readFileSync(new URL('../lib/src/watch-states.js', import.meta.url), 'utf8')
   assert.equal(/from '[^']*(ledger|db)/.test(states), false, 'watch-states.js 同样不得依赖存储层')
 })

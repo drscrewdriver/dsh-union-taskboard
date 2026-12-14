@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { openTestDb, planMarkdown, tempDir } from './lib/harness.mjs'
-import { importPlans, refreshPlanCache, scanPlans } from '../src/plan-scan.js'
-import { listTasks, readEvents } from '../src/ledger.js'
+import { importPlans, refreshPlanCache, scanPlans } from '../lib/src/plan-scan.js'
+import { listTasks, readEvents } from '../lib/src/ledger.js'
 
 function writePlan(workspace, slug, { tasks, spec = true, checklist = true } = {}) {
   const root = path.join(workspace, '.agents', 'plans', slug)

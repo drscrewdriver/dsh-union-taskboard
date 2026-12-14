@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ASK_TTL_MS, askRow, collectAsks, readAsks } from '../src/asks.js'
+import { ASK_TTL_MS, askRow, collectAsks, readAsks } from '../lib/src/asks.js'
 
 const entry = (state, question, header) => ({ callId: 'call-' + state + '-' + question, state, questions: [{ question, header }] })
 const projection = (...active) => ({ userQuestions: { questions: { active, settled: [] } } })

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { closeDb, migrate, openDb, readPragmas, readSchemaVersion } from '../src/db.js'
-import { STAGES } from '../src/schema.js'
+import { closeDb, migrate, openDb, readPragmas, readSchemaVersion } from '../lib/src/db.js'
+import { STAGES } from '../lib/src/schema.js'
 
 function tempDbPath() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'utb-db-'))

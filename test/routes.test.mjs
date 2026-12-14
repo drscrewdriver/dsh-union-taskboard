@@ -4,15 +4,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { callRoute, mockWebServer, openTestDb, planMarkdown, tempDir } from './lib/harness.mjs'
-import { registerRoutes } from '../src/routes.js'
-import { createLiveView } from '../src/live.js'
-import { createStreamHub } from '../src/stream.js'
-import { createConfigReader } from '../src/config.js'
-import { importPlans, scanPlans } from '../src/plan-scan.js'
-import { createTask, getTask } from '../src/ledger.js'
-import { archiveSweep, restoreCard } from '../src/archive.js'
-import { createWaiterBus } from '../src/waiter.js'
-import { propose } from '../src/proposals.js'
+import { registerRoutes } from '../lib/src/routes.js'
+import { createLiveView } from '../lib/src/live.js'
+import { createStreamHub } from '../lib/src/stream.js'
+import { createConfigReader } from '../lib/src/config.js'
+import { importPlans, scanPlans } from '../lib/src/plan-scan.js'
+import { createTask, getTask } from '../lib/src/ledger.js'
+import { archiveSweep, restoreCard } from '../lib/src/archive.js'
+import { createWaiterBus } from '../lib/src/waiter.js'
+import { propose } from '../lib/src/proposals.js'
 
 async function buildBoard() {
   const env = await openTestDb()
@@ -275,7 +275,7 @@ test('重连补差：/state?cursor=N 只回 N 之后的事件，且卡上带会�
   try {
     const first = createTask(board.env.db, { title: '卡一', actor: 'user' })
     const second = createTask(board.env.db, { title: '卡二', stage: 'execution', actor: 'user' })
-    const { addBinding } = await import('../src/ledger.js')
+    const { addBinding } = await import('../lib/src/ledger.js')
     addBinding(board.env.db, { taskId: second.task.id, sessionId: 's1', sessionTitle: '会话一', boundBy: 'user' })
     board.live.setAnchors({ s1: { board: { summary: { percent: 55, done: 1, total: 2, inFlight: 1 } }, time: { staleMin: 3, etaMin: 4 } } })
     board.live.bump()

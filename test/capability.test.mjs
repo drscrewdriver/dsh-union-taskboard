@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { probeAnchor, probeCapabilities, probeSqlite } from '../src/capability.js'
+import { probeAnchor, probeCapabilities, probeSqlite } from '../lib/src/capability.js'
 
 test('本机 node:sqlite 可用', async () => {
   const result = await probeSqlite()

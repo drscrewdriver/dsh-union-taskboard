@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { openDb, closeDb } from '../src/db.js'
-import { createTask, getTask, listTasks, moveStage, readEvents } from '../src/ledger.js'
-import { archiveCandidates, archiveCard, archiveSweep, restoreCard } from '../src/archive.js'
+import { openDb, closeDb } from '../lib/src/db.js'
+import { createTask, getTask, listTasks, moveStage, readEvents } from '../lib/src/ledger.js'
+import { archiveCandidates, archiveCard, archiveSweep, restoreCard } from '../lib/src/archive.js'
 import { tempDir } from './lib/harness.mjs'
 
 const DAY = 86_400_000

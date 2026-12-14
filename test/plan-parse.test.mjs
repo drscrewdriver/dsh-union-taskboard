@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { normalizeText, parseChecklist, parseSpecTitle, parseTasks } from '../src/plan-parse.js'
+import { normalizeText, parseChecklist, parseSpecTitle, parseTasks } from '../lib/src/plan-parse.js'
 
 const TASKS_LF = [
   '# Tasks',

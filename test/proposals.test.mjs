@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { PROPOSAL_CODES, propose } from '../src/proposals.js'
+import { PROPOSAL_CODES, propose } from '../lib/src/proposals.js'
 
 const baseTask = (overrides = {}) => ({
   id: 't1',
@@ -52,7 +52,7 @@ test('代码集冻结且全部被覆盖', () => {
 })
 
 test('只读不变量：proposals.js 不 import 账本/DB/watch，也不含写事务', () => {
-  const source = fs.readFileSync(new URL('../src/proposals.js', import.meta.url), 'utf8')
+  const source = fs.readFileSync(new URL('../lib/src/proposals.js', import.meta.url), 'utf8')
   assert.deepEqual([...source.matchAll(/from '([^']+)'/g)].map(match => match[1]), [], 'proposals.js 必须零 import')
   for (const banned of ['BEGIN IMMEDIATE', 'INSERT INTO', 'UPDATE big_task', 'DELETE FROM', 'node:sqlite']) {
     assert.equal(source.includes(banned), false, 'proposals.js 不得出现 ' + banned)
