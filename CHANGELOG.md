@@ -1,3 +1,16 @@
+## 0.13.0 (unreleased)
+
+### The tool surface and the assembly root move to TypeScript
+
+The 0.13.0 line types the six model-facing tools and then the plugin root, without changing a
+single public string.
+
+- **`0.13.0-rc.1` — tools, first half.** `src/tools.ts` types the registration plumbing
+  (`HostTools`, `LocalToolRegistry`, `ToolContext`, `ToolSink`, `ToolWhen`, `ToolDefinition`)
+  and the first three tools (`list` / `get` / `create`) with explicit argument and result
+  shapes. Tool names, descriptions, JSON parameter schemas, the `when` predicate and the
+  fail-open registry narrowing are unchanged; `test/tools.test.mjs` stays green.
+
 ## 0.12.0 (2026-12-14)
 
 ### The realtime and route faces move to TypeScript
