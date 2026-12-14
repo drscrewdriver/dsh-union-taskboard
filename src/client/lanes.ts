@@ -158,8 +158,8 @@ export function createLanes(runtime: LaneRuntime): Lanes {
         : t('exec.noPlan'),
       'data-plan': item.planSlug || '', 'data-plan-title': item.planTitle || '',
     }, item.planTitle || item.planSlug || t('exec.noPlan')),
-    item.total > 0 ? h('span', { key: 'plan' }, t('exec.plan') + ' ' + item.done + '/' + item.total) : null,
-    item.todoTotal > 0 ? h('span', { key: 'todo' }, t('exec.todos') + ' ' + item.todoDone + '/' + item.todoTotal) : null,
+    (item.total || 0) > 0 ? h('span', { key: 'plan' }, t('exec.plan') + ' ' + item.done + '/' + item.total) : null,
+    (item.todoTotal || 0) > 0 ? h('span', { key: 'todo' }, t('exec.todos') + ' ' + item.todoDone + '/' + item.todoTotal) : null,
     item.etaMin ? h('span', { key: 'eta' }, t('exec.eta') + ' ' + item.etaMin + 'm') : null,
     h('span', { key: 'bind', className: item.bound ? 'utb-chip' : 'utb-chip utb-chip-mute' }, item.bound ? t('exec.bound') + (item.cardId ? ' ' + item.cardId : '') : t('exec.unbound')),
   ].filter(Boolean)

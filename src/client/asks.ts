@@ -33,7 +33,7 @@ export function createAsks(runtime: AsksRuntime): Asks {
       title: item.ask.question || t('exec.askHint'),
     },
       h('span', { className: 'utb-ask-dot', 'aria-hidden': 'true' }), h('span', { className: 'utb-ask-label' }, t('exec.ask')),
-      item.ask.count > 1 ? h('span', { className: 'utb-chip utb-ask-chip' }, String(item.ask.count)) : null,
+      (item.ask.count || 0) > 1 ? h('span', { className: 'utb-chip utb-ask-chip' }, String(item.ask.count)) : null,
       h('span', { className: 'utb-ask-text' }, askText(item.ask.question)))
     : null)
 
@@ -42,7 +42,7 @@ export function createAsks(runtime: AsksRuntime): Asks {
     ? h('div', { className: 'utb-meta' }, h('span', {
       className: 'utb-chip utb-ask-chip', 'data-ask-kind': ask.kind,
       title: ask.question || t('card.askHint'),
-    }, t('card.ask') + (ask.count > 1 ? ' ' + ask.count : '')))
+    }, t('card.ask') + ((ask.count || 0) > 1 ? ' ' + ask.count : '')))
     : null)
 
   return { askStrip, askChip }

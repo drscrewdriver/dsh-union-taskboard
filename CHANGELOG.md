@@ -5,6 +5,18 @@
 The 0.14.0 line splits the 998-line `client.js` into typed modules under `src/client/` and
 switches the shipped client entry to the esbuild bundle `lib/client.js`.
 
+- **`0.14.0-rc.5` — the assembly root and the strict switch.** `src/client/index.ts`
+  assembles the whole board from the typed modules (locale table, board state,
+  HTTP writes, `Board`/`Page`/`OverlayPage`/`FooterEntry`/`TaskboardIcon`, the
+  slot wiring and the `__ModuleLoader__.load({factory(require)})` export) and
+  `src/client/types.ts` declares the host React/slot/locale boundary plus the
+  snapshot shapes. `tsconfig.client.json` now compiles with `strict: true`; the
+  remaining `: any` holes are the host boundary (types.ts: 11, index.ts: 20,
+  lanes.ts's `RenderNode` alias: 1), each explained by the structural-shim note in
+  types.ts. Because `src/client/index.ts` exists, `scripts/bundle-client.mjs` now
+  builds `lib/client.js` from it — the shipped panel is the assembled bundle, and
+  `test/client-materialize.test.mjs` executes it in the vm sandbox (186/186).
+
 - **`0.14.0-rc.4` — asks and the column scaffolding.** `src/client/asks.ts` owns the
   ask plane (`askStrip` for lanes, `askChip` for cards) and is now shared by the
   lane and card factories; `src/client/panel.ts` extracts `Column` (header, scroll

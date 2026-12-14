@@ -54,7 +54,7 @@ export function createDrawer(runtime: DrawerRuntime): Drawer {
     const bindings: CardBinding[] = Array.isArray(card.bindings) ? card.bindings : []
     /* 人工验收要一个备注位：checklist 未满 90% 时，这条备注就是过闸的唯一凭据。 */
     const canAccept = card.stage === 'plan' || card.stage === 'execution'
-    const update = (key: keyof typeof form) => (event: { target?: { value?: string } } | null) => setForm({ ...form, [key]: event && event.target ? event.target.value : '' })
+    const update = (key: keyof typeof form) => (event: { target?: { value?: string } } | null) => setForm({ ...form, [key]: event && event.target && event.target.value !== undefined ? event.target.value : '' })
     const field = (key: 'objective' | 'requirements' | 'acceptance') => h('label', { className: `utb-field utb-detail-${key}`, key },
       h('span', null, t('detail.' + key)),
       h('textarea', { name: key, rows: 3, value: form[key], onChange: update(key) }),
@@ -107,7 +107,7 @@ export function createDrawer(runtime: DrawerRuntime): Drawer {
         ),
         canAccept ? h('label', { className: 'utb-field utb-detail-confirm' },
           h('span', null, t('detail.confirm')),
-          h('textarea', { name: 'confirm', rows: 2, value: note, onChange: (event: { target?: { value?: string } } | null) => setNote(event && event.target ? event.target.value : '') }),
+          h('textarea', { name: 'confirm', rows: 2, value: note, onChange: (event: { target?: { value?: string } } | null) => setNote(event && event.target && event.target.value !== undefined ? event.target.value : '') }),
         ) : null,
       ),
     )

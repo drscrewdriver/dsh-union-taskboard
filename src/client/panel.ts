@@ -99,7 +99,7 @@ export function createPanel(runtime: PanelRuntime): Panel {
       const node = bodyRef.current
       if (!node || !rail.visible) return
       if (event && typeof event.preventDefault === 'function') event.preventDefault()
-      const rect = typeof node.getBoundingClientRect === 'function' ? node.getBoundingClientRect() : { top: 0 }
+      const rect = node.getBoundingClientRect ? node.getBoundingClientRect() : { top: 0 }
       const maxScroll = Math.max(0, node.scrollHeight - node.clientHeight)
       const travel = Math.max(0, rail.trackHeight - rail.thumbHeight)
       const thumbTop = maxScroll > 0 && travel > 0 ? (node.scrollTop / maxScroll) * travel : 0
@@ -139,7 +139,7 @@ export function createPanel(runtime: PanelRuntime): Panel {
       },
       onDrop: (event: { preventDefault?: () => void; dataTransfer?: { getData?: (type: string) => string } } | null) => {
         let id = ''
-        try { id = event && event.dataTransfer ? event.dataTransfer.getData('text/plain') : '' } catch { id = '' }
+        try { id = event && event.dataTransfer && event.dataTransfer.getData ? event.dataTransfer.getData('text/plain') : '' } catch { id = '' }
         if (event && typeof event.preventDefault === 'function') event.preventDefault()
         if (onDrop) onDrop(id, stage)
       },
@@ -192,7 +192,7 @@ export function createPanel(runtime: PanelRuntime): Panel {
     return h('label', { className: 'utb-sort' }, h('span', { className: 'utb-sub' }, t('sort.label')),
       h('select', {
         className: 'utb-select', value, 'aria-label': t('sort.label'),
-        onChange: (event: { target?: { value?: string } } | null) => { if (onChange) onChange(event && event.target ? event.target.value : value) },
+        onChange: (event: { target?: { value?: string } } | null) => { if (onChange) onChange(event && event.target && event.target.value !== undefined ? event.target.value : value) },
       }, SORT_OPTIONS.map(option => h('option', { key: option.value, value: option.value }, t(option.key)))))
   }
 
