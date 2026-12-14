@@ -60,7 +60,7 @@ test('apply 注册 10 条路由 + 6 个工具，scanOnOpen 导入计划卡，dis
     host.disposeAll()
     assert.equal(host.webServer.routes.size, 0)
   } finally {
-    fs.rmSync(dataDir, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
     fs.rmSync(workspace, { recursive: true, force: true })
   }
 })
@@ -169,7 +169,7 @@ test('锚点晚加载：重探后 /state 的 capability 与 sessions 同步为 s
   } finally {
     host.disposeAll()
     restoreEnv()
-    fs.rmSync(dataDir, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 })
 
@@ -186,7 +186,7 @@ test('已 service 时 /state 不重探：getOrigin 零新增调用', async () =>
   } finally {
     host.disposeAll()
     restoreEnv()
-    fs.rmSync(dataDir, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 })
 
@@ -206,7 +206,7 @@ test('重探 in-flight 去重：并发 /state 只探一次', async () => {
   } finally {
     host.disposeAll()
     restoreEnv()
-    fs.rmSync(dataDir, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 })
 
@@ -257,7 +257,7 @@ test('SSE 首帧快照必须带 sessions：否则客户端每次收到帧都会�
   } finally {
     host.disposeAll()
     restoreEnv()
-    fs.rmSync(dataDir, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 })
 
@@ -280,6 +280,6 @@ test('/state 的等待题：无投影服务诚实降级 absent，有投影即读
     assert.equal(body.capability.ask.source, 'projections', '来源如实上报')
     wired.disposeAll()
   } finally {
-    fs.rmSync(dataDir, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
   }
 })
