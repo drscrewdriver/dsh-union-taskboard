@@ -186,28 +186,39 @@ test('R4：planRatio 与阈值常量', () => {
   assert.equal(DONE_PROGRESS_THRESHOLD, 0.85)
 })
 
-/* The checklist is a reminder past 95%, and a human note is the only thing
+/* The checklist is a reminder past 90%, and a human note is the only thing
    that closes a card below that bar. */
-const CHECKLIST_95 = { ok: true, tasksTotal: 20, tasksDone: 20, checklistTotal: 20, checklistDone: 19 }
+const CHECKLIST_OK = { ok: true, tasksTotal: 20, tasksDone: 20, checklistTotal: 20, checklistDone: 19 }
+const CHECKLIST_EXACT_90 = { ok: true, tasksTotal: 20, tasksDone: 20, checklistTotal: 20, checklistDone: 18 }
+const CHECKLIST_BELOW = { ok: true, tasksTotal: 20, tasksDone: 20, checklistTotal: 20, checklistDone: 17 }
 const CHECKLIST_LOW = { ok: true, tasksTotal: 20, tasksDone: 20, checklistTotal: 20, checklistDone: 12 }
 
-test('R4：checklist ≥95% 放行，未勾项降级为提醒', () => {
-  const result = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_95 })
+test('R4：checklist ≥90% 放行，未勾项降级为提醒', () => {
+  const result = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_OK })
   assert.equal(result.ok, true)
   assert.deepEqual(result.missing, [])
-  assert.equal(result.overridden, undefined, '95% 不是人工覆盖')
+  assert.equal(result.overridden, undefined, '95% 不是人工覆盖（高于 90% 线）')
   assert.equal(result.warnings.length, 1)
   assert.match(result.warnings[0].why, /剩 1 项按提醒处理/)
 
-  const byModel = checkGate({ ...PLAN_CARD, stage: 'execution' }, 'done', { actor: 'model', planCache: CHECKLIST_95 })
-  assert.equal(byModel.ok, true, '≥95% 与谁操作无关')
+  const byModel = checkGate({ ...PLAN_CARD, stage: 'execution' }, 'done', { actor: 'model', planCache: CHECKLIST_OK })
+  assert.equal(byModel.ok, true, '≥90% 与谁操作无关')
+
+  const exact = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_EXACT_90 })
+  assert.equal(exact.ok, true, '恰好 18/20＝90% 就在线上，必须放行')
+  assert.equal(exact.overridden, undefined)
+  assert.match(exact.warnings[0].why, /剩 2 项按提醒处理/)
 })
 
-test('R4：checklist <95% 由人带 confirm 备注可覆盖，事件记 overridden + note', () => {
+test('R4：checklist <90% 由人带 confirm 备注可覆盖，事件记 overridden + note', () => {
+  const justBelow = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_BELOW })
+  assert.equal(justBelow.ok, false, '17/20＝85% 差一格也不放行')
+  assert.match(justBelow.missing[0].why, /需 ≥90%/)
+
   const noNote = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_LOW })
   assert.equal(noNote.ok, false)
   assert.deepEqual(noNote.missing.map(item => item.field), ['checklist.md'])
-  assert.match(noNote.missing[0].why, /需 ≥95%/)
+  assert.match(noNote.missing[0].why, /需 ≥90%/)
 
   const byModel = checkGate(PLAN_CARD, 'done', { actor: 'model', planCache: CHECKLIST_LOW, confirm: '看过清单，剩余项不影响验收' })
   assert.equal(byModel.ok, false, '覆盖只能由人使用')
@@ -222,6 +233,6 @@ test('R4：checklist <95% 由人带 confirm 备注可覆盖，事件记 overridd
   assert.equal(execution.ok, false, '执行区→完成区同样要过 checklist 闸')
 })
 
-test('R4：checklist 阈值常量是 0.95', () => {
-  assert.equal(DONE_CHECKLIST_THRESHOLD, 0.95)
+test('R4：checklist 阈值常量是 0.9', () => {
+  assert.equal(DONE_CHECKLIST_THRESHOLD, 0.9)
 })

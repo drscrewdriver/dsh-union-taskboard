@@ -517,7 +517,7 @@ window.__ModuleLoader__.load({
       const [note, setNote] = useState('')
       const planList = Array.isArray(plans) ? plans : [], sessionList = Array.isArray(sessions) ? sessions : [], timeline = Array.isArray(events) ? events : []
       const bindings = Array.isArray(card.bindings) ? card.bindings : []
-      /* 人工验收要一个备注位：checklist 未满 95% 时，这条备注就是过闸的唯一凭据。 */
+      /* 人工验收要一个备注位：checklist 未满 90% 时，这条备注就是过闸的唯一凭据。 */
       const canAccept = card.stage === 'plan' || card.stage === 'execution'
       const update = (key) => (event) => setForm({ ...form, [key]: event && event.target ? event.target.value : '' })
       const field = (key) => h('label', { className: `utb-field utb-detail-${key}`, key },

@@ -1,3 +1,23 @@
+## 0.7.0-rc.10 (2026-12-14)
+
+### The checklist bar drops to 90%
+
+The done gate asked for 95% of `checklist.md` before it stopped blocking, which
+still stranded cards whose last row or two is documentation. The bar is 90% now.
+
+- **`DONE_CHECKLIST_THRESHOLD` is `0.9`** (was `0.95`). A plan card whose Must
+  Pass rows are at or above 90% closes with no human note; the leftover rows come
+  back as `gate.warnings`, so they stay visible without being a wall.
+- **Below 90% nothing changed.** The checklist is still a hard stop unless a
+  human writes a `confirm` note, and that override still lands in the event as
+  `overridden` + `note`.
+- **The refusal text derives its own number.** It read `需 ≥95%` from a literal;
+  it is now built from the constant, so the message cannot drift from the gate.
+- Assertions: `test/zones.test.mjs` pins the constant at `0.9`, proves 18/20
+  (exactly 90%) closes without an override and 17/20 (85%) is still rejected;
+  `test/writes.test.mjs` closes a 9/10 checklist card at the write layer and
+  keeps the sub-threshold human-override path.
+
 ## 0.7.0-rc.9 (2026-12-14)
 
 ### The execution lane says which plan and who died, and stops hiding a bound session

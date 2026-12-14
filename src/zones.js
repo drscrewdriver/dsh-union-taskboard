@@ -49,7 +49,7 @@ export const DONE_PROGRESS_THRESHOLD = 0.85
  * writes a `confirm` note, which overrides it and is recorded in the event.
  * At or above it the leftover rows are reported as reminders, not as a refusal.
  */
-export const DONE_CHECKLIST_THRESHOLD = 0.95
+export const DONE_CHECKLIST_THRESHOLD = 0.9
 
 /** `done/total` of a parsed plan cache; 0 when unreadable or empty. */
 export function planRatio(cache) {
@@ -159,7 +159,10 @@ function gateDone(task, context, options = {}) {
         overridden = true
         warnings.push({ field: 'checklist.md', why: `${short}，已由人工覆盖（${note}）` })
       } else {
-        missing.push({ field: 'checklist.md', why: `${short}（需 ≥95%，或由人带 confirm 备注覆盖）` })
+        missing.push({
+          field: 'checklist.md',
+          why: `${short}（需 ≥${Math.round(DONE_CHECKLIST_THRESHOLD * 100)}%，或由人带 confirm 备注覆盖）`,
+        })
       }
     }
     const result = collect(missing)
@@ -213,7 +216,7 @@ export function checkGate(task, target, context = {}) {
     return { ok: true, code: 'FORCED', forced: true, missing: [] }
   }
   // R4: a human may drag a plan card straight to `done` once its plan is at
-  // least 85% ticked. The checklist gate keeps its 95% bar / human override.
+  // least 85% ticked. The checklist gate keeps its 90% bar / human override.
   const skipToDone = from === 'plan' && to === 'done' && actor === 'user' && !force && isPlanCard(task)
   if (skipToDone && planRatio(context.planCache) >= DONE_PROGRESS_THRESHOLD) {
     return gateDone(task, context, { relaxed: true })

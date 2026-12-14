@@ -230,7 +230,7 @@ test('搁置区门禁：只有人能拖进；模型被拒且卡不动', async ()
   })
 })
 
-test('完成区：checklist <95% 时人工 confirm 覆盖放行，事件带 overridden + note', async () => {
+test('完成区：checklist <90% 时人工 confirm 覆盖放行，事件带 overridden + note', async () => {
   await withDb((db, dir) => {
     const card = planCard(db, dir, { stage: 'execution', total: 4, done: 4, checklistTotal: 4, checklistDone: 2 })
     const rejected = moveCard(db, { id: card.id, to: 'done', actor: 'user' })
@@ -250,11 +250,14 @@ test('完成区：checklist <95% 时人工 confirm 覆盖放行，事件带 over
   })
 })
 
-test('完成区：checklist ≥95% 无需备注即可关闭，gate.warnings 提醒未勾项', async () => {
+test('完成区：checklist ≥90% 无需备注即可关闭，gate.warnings 提醒未勾项', async () => {
   await withDb((db, dir) => {
     const card = planCard(db, dir, { stage: 'execution', total: 21, done: 21, checklistTotal: 21, checklistDone: 20 })
     const moved = moveCard(db, { id: card.id, to: 'done', actor: 'user' })
-    assert.equal(moved.ok, true, '19/20 与 20/21 都在 95% 线上')
+    assert.equal(moved.ok, true, '20/21 在 90% 线上')
+    const exact = planCard(db, dir, { slug: 'beta', stage: 'execution', total: 10, done: 10, checklistTotal: 10, checklistDone: 9 })
+    const exactMoved = moveCard(db, { id: exact.id, to: 'done', actor: 'user' })
+    assert.equal(exactMoved.ok, true, '9/10 恰好 90%，无需备注')
     assert.equal(moved.gate.overridden, undefined)
     assert.equal(moved.gate.warnings.length, 1)
     assert.match(moved.gate.warnings[0].why, /提醒/)
