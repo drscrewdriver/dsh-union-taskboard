@@ -13,7 +13,7 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
-## 0.15.0 (unreleased)
+## 0.15.0 (2026-12-14)
 
 ### The TypeScript migration closes: no JavaScript source left
 
