@@ -12,11 +12,42 @@ export const RUNNING_STALE_MIN = 5
 /** Header strip cap; a long tail of stale sessions is noise, not information. */
 export const RUNNING_LIMIT = 8
 
+/** A card projection as far as the board header cares. */
+export interface CardLike {
+  bindings?: Array<{ sessionId?: string | null } | null> | null
+}
+
+/** One session reading from the anchor poller. */
+export interface SessionReading {
+  sessionId?: string | null
+  percent?: number | string | null
+  staleMin?: number | string | null
+  done?: number | string | null
+  total?: number | string | null
+  plan?: string | null
+  bound?: boolean | null
+}
+
+/** Anything shaped like `{ mode, sessions }` from the session census. */
+export interface SessionSummaryLike {
+  mode?: string
+  sessions?: Array<SessionReading | null> | null
+}
+
+/** What the header strip renders. */
+export interface RunningSession {
+  sessionId: string
+  percent: number
+  staleMin: number
+  bound: false
+}
+
 /** Every session id already referenced by a card binding. */
-export function boundSessionIds(cards) {
-  const out = new Set()
-  for (const card of Array.isArray(cards) ? cards : []) {
-    for (const binding of Array.isArray(card && card.bindings) ? card.bindings : []) {
+export function boundSessionIds(cards: unknown): Set<string> {
+  const out = new Set<string>()
+  for (const card of Array.isArray(cards) ? (cards as Array<CardLike | null>) : []) {
+    if (!card) continue
+    for (const binding of Array.isArray(card.bindings) ? card.bindings : []) {
       const id = String((binding && binding.sessionId) || '')
       if (id) out.add(id)
     }
@@ -35,7 +66,7 @@ export function boundSessionIds(cards) {
  * @param session - `{done, total, plan, bound}`
  * @returns `true` when the session still owes work
  */
-export function hasWork(session) {
+export function hasWork(session: SessionReading | null | undefined): boolean {
   if (!session || typeof session !== 'object') return false
   if (session.bound === true) return true
   const done = Number(session.done ?? 0) || 0
@@ -52,12 +83,16 @@ export function hasWork(session) {
  * @param limit - cap, `RUNNING_LIMIT` by default
  * @returns `[{sessionId, percent, staleMin, bound:false}]`
  */
-export function runningSessions(summary, cards, limit = RUNNING_LIMIT) {
-  const sessions = summary && Array.isArray(summary.sessions) ? summary.sessions : []
+export function runningSessions(
+  summary: SessionSummaryLike | null | undefined,
+  cards: unknown,
+  limit: number = RUNNING_LIMIT,
+): RunningSession[] {
+  const sessions: Array<SessionReading | null> = summary && Array.isArray(summary.sessions) ? summary.sessions : []
   const bound = boundSessionIds(cards)
   const cap = Math.max(1, Number(limit) || RUNNING_LIMIT)
   return sessions
-    .filter(session => session && session.sessionId)
+    .filter((session): session is SessionReading => Boolean(session && session.sessionId))
     .filter(session => Number(session.staleMin) < RUNNING_STALE_MIN)
     .filter(session => hasWork(session))
     .filter(session => !bound.has(String(session.sessionId)))
@@ -65,7 +100,7 @@ export function runningSessions(summary, cards, limit = RUNNING_LIMIT) {
       sessionId: String(session.sessionId),
       percent: Math.max(0, Math.min(100, Math.round(Number(session.percent) || 0))),
       staleMin: Math.max(0, Math.round(Number(session.staleMin) || 0)),
-      bound: false,
+      bound: false as const,
     }))
     .sort((a, b) => (b.percent - a.percent) || (a.staleMin - b.staleMin) || a.sessionId.localeCompare(b.sessionId))
     .slice(0, cap)

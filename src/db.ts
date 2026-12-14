@@ -2,24 +2,52 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { SCHEMA_VERSION, SCHEMA_V1_STATEMENTS, SCHEMA_V2_STATEMENTS, SCHEMA_V3_STATEMENTS } from './schema.js'
 
-let sqliteModule
+/**
+ * The slice of `node:sqlite` this plugin uses. Declared structurally instead of
+ * importing the experimental module types, so a `@types/node` bump cannot change
+ * what the ledger compiles against.
+ */
+export interface SqliteStatement {
+  get(...params: unknown[]): Record<string, unknown> | undefined
+  run(...params: unknown[]): unknown
+  all(...params: unknown[]): Record<string, unknown>[]
+}
+
+export interface SqliteDatabase {
+  exec(sql: string): void
+  prepare(sql: string): SqliteStatement
+  close(): void
+}
+
+interface SqliteModule {
+  DatabaseSync: new (path: string) => SqliteDatabase
+}
+
+let sqliteModule: SqliteModule | undefined
 
 /**
  * Load `node:sqlite` lazily so a host without it still loads the plugin and
  * reports `SQLITE_UNAVAILABLE` instead of failing the whole fiber.
  * @returns the `node:sqlite` module namespace
  */
-export async function loadSqlite() {
-  if (!sqliteModule) sqliteModule = await import('node:sqlite')
+export async function loadSqlite(): Promise<SqliteModule> {
+  if (!sqliteModule) sqliteModule = (await import('node:sqlite')) as unknown as SqliteModule
   return sqliteModule
 }
 
 /** PRAGMAs that must be in effect before any statement runs. */
-export function applyPragmas(db) {
+export function applyPragmas(db: SqliteDatabase): void {
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA synchronous = NORMAL')
   db.exec('PRAGMA busy_timeout = 3000')
   db.exec('PRAGMA foreign_keys = ON')
+}
+
+export interface PragmaSnapshot {
+  journalMode: unknown
+  synchronous: unknown
+  busyTimeout: unknown
+  foreignKeys: unknown
 }
 
 /**
@@ -28,8 +56,8 @@ export function applyPragmas(db) {
  * @param db - open DatabaseSync
  * @returns the effective pragma values
  */
-export function readPragmas(db) {
-  const one = (sql) => {
+export function readPragmas(db: SqliteDatabase): PragmaSnapshot {
+  const one = (sql: string): unknown => {
     const row = db.prepare(sql).get()
     return row ? Object.values(row)[0] : null
   }
@@ -41,7 +69,7 @@ export function readPragmas(db) {
   }
 }
 
-function ensureMetaTable(db) {
+function ensureMetaTable(db: SqliteDatabase): void {
   db.exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
 }
 
@@ -50,16 +78,21 @@ function ensureMetaTable(db) {
  * @param db - open DatabaseSync
  * @returns schema version stored in the DB
  */
-export function readSchemaVersion(db) {
+export function readSchemaVersion(db: SqliteDatabase): number {
   ensureMetaTable(db)
   const row = db.prepare("SELECT value FROM meta WHERE key = 'schema_version'").get()
   const version = row ? Number(row.value) : 0
   return Number.isFinite(version) ? version : 0
 }
 
-function writeSchemaVersion(db, version) {
+function writeSchemaVersion(db: SqliteDatabase, version: number): void {
   db.prepare("INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
     .run(String(version))
+}
+
+export interface MigrateResult {
+  version: number
+  migrated: boolean
 }
 
 /**
@@ -68,7 +101,7 @@ function writeSchemaVersion(db, version) {
  * @param db - open DatabaseSync
  * @returns `{ version, migrated }`
  */
-export function migrate(db) {
+export function migrate(db: SqliteDatabase): MigrateResult {
   const current = readSchemaVersion(db)
   if (current > SCHEMA_VERSION) {
     throw Object.assign(new Error(`schema_version ${current} 高于本插件支持的 ${SCHEMA_VERSION}，请升级插件`), {
@@ -84,7 +117,7 @@ export function migrate(db) {
   // V1 is idempotent (`CREATE ... IF NOT EXISTS`); V2 adds columns, so it only
   // ever runs for a DB that is below it. V3 rebuilds the table, which cascades
   // through the two foreign keys unless they are off for the duration.
-  const steps = []
+  const steps: string[] = []
   if (current === 0) steps.push(...SCHEMA_V1_STATEMENTS)
   if (current < 2) steps.push(...SCHEMA_V2_STATEMENTS)
   const rebuilding = current < 3
@@ -105,7 +138,7 @@ export function migrate(db) {
   return { version: SCHEMA_VERSION, migrated: true }
 }
 
-function readingForeignKeys(db) {
+function readingForeignKeys(db: SqliteDatabase): boolean {
   const row = db.prepare('PRAGMA foreign_keys').get()
   return Boolean(row && Number(Object.values(row)[0]) === 1)
 }
@@ -115,7 +148,7 @@ function readingForeignKeys(db) {
  * @param dbPath - absolute path, or `:memory:` for tests
  * @returns open DatabaseSync
  */
-export async function openDb(dbPath) {
+export async function openDb(dbPath: string): Promise<SqliteDatabase> {
   if (!dbPath || typeof dbPath !== 'string') throw Object.assign(new Error('dbPath 不能为空'), { code: 'INVALID_DB_PATH' })
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true })
   const { DatabaseSync } = await loadSqlite()
@@ -126,7 +159,7 @@ export async function openDb(dbPath) {
 }
 
 /** Close without throwing when the handle is already gone. */
-export function closeDb(db) {
+export function closeDb(db: SqliteDatabase | null | undefined): void {
   if (!db || typeof db.close !== 'function') return
   try { db.close() } catch { /* an already-closed handle is not an error here */ }
 }
