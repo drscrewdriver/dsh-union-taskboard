@@ -48,7 +48,7 @@ const ReactStub = {
   },
 }
 
-await import('../client.js')
+await import('../lib/client.js')
 
 function walk(node, visit) {
   if (!node || typeof node !== 'object') return

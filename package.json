@@ -1,6 +1,6 @@
 {
   "name": "dsh-union-taskboard",
-  "version": "0.13.0",
+  "version": "0.14.0-rc.1",
   "type": "module",
   "description": "Large-task board for DSH: five zones (concept → requirements → plan → execution → done), SQLite as the assignment authority, plan import from .agents/plans, live session sub-progress from progressAnchor. Read-only monitoring view; it is not a watcher.",
   "license": "MIT",
@@ -14,6 +14,7 @@
   },
   "devDependencies": {
     "@types/node": "22.20.8",
+    "esbuild": "0.24.2",
     "typescript": "5.9.3"
   },
   "peerDependencies": {
@@ -39,7 +40,7 @@
   "main": "./lib/index.js",
   "exports": {
     ".": "./lib/index.js",
-    "./client": "./client.js",
+    "./client": "./lib/client.js",
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./package.json": "./package.json"
   },
@@ -61,7 +62,8 @@
     "check:locales": "node scripts/check-locales.mjs",
     "check:classes": "node scripts/check-surface-classes.mjs --dir . --ext .js",
     "build:host": "tsc -p tsconfig.json",
-    "build": "npm run build:host",
+    "build:client": "node scripts/bundle-client.mjs",
+    "build": "npm run build:host && npm run build:client",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json",
     "prepack": "npm run build",
     "pack:check": "node scripts/assert-pack.mjs",

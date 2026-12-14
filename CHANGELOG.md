@@ -1,3 +1,21 @@
+## 0.14.0 (unreleased)
+
+### The client half moves into modules and the entry becomes a build product
+
+The 0.14.0 line splits the 998-line `client.js` into typed modules under `src/client/` and
+switches the shipped client entry to the esbuild bundle `lib/client.js`.
+
+- **`0.14.0-rc.1` — client scaffold and bundle pipeline.** `src/client/core.ts` holds the
+  shared constants and host-context accessors (`NS`, `API`, `STYLE_ID`, the seat ids,
+  `fetchState`); `src/client/styles.ts` holds the stylesheet verbatim and `ensureStyle()`.
+  New `scripts/bundle-client.mjs` builds `lib/client.js` with esbuild (IIFE, `react`
+  external, `__ModuleLoader__` call preserved) and `build` now runs it after the host build;
+  `dsh.plugin.json#client.main` and `exports["./client"]` point at `./lib/client.js`.
+  A verbatim parity gate (`test/client-styles.test.mjs`) proves the extracted CSS equals the
+  legacy string, and `test/client-materialize.test.mjs` executes the bundled product in its
+  vm sandbox. `src/plugin-root.js` (a Phase-6 leftover with no ladder node) is typed here
+  too. `npm test` is 178/178.
+
 ## 0.13.0 (2026-12-14)
 
 ### The tool surface and the assembly root move to TypeScript
