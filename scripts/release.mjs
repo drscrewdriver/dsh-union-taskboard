@@ -105,7 +105,23 @@ if (DRY) {
 // Step 5: publish (skipped when the version is already there).
 if (!exists) {
   say('step5: npm publish…');
-  run('npm', ['publish', '--tag', distTag]);
+  const pub = spawnSync('npm', ['publish', '--tag', distTag], {
+    shell: process.platform === 'win32',
+    encoding: 'utf8',
+  });
+  const out = `${pub.stdout ?? ''}${pub.stderr ?? ''}`;
+  process.stdout.write(out);
+  if (pub.status !== 0) {
+    // The registry stages a published version for a few minutes before it is
+    // reachable; a second run in that window is refused with "Cannot publish
+    // over previously staged version". That is not a failure — step 7 proves
+    // whether the version really becomes reachable.
+    if (/previously staged version|EPUBLISHCONFLICT|409 Conflict/i.test(out)) {
+      say('step5: the registry already holds this version as staged — continuing (step 7 proves it)');
+    } else {
+      fail(`npm publish exited ${pub.status}`);
+    }
+  }
 } else {
   say('step5: skipped (version exists)');
 }
@@ -123,10 +139,38 @@ run('git', ['push', 'origin', 'HEAD:master']);
 say(`step6: pushing tag v${version}…`);
 run('git', ['push', 'origin', `v${version}`]);
 
-// Step 7: assert the dist-tag pointer moved.
-say('step7: verifying dist-tags…');
-const tagsOut = run('npm', ['view', pkg.name, 'dist-tags', '--json'], { capture: true });
-const tags = JSON.parse(tagsOut);
-if (tags[distTag] !== version) fail(`dist-tags.${distTag} is ${tags[distTag]}, expected ${version}`);
-say(`step7 ok: dist-tags.${distTag} = ${tags[distTag]}; latest = ${tags.latest}; next = ${tags.next}`);
+// Step 7: assert the dist-tag pointer moved. A published version is promoted by
+// the registry a few minutes after `npm publish` returns (0.8.0-rc.1 took ~4 min),
+// so poll instead of failing on the first look; move the tag ourselves if the
+// registry promoted the version but left the pointer behind.
+say('step7: waiting for the version to be promoted and the tag to move…');
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const POLLS = 40; // 40 × 30s = 20 min
+const viewVersion = () =>
+  spawnSync('npm', ['view', `${pkg.name}@${version}`, 'version'], {
+    shell: process.platform === 'win32',
+    encoding: 'utf8',
+  });
+const readTags = () => JSON.parse(run('npm', ['view', pkg.name, 'dist-tags', '--json'], { capture: true }));
+let tagged = false;
+for (let i = 1; i <= POLLS; i += 1) {
+  if (viewVersion().status !== 0) {
+    say(`step7: ${version} not reachable yet (poll ${i}/${POLLS}, 30s)`);
+    sleep(30_000);
+    continue;
+  }
+  let tags = readTags();
+  if (tags[distTag] !== version) {
+    say(`step7: ${version} is live but ${distTag} = ${tags[distTag]} — moving the tag…`);
+    run('npm', ['dist-tag', 'add', `${pkg.name}@${version}`, distTag]);
+    tags = readTags();
+  }
+  if (tags[distTag] === version) {
+    say(`step7 ok: dist-tags.${distTag} = ${tags[distTag]}; latest = ${tags.latest}; next = ${tags.next}`);
+    tagged = true;
+    break;
+  }
+  sleep(30_000);
+}
+if (!tagged) fail(`dist-tags.${distTag} never moved to ${version} within 20 minutes`);
 say(`release ${version} complete.`);
