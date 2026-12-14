@@ -29,6 +29,11 @@ The 0.11.0 line types the plan/archive layer and the read surfaces without chang
   open-over-continued pick, the settled drop and the never-throw degradation
   (`mode:'absent'|'error'`) are unchanged.
 
+- **`0.11.0-rc.5` — census.** `src/census.ts` types the whole-plane session census:
+  `CensusRow`, `CensusItem`, `CensusAnchor`, `CensusAnchorClient`, `SessionCensus`. The
+  five-state classifier, the doing-over-todo step pick, the plan-objective fallback and the
+  subscription/interval fallback are unchanged.
+
 ## 0.10.0 (2026-12-14)
 
 ### The ledger and write faces move to TypeScript
