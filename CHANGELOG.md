@@ -1,3 +1,43 @@
+## 0.8.0 (2026-12-14)
+
+### The sources build into `lib/`, and a pack gate proves the entries ship
+
+First stable release of the 0.8.0 line: the build-form switch, zero type
+changes, zero behaviour changes. Four rc units, each releasable on its own.
+
+- **`0.8.0-rc.1` — build scaffold.** `tsconfig.json` (host half: NodeNext,
+  `rootDir .`, `outDir lib`, `allowJs` during the migration) and
+  `tsconfig.client.json` (client half, `noEmit`); `build:host` / `build` /
+  `typecheck` / `prepack` / `pack:check` scripts; `check-file-size` skips
+  `lib/`; new `scripts/assert-pack.mjs` packs for real and asserts `main`,
+  every string `exports` target, `dsh.plugin.json#main` and `#client.main`
+  are inside the tarball. Proven red on a broken `main` and on a declared
+  entry that exists on disk but is not packed.
+- **`0.8.0-rc.2` — the host entry moves.** `main`, `exports["."]` and
+  `dsh.plugin.json#main` point at `./lib/index.js`; `files` gains `lib/`.
+  The client entry deliberately stays on `./client.js` until `0.14.0`:
+  `lib/client.js` does not exist before the esbuild phase, so moving it now
+  would either fail the pack gate or ship a dangling target.
+- **`0.8.0-rc.3` — tests read the products.** 42 specifiers across 20 test
+  files move `../src/x.js` → `../lib/src/x.js` and `../index.js` →
+  `../lib/index.js`; a `pretest` build keeps a fresh checkout green.
+- **`0.8.0-rc.4` — one command, whole gate.** `npm test` now runs
+  typecheck → build → file-size → locales → surface-classes → assert-pack →
+  `node --test`, in release order.
+- **Fix: the package root no longer depends on where the entry sits.**
+  `PLUGIN_ROOT` was `dirname(import.meta.url)`, which from `lib/index.js`
+  resolved the locale directory to `<pkg>/lib/locale` and silently lost all
+  ten language packs. `src/plugin-root.js` now walks one level up when the
+  directory is not a package root; four new tests pin both layouts and go red
+  when the fallback is removed. Caught by installing the tarball, not by the
+  suite — tests read `../lib/` and never see the packaged layout.
+
+Verification: **177 tests pass / 0 fail**, longest source file 999 lines
+(`client.js`, limit 1000), 10 locales × 89 keys, tarball installed into a
+host-farm cell where the host logs `[union-taskboard] 账本就绪` and both
+`/union-taskboard/state` and `/union-taskboard/locale?lang=zh` serve live
+data. `client.js` is byte-identical to 0.7.1, so the panel is unchanged.
+
 ## 0.7.1 (2026-12-14)
 
 ### The execution lane reads like the plan, and shouts when a session waits

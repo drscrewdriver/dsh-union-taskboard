@@ -17,7 +17,7 @@ over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
 the progress of already-bound sessions in the execution zone; it does not move
 cards and does not write the ledger.
 
-## Status: `0.7.1` — the execution lane now names the plan in its own language, opens the session on double click, and shouts when a session is waiting on you
+## Status: `0.8.0` — the sources build into `lib/` behind a pack gate; behaviour and the client are unchanged
 
 | Shipped | Deferred to |
 | --- | --- |
@@ -130,14 +130,15 @@ Every key renders in the settings card (each leaf is `.volatile()`):
 ## Verification
 
 ```console
-npm test           # size gate + locale gate + 171 tests
-npm run check:size
-npm run check:locales
+npm test           # typecheck → build → size → locales → classes → assert-pack → tests
+npm run build      # tsc -p tsconfig.json → lib/index.js + lib/src/*.js
+npm run typecheck  # host (strict) + client halves
 ```
 
-Measured on 2026-12-14: 171 tests pass / 0 fail across 23 suites; longest source
-file 999 lines (`client.js`) against the 1000-line budget; 10 locale files × 89
-keys.
+Measured on 2026-12-14: **177 tests pass / 0 fail**; longest source file 999 lines
+(`client.js`) against the 1000-line budget; 10 locale files × 89 keys; the packed
+tarball installs into a host-farm cell and serves `/union-taskboard/state` and
+`/union-taskboard/locale`.
 
 ## Limitations
 

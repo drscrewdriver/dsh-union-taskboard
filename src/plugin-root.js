@@ -1,0 +1,20 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+/**
+ * Resolve the plugin package root from the directory of the running entry file.
+ *
+ * The entry lives at `<pkg>/index.js` while the sources are still hand-written
+ * JS and at `<pkg>/lib/index.js` once tsc emits the build, so the same code
+ * runs from two different depths. Rather than hard-code either, walk one level
+ * up when the current directory is not a package root (no `dsh.plugin.json`).
+ *
+ * Resource paths such as `locale/` are resolved against the returned root, so a
+ * wrong answer silently loses the language packs — assert it, do not eyeball it.
+ */
+export function resolvePluginRoot(dir, exists = (p) => fs.existsSync(p)) {
+  if (exists(path.join(dir, 'dsh.plugin.json'))) return dir
+  const parent = path.resolve(dir, '..')
+  if (exists(path.join(parent, 'dsh.plugin.json'))) return parent
+  return dir
+}

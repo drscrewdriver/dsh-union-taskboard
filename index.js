@@ -18,8 +18,9 @@ import { archiveSweep, reloadTask, restoreCard } from './src/archive.js'
 import { runningSessions } from './src/sessions.js'
 import { readAsks } from './src/asks.js'
 import { createSessionCensus } from './src/census.js'
+import { resolvePluginRoot } from './src/plugin-root.js'
 
-const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url))
+const PLUGIN_ROOT = resolvePluginRoot(path.dirname(fileURLToPath(import.meta.url)))
 
 export const name = 'dsh-union-taskboard'
 export const inject = ['tools', 'webServer', 'agents']
