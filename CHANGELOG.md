@@ -5,6 +5,12 @@
 The 0.14.0 line splits the 998-line `client.js` into typed modules under `src/client/` and
 switches the shipped client entry to the esbuild bundle `lib/client.js`.
 
+- **`0.14.0-rc.3` — cards and the drawer.** `src/client/cards.ts` extracts `Card`,
+  `metaChip`, `chipCard`, `planBar` and `archiveButton` as a `createCards({h})`
+  factory; `src/client/drawer.ts` extracts the detail drawer (`Detail`) with
+  `createDrawer({h, useState})`. Same fixture-render parity gate as rc.2 (red/green
+  proven on a deliberate class-name drift).
+
 - **`0.14.0-rc.2` — lookups and lanes.** `src/client/lookup.ts` extracts the pure helpers
   (\`planProgress\`, the sort table, `SORT_KEY`/`SORT_OPTIONS`, `railGeometry`,
   `railScrollFromPointer`, `paintThumb`, `shortId`, `splitStep`, `askText`) and

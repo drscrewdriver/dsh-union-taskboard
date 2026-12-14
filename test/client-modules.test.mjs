@@ -186,3 +186,49 @@ test('lanes：probeService 软读顺序与 legacy 一致', () => {
   assert.equal(lanes.openHostSession(''), legacy.openHostSession(''))
   assert.equal(lanes.openHostSession('sess-1'), legacy.openHostSession('sess-1'))
 })
+const cardsModule = await bundleModule('src/client/cards.ts')
+const drawerModule = await bundleModule('src/client/drawer.ts')
+
+test('cards：卡片 / 计划条 / 归档钮元素树与 legacy 一致', () => {
+  const cards = cardsModule.createCards({ h: ReactStub.createElement })
+  const t = key => key
+  const base = { id: 'utk_1', code: 'UT-1', title: '把卡片拆出来', source: 'plan', stage: 'execution', revision: 3 }
+  const fixtures = [
+    { card: base, t },
+    { card: { ...base, stage: 'done', archived: true, bindings: [{ sessionId: 's1' }, { sessionId: 's2' }] }, t, onArchive() {}, onUnarchive() {} },
+    { card: { ...base, plan: null, sessionPercent: 42, anchorState: 'running', ask: { kind: 'open', count: 2, question: '继续？' } }, t },
+    { card: { ...base, plan: { ok: true, tasksTotal: 4, tasksDone: 1, checklistTotal: 10, checklistDone: 7, currentPhase: 'Phase 2' } }, t, dragging: true, onOpen() {}, onDragStart() {} },
+    { card: { ...base, plan: { ok: false } }, t, onArchive() {} },
+  ]
+  for (const props of fixtures) assert.deepEqual(normalize(cards.Card(props)), normalize(legacy.Card(props)), JSON.stringify(props.card))
+  assert.deepEqual(normalize(cards.metaChip('x')), normalize(legacy.metaChip('x')))
+  /* chipCard 是内部函数：经 Card 覆盖，这里按语义钉住 null / 有值两条路径。 */
+  assert.equal(cards.chipCard(null, 'l'), null)
+  assert.equal(cards.chipCard(undefined, 'l'), null)
+  assert.deepEqual(normalize(cards.chipCard(30, 'l')), normalize(cards.metaChip('l 30%')))
+  const progress = { total: 4, done: 1, percent: 25, chkTotal: 10, chkDone: 7, checkPercent: 70 }
+  /* legacy planBar 直接读 card.plan（Card 只在有解析缓存时调用它），
+     所以喂给两边的是同一批合法卡片。 */
+  for (const card of [{ plan: { currentPhase: 'Phase 1' } }, { plan: { currentPhase: '' } }, { plan: {} }]) {
+    assert.deepEqual(normalize(cards.planBar(progress, card, t)), normalize(legacy.planBar(progress, card, t)))
+  }
+  for (const archived of [true, false]) {
+    assert.deepEqual(normalize(cards.archiveButton(base, archived, () => {}, () => {}, t)), normalize(legacy.archiveButton(base, archived, () => {}, () => {}, t)))
+  }
+})
+
+test('drawer：详情抽屉元素树与 legacy 一致', () => {
+  const drawer = drawerModule.createDrawer({ h: ReactStub.createElement, useState: ReactStub.useState })
+  const t = key => key
+  const card = { id: 'utk_1', code: 'UT-1', title: '抽屉', source: 'plan', stage: 'plan', revision: 2, objective: 'o', requirements: 'r', acceptance: 'a', planSlug: 'demo', bindings: [{ sessionId: 's1' }] }
+  const props = {
+    card,
+    plans: [{ slug: 'demo' }, { slug: 'other' }],
+    sessions: [{ sessionId: 's1', percent: 30 }, { sessionId: 's2' }],
+    events: [{ cursor: 3, kind: 'task.created', actor: 'user' }, { cursor: 1, kind: 'stage.moved' }],
+    t,
+  }
+  assert.deepEqual(normalize(drawer.Detail(props)), normalize(legacy.Detail(props)))
+  assert.deepEqual(normalize(drawer.Detail({ ...props, card: { ...card, stage: 'done' }, plans: [], sessions: [], events: [] })), normalize(legacy.Detail({ ...props, card: { ...card, stage: 'done' }, plans: [], sessions: [], events: [] })))
+  assert.equal(drawer.Detail({ ...props, card: null }), null)
+})
