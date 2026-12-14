@@ -1,4 +1,4 @@
-## 0.10.0 (unreleased)
+## 0.10.0 (2026-12-14)
 
 ### The ledger and write faces move to TypeScript
 
