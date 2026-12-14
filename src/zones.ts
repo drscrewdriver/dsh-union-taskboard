@@ -1,4 +1,5 @@
 import { STAGES, PARKED_STAGE } from './schema.js'
+import type { Stage } from './schema.js'
 
 /**
  * The forward path a card actually travels. `parked` is deliberately absent:
@@ -6,32 +7,85 @@ import { STAGES, PARKED_STAGE } from './schema.js'
  * Keeping it out of the flow is what lets `execution → done` stay adjacent —
  * otherwise finishing would require parking first.
  */
-export const FLOW = Object.freeze(STAGES.filter(stage => stage !== PARKED_STAGE))
+export const FLOW: readonly Stage[] = Object.freeze(
+  (STAGES as readonly Stage[]).filter(stage => stage !== PARKED_STAGE),
+)
+
+/** The gate projection of a card. Only the fields the gates read are required. */
+export interface GateTask {
+  stage?: string | null
+  source?: string | null
+  objective?: string | null
+  requirements?: string | null
+  acceptance?: string | null
+  planSlug?: string | null
+  planRoot?: string | null
+}
+
+/** The parsed plan cache a gate reads. */
+export interface PlanCacheLike {
+  ok?: boolean | null
+  tasksTotal?: number | string | null
+  tasksDone?: number | string | null
+  checklistTotal?: number | string | null
+  checklistDone?: number | string | null
+  hasSpec?: boolean | null
+}
+
+export interface BindingLike {
+  sessionId?: string | null
+}
+
+export interface GateContext {
+  actor?: string | null
+  planCache?: PlanCacheLike | null
+  bindings?: Array<BindingLike | null> | null
+  anchors?: Record<string, unknown> | null
+  hasSpec?: boolean | null
+  confirm?: string | null
+  force?: boolean | null
+}
+
+export interface GateMissing {
+  field: string
+  why: string
+}
+
+export interface GateResult {
+  ok: boolean
+  code: string
+  missing: GateMissing[]
+  warnings?: GateMissing[]
+  forced?: boolean
+  relaxed?: boolean
+  overridden?: boolean
+  note?: string
+}
 
 /** Position of a stage in the five-zone display order (-1 when unknown). */
-export function stageIndex(stage) {
-  return STAGES.indexOf(stage)
+export function stageIndex(stage: string | null | undefined): number {
+  return (STAGES as readonly string[]).indexOf(String(stage))
 }
 
 /** Position of a stage on the forward flow (-1 for `parked` or unknown). */
-export function flowIndex(stage) {
-  return FLOW.indexOf(stage)
+export function flowIndex(stage: string | null | undefined): number {
+  return (FLOW as readonly string[]).indexOf(String(stage))
 }
 
 /** Next zone on the forward flow, or null at `done` / inside the parking zone. */
-export function nextStage(stage) {
+export function nextStage(stage: string | null | undefined): Stage | null {
   const index = flowIndex(stage)
   return index >= 0 && index < FLOW.length - 1 ? FLOW[index + 1] : null
 }
 
 /** Previous zone on the forward flow, or null at the first zone. */
-export function previousStage(stage) {
+export function previousStage(stage: string | null | undefined): Stage | null {
   const index = flowIndex(stage)
   return index > 0 ? FLOW[index - 1] : null
 }
 
 /** True when `to` is exactly one zone forward from `from` on the flow. */
-export function isAdjacentForward(from, to) {
+export function isAdjacentForward(from: string | null | undefined, to: string | null | undefined): boolean {
   const start = flowIndex(from)
   const end = flowIndex(to)
   return start >= 0 && end === start + 1
@@ -52,30 +106,31 @@ export const DONE_PROGRESS_THRESHOLD = 0.85
 export const DONE_CHECKLIST_THRESHOLD = 0.9
 
 /** `done/total` of a parsed plan cache; 0 when unreadable or empty. */
-export function planRatio(cache) {
+export function planRatio(cache: PlanCacheLike | null | undefined): number {
   const total = Number(cache?.tasksTotal ?? 0)
   const done = Number(cache?.tasksDone ?? 0)
   if (!(total > 0)) return 0
   return Math.min(1, Math.max(0, done / total))
 }
 
-function reject(code, field, why) {
+function reject(code: string, field: string, why: string): GateResult {
   return { ok: false, code, missing: [{ field, why }] }
 }
 
-function collect(missing) {
+function collect(missing: GateMissing[]): GateResult {
   return missing.length === 0 ? { ok: true, code: 'OK', missing: [] } : { ok: false, code: 'GATE_REJECTED', missing }
 }
 
-function anchorHasActivity(anchor) {
+function anchorHasActivity(anchor: unknown): boolean {
   if (!anchor || typeof anchor !== 'object') return false
-  const steps = Number(anchor?.time?.steps ?? 0)
-  const boardEnabled = anchor?.board?.enabled === true
+  const a = anchor as { time?: { steps?: unknown } | null; board?: { enabled?: unknown } | null }
+  const steps = Number(a.time?.steps ?? 0)
+  const boardEnabled = a.board?.enabled === true
   return steps > 0 || boardEnabled
 }
 
-function gateRequirements(task) {
-  const missing = []
+function gateRequirements(task: GateTask): GateResult {
+  const missing: GateMissing[] = []
   if (String(task.objective ?? '').trim().length < 8) {
     missing.push({ field: 'objective', why: '目标至少 8 个字，写清要解决什么' })
   }
@@ -88,11 +143,11 @@ function gateRequirements(task) {
   return collect(missing)
 }
 
-function gatePlan(task, context) {
+function gatePlan(task: GateTask, context: GateContext): GateResult {
   // The requirements bar moved here: a card is born in `requirements`, so the
   // "did the human write something worth planning" check now guards the step
   // that actually costs work — entering the plan zone.
-  const missing = [...gateRequirements(task).missing]
+  const missing: GateMissing[] = [...(gateRequirements(task).missing ?? [])]
   if (!String(task.planSlug ?? '').trim() || !String(task.planRoot ?? '').trim()) {
     missing.push({ field: 'planSlug', why: '未指定计划目录（.agents/plans/<slug>/）' })
   }
@@ -107,14 +162,14 @@ function gatePlan(task, context) {
   return collect(missing)
 }
 
-function gateExecution(task, context) {
-  const missing = []
+function gateExecution(task: GateTask, context: GateContext): GateResult {
+  const missing: GateMissing[] = []
   const bindings = Array.isArray(context.bindings) ? context.bindings : []
   if (bindings.length === 0) {
     missing.push({ field: 'binding', why: '执行区要求至少绑定一个会话' })
   }
   const anchors = context.anchors && typeof context.anchors === 'object' ? context.anchors : {}
-  const active = bindings.some(binding => anchorHasActivity(anchors[binding.sessionId]))
+  const active = bindings.some(binding => anchorHasActivity(anchors[String(binding?.sessionId ?? '')]))
   if (bindings.length > 0 && !active) {
     missing.push({ field: 'anchor', why: '绑定会话还没有 progress-union 活动（steps=0 且 board 未启用）' })
   }
@@ -122,13 +177,13 @@ function gateExecution(task, context) {
 }
 
 /** A card is plan-backed when it was imported from a codeplan plan directory. */
-function isPlanCard(task) {
+function isPlanCard(task: GateTask): boolean {
   return String(task?.source ?? '') === 'plan' || Boolean(String(task?.planSlug ?? '').trim())
 }
 
-function gateDone(task, context, options = {}) {
-  const missing = []
-  const warnings = []
+function gateDone(task: GateTask, context: GateContext, options: { relaxed?: boolean } = {}): GateResult {
+  const missing: GateMissing[] = []
+  const warnings: GateMissing[] = []
   const actor = String(context.actor ?? 'model')
   const relaxed = options.relaxed === true
   const note = String(context.confirm ?? '').trim()
@@ -191,14 +246,14 @@ function gateDone(task, context, options = {}) {
  * @param context - `{actor, planCache, bindings, anchors, hasSpec, confirm, force}`
  * @returns `{ok, code, missing, forced?}`
  */
-export function checkGate(task, target, context = {}) {
+export function checkGate(task: GateTask | null | undefined, target: string | null | undefined, context: GateContext = {}): GateResult {
   const from = String(task?.stage ?? '')
   const to = String(target ?? '')
   const actor = String(context.actor ?? 'model')
   const force = context.force === true
-  if (!STAGES.includes(to)) return reject('INVALID_STAGE', 'stage', `未知阶段 ${to}`)
+  if (!(STAGES as readonly string[]).includes(to)) return reject('INVALID_STAGE', 'stage', `未知阶段 ${to}`)
   if (from === to) return { ok: true, code: 'NOOP', missing: [] }
-  if (!STAGES.includes(from)) return reject('INVALID_STAGE', 'stage', `未知起始阶段 ${from}`)
+  if (!(STAGES as readonly string[]).includes(from)) return reject('INVALID_STAGE', 'stage', `未知起始阶段 ${from}`)
   // The parking zone is a side branch: it is entered from anywhere a human
   // wants to shelve work and left only back to execution.
   if (to === PARKED_STAGE) return gateParked(task, actor)
@@ -217,21 +272,21 @@ export function checkGate(task, target, context = {}) {
   }
   // R4: a human may drag a plan card straight to `done` once its plan is at
   // least 85% ticked. The checklist gate keeps its 90% bar / human override.
-  const skipToDone = from === 'plan' && to === 'done' && actor === 'user' && !force && isPlanCard(task)
+  const skipToDone = from === 'plan' && to === 'done' && actor === 'user' && !force && isPlanCard(task ?? {})
   if (skipToDone && planRatio(context.planCache) >= DONE_PROGRESS_THRESHOLD) {
-    return gateDone(task, context, { relaxed: true })
+    return gateDone(task ?? {}, context, { relaxed: true })
   }
   if (delta > 1) {
     if (!force) return reject('STAGE_SKIP', 'stage', `不允许跳区（${from} → ${to}），需逐区推进或由人 force`)
     if (actor !== 'user') return reject('FORCE_HUMAN_ONLY', 'force', 'force 只能由人使用')
     return { ok: true, code: 'FORCED', forced: true, missing: [] }
   }
-  switch (to) {
-    case 'requirements': return gateRequirements(task)
-    case 'plan': return gatePlan(task, context)
-    case 'execution': return gateExecution(task, context)
+  switch (to as Stage) {
+    case 'requirements': return gateRequirements(task ?? {})
+    case 'plan': return gatePlan(task ?? {}, context)
+    case 'execution': return gateExecution(task ?? {}, context)
     case 'parked': return gateParked(task, actor)
-    case 'done': return gateDone(task, context)
+    case 'done': return gateDone(task ?? {}, context)
     default: return { ok: true, code: 'OK', missing: [] }
   }
 }
@@ -244,7 +299,7 @@ export function checkGate(task, target, context = {}) {
  * @param actor - who is moving the card
  * @returns `{ok, code, missing}`
  */
-export function gateParked(task, actor) {
+export function gateParked(task: GateTask | null | undefined, actor: string | null | undefined): GateResult {
   if (String(actor) !== 'user') {
     return reject('HUMAN_ONLY', 'actor', '搁置只能由人拖入；模型只能提候选')
   }
@@ -259,9 +314,9 @@ export function gateParked(task, actor) {
  * @param from - the zone the card is leaving
  * @returns `{ok, code, missing}`
  */
-export function gateParkedRelease(task, from) {
-  if (String(from) !== PARKED_STAGE) return gateExecution(task, {})
-  const missing = []
+export function gateParkedRelease(task: GateTask | null | undefined, from: string | null | undefined): GateResult {
+  if (String(from) !== PARKED_STAGE) return gateExecution(task ?? {}, {})
+  const missing: GateMissing[] = []
   if (!String(task?.objective ?? '').trim()) {
     missing.push({ field: 'objective', why: '搁置卡回到执行区需要有目标（否则没有可续跑的东西）' })
   }
@@ -277,10 +332,10 @@ export function gateParkedRelease(task, from) {
  * @param context - gate context
  * @returns `{ok, code, missing}`
  */
-export function checkModelAuthority(task, target, context = {}) {
+export function checkModelAuthority(task: GateTask | null | undefined, target: string | null | undefined, context: GateContext = {}): GateResult {
   if (String(target) !== 'done') return { ok: true, code: 'OK', missing: [] }
   // Only the model is barred; a human closes a manual card with `confirm`.
   if (String(context?.actor ?? 'model') !== 'model') return { ok: true, code: 'OK', missing: [] }
-  if (isPlanCard(task)) return { ok: true, code: 'OK', missing: [] }
+  if (isPlanCard(task ?? {})) return { ok: true, code: 'OK', missing: [] }
   return reject('HUMAN_ONLY', 'actor', '手工卡的 done 只能由人确认')
 }
