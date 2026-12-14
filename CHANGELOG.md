@@ -26,6 +26,11 @@ The 0.10.0 line types the five-zone gate table and the ledger/write layer withou
   (never `undefined`), the snake_case→camelCase mapping and numeric coercion are the same,
   and a 19-case differential against the pre-migration `.js` reports 0 mismatches.
 
+- **`0.10.0-rc.4` — writes.** `src/writes.ts` types the write orchestration: `WriteInput`,
+  `WriteResult`, `WriteError`, `ResumeResult`, and the gate context it builds from a
+  `TaskRow`. A rejected transition still returns `{ok:false, error}` and never throws; the
+  resume path still reports `sent:false` with the prompt text (there is no host channel).
+
 ## 0.9.0 (2026-12-14)
 
 ### The infrastructure layer moves to TypeScript
