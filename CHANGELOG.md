@@ -1,3 +1,15 @@
+## 0.11.0 (unreleased)
+
+### Plans, archives and the read faces move to TypeScript
+
+The 0.11.0 line types the plan/archive layer and the read surfaces without changing behaviour.
+
+- **`0.11.0-rc.1` — plan-parse.** `src/plan-parse.ts` names `ParsedTasks`, `PlanPhase`,
+  `PlanNextItem`, `ParsedChecklist` and `ChecklistBucket`. The regexes, BOM/CRLF handling,
+  phase bucketing and the `Must Pass`/`Should Pass` section filter are unchanged: a 48-case
+  differential (empty file, CRLF, BOM, `[x]`/`[X]`/`[ ]`, Chinese titles, no phase,
+  null/undefined input) against the pre-migration module reports 0 mismatches.
+
 ## 0.10.0 (2026-12-14)
 
 ### The ledger and write faces move to TypeScript

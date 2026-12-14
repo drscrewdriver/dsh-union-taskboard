@@ -11,12 +11,49 @@ const HEADING_RE = /^#{1,6}\s+/
 const MUST_PASS_RE = /^(must pass|必过|必须通过)/i
 const SHOULD_PASS_RE = /^(should pass|建议通过)/i
 
+/** One `## Phase N: title` bucket with its own checkbox counts. */
+export interface PlanPhase {
+  name: string
+  index: number
+  total: number
+  done: number
+}
+
+/** One unchecked task, in file order, with the phase it belongs to. */
+export interface PlanNextItem {
+  text: string
+  phase: string
+}
+
+/** Result of parsing a `tasks.md`. */
+export interface ParsedTasks {
+  ok: boolean
+  total: number
+  done: number
+  phases: PlanPhase[]
+  currentPhase: string
+  nextItems: PlanNextItem[]
+}
+
+/** One checklist bucket (`Must Pass` / `Should Pass`). */
+export interface ChecklistBucket {
+  total: number
+  done: number
+}
+
+/** Result of parsing a `checklist.md`. */
+export interface ParsedChecklist {
+  ok: boolean
+  mustPass: ChecklistBucket
+  shouldPass: ChecklistBucket
+}
+
 /**
  * Strip a leading BOM and normalize line endings to `\n`.
  * @param text - raw file text
  * @returns normalized text
  */
-export function normalizeText(text) {
+export function normalizeText(text: unknown): string {
   if (typeof text !== 'string') return ''
   let out = text
   if (out.charCodeAt(0) === 0xfeff) out = out.slice(1)
@@ -28,13 +65,13 @@ export function normalizeText(text) {
  * @param text - `tasks.md` content
  * @returns `{ok, total, done, phases, currentPhase, nextItems}`
  */
-export function parseTasks(text) {
+export function parseTasks(text: unknown): ParsedTasks {
   const source = normalizeText(text)
-  const phases = []
-  const nextItems = []
+  const phases: PlanPhase[] = []
+  const nextItems: PlanNextItem[] = []
   let total = 0
   let done = 0
-  let current = null
+  let current: PlanPhase | null = null
   for (const rawLine of source.split('\n')) {
     const line = rawLine.trimEnd()
     if (!line) continue
@@ -79,10 +116,10 @@ export function parseTasks(text) {
  * @param text - `checklist.md` content
  * @returns `{ok, mustPass:{total,done}, shouldPass:{total,done}}`
  */
-export function parseChecklist(text) {
+export function parseChecklist(text: unknown): ParsedChecklist {
   const source = normalizeText(text)
-  const result = { ok: false, mustPass: { total: 0, done: 0 }, shouldPass: { total: 0, done: 0 } }
-  let section = null
+  const result: ParsedChecklist = { ok: false, mustPass: { total: 0, done: 0 }, shouldPass: { total: 0, done: 0 } }
+  let section: 'must' | 'should' | null = null
   for (const rawLine of source.split('\n')) {
     const line = rawLine.trimEnd()
     if (!line) continue
@@ -107,7 +144,7 @@ export function parseChecklist(text) {
  * @param text - `spec.md` content
  * @returns the title or an empty string
  */
-export function parseSpecTitle(text) {
+export function parseSpecTitle(text: unknown): string {
   for (const rawLine of normalizeText(text).split('\n')) {
     const match = /^#\s*(?:Spec\s*[:：]\s*)?(.+)$/i.exec(rawLine.trimEnd())
     if (match) return match[1].trim()
