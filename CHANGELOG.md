@@ -1,4 +1,4 @@
-## 0.13.0 (unreleased)
+## 0.13.0 (2026-12-14)
 
 ### The tool surface and the assembly root move to TypeScript
 
