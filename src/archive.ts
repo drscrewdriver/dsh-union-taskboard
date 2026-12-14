@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { appendEvent, findTaskRow, listTasks, serializeTask, withTransaction } from './ledger.js'
+import type { SqliteDatabase } from './db.js'
+import type { TaskView } from './ledger.js'
 
 /** Where an aged-out plan directory is parked, per workspace. */
 export const ARCHIVE_DIR = '.archive'
@@ -8,6 +10,64 @@ export const ARCHIVE_DIR = '.archive'
 export const PLANS_REL = path.join('.agents', 'plans')
 
 const DAY_MS = 86_400_000
+
+/** Card projection slice the archive face reads. */
+export interface ArchiveTask {
+  id?: unknown
+  code?: unknown
+  stage?: unknown
+  archivedAt?: unknown
+  doneAt?: unknown
+  planRoot?: unknown
+  planSlug?: unknown
+  workspace?: unknown
+  archivedPath?: unknown
+}
+
+/** The fs slice archiving uses; tests inject a fake one. */
+export interface ArchiveIo {
+  existsSync: (file: string) => boolean
+  mkdirSync: (dir: string, options: { recursive: true }) => unknown
+  renameSync: (from: string, to: string) => void
+}
+
+/** Partial override of `ArchiveIo` for tests. */
+export type ArchiveIoOverrides = Partial<ArchiveIo>
+
+/** Result of one archive/restore. */
+export interface ArchiveResult {
+  ok: boolean
+  id?: unknown
+  moved?: boolean
+  from?: string
+  to?: string
+  reason?: string
+  error?: string
+}
+
+/** Options for `archiveCard` / `restoreCard`. */
+export interface ArchiveCardOptions {
+  db?: SqliteDatabase | null
+  task?: ArchiveTask | null
+  io?: ArchiveIoOverrides
+  now?: unknown
+}
+
+/** Options for `archiveSweep`. */
+export interface ArchiveSweepOptions {
+  db?: SqliteDatabase | null
+  windowDays?: unknown
+  now?: unknown
+  io?: ArchiveIoOverrides
+}
+
+/** Result of one sweep. */
+export interface ArchiveSweepSummary {
+  checked: number
+  archived: { id?: unknown; code?: unknown; moved?: boolean; to?: string }[]
+  skipped: { id?: unknown; code?: unknown; reason?: string }[]
+  failed: { id?: unknown; code?: unknown; reason?: string; error?: string }[]
+}
 
 /**
  * Cards that should leave the done list: `done`, not archived yet, and older
@@ -19,7 +79,7 @@ const DAY_MS = 86_400_000
  * @param now - epoch ms
  * @returns the cards to archive
  */
-export function archiveCandidates(tasks, windowDays, now = Date.now()) {
+export function archiveCandidates(tasks: readonly ArchiveTask[] | null | undefined, windowDays: unknown, now: number = Date.now()): ArchiveTask[] {
   const days = Number(windowDays) || 0
   if (!(days > 0)) return []
   return (Array.isArray(tasks) ? tasks : []).filter(task =>
@@ -31,7 +91,7 @@ export function archiveCandidates(tasks, windowDays, now = Date.now()) {
 }
 
 /** Directory a plan card owns on disk, or `''` when it has none. */
-export function planDirOf(task) {
+export function planDirOf(task: ArchiveTask | null | undefined): string {
   return String((task && task.planRoot) || '').trim()
 }
 
@@ -43,9 +103,9 @@ export function planDirOf(task) {
  * @param options - `{db, task, io?, now?}`
  * @returns `{ok, id, moved, from, to, reason}`
  */
-export function archiveCard(options = {}) {
+export function archiveCard(options: ArchiveCardOptions = {}): ArchiveResult {
   const db = options.db
-  const io = options.io || fs
+  const io: ArchiveIo = (options.io || fs) as ArchiveIo
   const now = Number(options.now) || Date.now()
   const task = options.task
   if (!db || !task) return { ok: false, reason: 'NO_TASK' }
@@ -62,7 +122,7 @@ export function archiveCard(options = {}) {
       io.renameSync(from, to)
       moved = true
     } catch (error) {
-      return { ok: false, reason: 'MOVE_FAILED', from, to, error: String(error && error.message) }
+      return { ok: false, reason: 'MOVE_FAILED', from, to, error: String(error && (error as Error).message) }
     }
   }
   try {
@@ -81,7 +141,7 @@ export function archiveCard(options = {}) {
     if (moved) {
       try { io.renameSync(to, from) } catch { /* the ledger is authoritative; a stuck dir is reported below */ }
     }
-    return { ok: false, reason: 'DB_ERROR', error: String(error && error.message) }
+    return { ok: false, reason: 'DB_ERROR', error: String(error && (error as Error).message) }
   }
   return { ok: true, id: task.id, moved, from, to }
 }
@@ -93,9 +153,9 @@ export function archiveCard(options = {}) {
  * @param options - `{db, task, io?, now?}`
  * @returns `{ok, id, moved, from, to, reason}`
  */
-export function restoreCard(options = {}) {
+export function restoreCard(options: ArchiveCardOptions = {}): ArchiveResult {
   const db = options.db
-  const io = options.io || fs
+  const io: ArchiveIo = (options.io || fs) as ArchiveIo
   const now = Number(options.now) || Date.now()
   const task = options.task
   if (!db || !task) return { ok: false, reason: 'NO_TASK' }
@@ -112,7 +172,7 @@ export function restoreCard(options = {}) {
       io.renameSync(archivedPath, to)
       moved = true
     } catch (error) {
-      return { ok: false, reason: 'MOVE_FAILED', from: archivedPath, to, error: String(error && error.message) }
+      return { ok: false, reason: 'MOVE_FAILED', from: archivedPath, to, error: String(error && (error as Error).message) }
     }
   }
   try {
@@ -131,7 +191,7 @@ export function restoreCard(options = {}) {
     if (moved) {
       try { io.renameSync(to, archivedPath) } catch { /* reported below */ }
     }
-    return { ok: false, reason: 'DB_ERROR', error: String(error && error.message) }
+    return { ok: false, reason: 'DB_ERROR', error: String(error && (error as Error).message) }
   }
   return { ok: true, id: task.id, moved, from: archivedPath, to }
 }
@@ -143,13 +203,13 @@ export function restoreCard(options = {}) {
  * @param options - `{db, windowDays, now?, io?}`
  * @returns `{checked, archived[], skipped[], failed[]}`
  */
-export function archiveSweep(options = {}) {
+export function archiveSweep(options: ArchiveSweepOptions = {}): ArchiveSweepSummary {
   const db = options.db
   const now = Number(options.now) || Date.now()
-  const summary = { checked: 0, archived: [], skipped: [], failed: [] }
+  const summary: ArchiveSweepSummary = { checked: 0, archived: [], skipped: [], failed: [] }
   if (!db) return summary
   const tasks = listTasks(db, { limit: 10_000 })
-  const candidates = archiveCandidates(tasks, options.windowDays, now)
+  const candidates = archiveCandidates(tasks as unknown as ArchiveTask[], options.windowDays, now)
   summary.checked = candidates.length
   for (const task of candidates) {
     const result = archiveCard({ db, task, io: options.io, now })
@@ -161,7 +221,7 @@ export function archiveSweep(options = {}) {
 }
 
 /** Reload one card after an archive/restore, or `null`. */
-export function reloadTask(db, id) {
+export function reloadTask(db: SqliteDatabase, id: unknown): TaskView | null {
   const row = findTaskRow(db, id)
   return row ? serializeTask(row) : null
 }
