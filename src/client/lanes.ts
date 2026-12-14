@@ -5,8 +5,9 @@
  * (`test/client-lanes.test.mjs`) renders the same fixtures through
  * `client.js#__test` and these factories and compares the element trees.
  */
+import { createAsks } from './asks.js'
 import { getHostCtx } from './core.js'
-import { askText, shortId, splitStep } from './lookup.js'
+import { shortId, splitStep } from './lookup.js'
 
 /** The element shape the host's `React.createElement` returns; only tests read it. */
 export type RenderNode = any
@@ -106,6 +107,7 @@ export interface Lanes {
 
 export function createLanes(runtime: LaneRuntime): Lanes {
   const { h, useState } = runtime
+  const { askStrip } = createAsks({ h })
 
   function RunningStrip({ running, t }: RunningStripProps): RenderNode {
     const list = Array.isArray(running) ? running : []
@@ -143,18 +145,6 @@ export function createLanes(runtime: LaneRuntime): Lanes {
       return false
     } catch { return false }
   }
-
-  /* 与左侧栏黄标同源同义：open 才脉动，continued（超时仍可答）只弱化。 */
-  const askStrip = (item: LaneItem, t: Translate): RenderNode => (item.ask
-    ? h('div', {
-      className: 'utb-ask', 'data-ask-kind': item.ask.kind, 'data-ask-count': String(item.ask.count || 1),
-      'data-pulse': item.ask.kind === 'open' ? 'true' : undefined,
-      title: item.ask.question || t('exec.askHint'),
-    },
-      h('span', { className: 'utb-ask-dot', 'aria-hidden': 'true' }), h('span', { className: 'utb-ask-label' }, t('exec.ask')),
-      item.ask.count > 1 ? h('span', { className: 'utb-chip utb-ask-chip' }, String(item.ask.count)) : null,
-      h('span', { className: 'utb-ask-text' }, askText(item.ask.question)))
-    : null)
 
   const laneMeta = (item: LaneItem, t: Translate): RenderNode[] => [
     /* Which plan this session is bound to. `planSlug` is '' when unbound, and

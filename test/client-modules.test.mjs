@@ -74,7 +74,8 @@ function normalize(node) {
     else if (value && typeof value === 'object' && !Array.isArray(value)) props[key] = JSON.parse(JSON.stringify(value))
     else props[key] = value
   }
-  return { type: node.type, props, children: (node.children || []).map(normalize) }
+  const type = typeof node.type === 'function' ? (node.type.name || '[fn]') : node.type
+  return { type, props, children: (node.children || []).map(normalize) }
 }
 
 const lookupModule = await bundleModule('src/client/lookup.ts')
@@ -231,4 +232,50 @@ test('drawer：详情抽屉元素树与 legacy 一致', () => {
   assert.deepEqual(normalize(drawer.Detail(props)), normalize(legacy.Detail(props)))
   assert.deepEqual(normalize(drawer.Detail({ ...props, card: { ...card, stage: 'done' }, plans: [], sessions: [], events: [] })), normalize(legacy.Detail({ ...props, card: { ...card, stage: 'done' }, plans: [], sessions: [], events: [] })))
   assert.equal(drawer.Detail({ ...props, card: null }), null)
+})
+const asksModule = await bundleModule('src/client/asks.ts')
+const panelModule = await bundleModule('src/client/panel.ts')
+
+test('asks：等待条 / 卡片等待章与 legacy 树一致', () => {
+  const asks = asksModule.createAsks({ h: ReactStub.createElement })
+  const t = key => key
+  for (const ask of [null, undefined, { kind: 'open', count: 2, question: '继续吗？' }, { kind: 'continued', count: 1 }]) {
+    assert.deepEqual(normalize(asks.askStrip({ ask }, t)), normalize(legacy.askStrip({ ask }, t)))
+  }
+  assert.equal(asks.askChip(null, t), null)
+  assert.equal(asks.askChip(undefined, t), null)
+  const chip = normalize(asks.askChip({ kind: 'open', count: 2, question: 'q' }, t))
+  assert.equal(chip.props.className, 'utb-meta')
+  assert.equal(chip.children[0].props.className, 'utb-chip utb-ask-chip')
+  assert.equal(chip.children[0].props['data-ask-kind'], 'open')
+  assert.equal(chip.children[0].children[0], 'card.ask 2')
+})
+
+test('panel：列 / 排序选择器元素树与 legacy 一致', () => {
+  const t = key => key
+  const cards = cardsModule.createCards({ h: ReactStub.createElement })
+  const lanes = lanesModule.createLanes({ h: ReactStub.createElement, useState: ReactStub.useState })
+  const asks = asksModule.createAsks({ h: ReactStub.createElement })
+  void asks
+  const panel = panelModule.createPanel({
+    h: ReactStub.createElement,
+    useState: ReactStub.useState,
+    useRef: ReactStub.useRef,
+    useCallback: ReactStub.useCallback,
+    useEffect: ReactStub.useEffect,
+    Card: cards.Card,
+    LiveLane: lanes.LiveLane,
+    StalledLane: lanes.StalledLane,
+  })
+  const card = { id: 'utk_1', code: 'UT-1', title: '列卡片', source: 'manual', stage: 'execution', bindings: [] }
+  const row = { sessionId: 's1', percent: 30, state: 'running', planSlug: 'p', total: 2, done: 1, bound: true }
+  const fixtures = [
+    { stage: 'execution', cards: [card], t, lane: [row], stalled: [row], onDrop() {} },
+    { stage: 'requirements', cards: [], t },
+    { stage: 'done', cards: [card], archivedCards: [card], archivedOpen: true, onToggleArchived() {}, t, onArchive() {} },
+  ]
+  for (const props of fixtures) assert.deepEqual(normalize(panel.Column(props)), normalize(legacy.Column(props)), props.stage)
+  for (const sort of [null, { mode: 'updated', dir: 'desc' }, { mode: 'bogus', dir: 'asc' }]) {
+    assert.deepEqual(normalize(panel.SortSelect({ sort, t })), normalize(legacy.SortSelect({ sort, t })))
+  }
 })

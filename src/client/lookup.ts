@@ -162,7 +162,7 @@ export function railScrollFromPointer(input: RailPointerInput | null | undefined
 }
 
 /** Paint the thumb from the body's current scroll; no state, no render. */
-export function paintThumb(node: { scrollHeight?: number; clientHeight?: number; scrollTop?: number } | null | undefined, thumb: { style: { transform: string } } | null | undefined, geo: RailGeometry | null | undefined): void {
+export function paintThumb(node: { scrollHeight?: number; clientHeight?: number; scrollTop?: number } | null | undefined, thumb: { style: { transform?: string } } | null | undefined, geo: RailGeometry | null | undefined): void {
   if (!node || !thumb || !geo || !geo.visible) return
   const maxScroll = Math.max(0, (node.scrollHeight || 0) - (node.clientHeight || 0)), travel = Math.max(0, geo.trackHeight - geo.thumbHeight)
   const top = maxScroll > 0 && travel > 0 ? Math.round(((node.scrollTop || 0) / maxScroll) * travel) : 0

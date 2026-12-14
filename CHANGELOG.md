@@ -5,6 +5,15 @@
 The 0.14.0 line splits the 998-line `client.js` into typed modules under `src/client/` and
 switches the shipped client entry to the esbuild bundle `lib/client.js`.
 
+- **`0.14.0-rc.4` — asks and the column scaffolding.** `src/client/asks.ts` owns the
+  ask plane (`askStrip` for lanes, `askChip` for cards) and is now shared by the
+  lane and card factories; `src/client/panel.ts` extracts `Column` (header, scroll
+  body, rail geometry/drag, live+stalled lanes, cards, archived group) and
+  `SortSelect` as a `createPanel({h, useState, useRef, useCallback, useEffect,
+  Card, LiveLane, StalledLane})` factory. The surface-classes gate now scans
+  `src/client --ext .ts` (54 classes defined) as well as the legacy entry, so the
+  future source cannot drift from the stylesheet it ships.
+
 - **`0.14.0-rc.3` — cards and the drawer.** `src/client/cards.ts` extracts `Card`,
   `metaChip`, `chipCard`, `planBar` and `archiveButton` as a `createCards({h})`
   factory; `src/client/drawer.ts` extracts the detail drawer (`Detail`) with

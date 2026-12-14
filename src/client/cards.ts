@@ -4,9 +4,10 @@
  * `test/client-modules.test.mjs` renders the same fixtures through
  * `client.js#__test` and these factories and compares the element trees.
  */
+import { createAsks } from './asks.js'
 import { planProgress } from './lookup.js'
 import type { Progress } from './lookup.js'
-import type { H, RenderNode, Translate } from './lanes.js'
+import type { H, LaneAsk, RenderNode, Translate } from './lanes.js'
 
 export interface CardAsk {
   kind?: string
@@ -70,6 +71,7 @@ export interface Cards {
 
 export function createCards(runtime: CardsRuntime): Cards {
   const { h } = runtime
+  const { askChip } = createAsks({ h })
 
   function Card({ card, t, onOpen, onDragStart, dragging, onArchive, onUnarchive }: CardProps): RenderNode {
     const progress = planProgress(card.plan)
@@ -94,10 +96,7 @@ export function createCards(runtime: CardsRuntime): Cards {
       progress ? planBar(progress, card, t) : h('div', { className: 'utb-meta' }, h('span', null, t('card.noPlan'))),
       chipCard(card.sessionPercent, t('card.sessions')),
       card.anchorState ? metaChip(t('card.state.' + card.anchorState)) : null,
-      card.ask ? h('div', { className: 'utb-meta' }, h('span', {
-        className: 'utb-chip utb-ask-chip', 'data-ask-kind': card.ask.kind,
-        title: card.ask.question || t('card.askHint'),
-      }, t('card.ask') + (card.ask.count > 1 ? ' ' + card.ask.count : ''))) : null,
+      askChip(card.ask, t),
       bindings.length === 0 ? null : metaChip(t('card.bindings') + ' ' + bindings.length),
       card.stage !== 'done' || (!onArchive && !onUnarchive) ? null : archiveButton(card, archived, onArchive, onUnarchive, t),
     )
