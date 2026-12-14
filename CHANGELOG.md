@@ -10,6 +10,13 @@ The 0.11.0 line types the plan/archive layer and the read surfaces without chang
   differential (empty file, CRLF, BOM, `[x]`/`[X]`/`[ ]`, Chinese titles, no phase,
   null/undefined input) against the pre-migration module reports 0 mismatches.
 
+- **`0.11.0-rc.2` — plan-scan.** `src/plan-scan.ts` types the plan discovery/import face:
+  `PlanIo` (injectable fs slice), `PlanDescriptor`, `RefreshResult`, `ImportSummary`. The
+  mtime short-circuit, checklist read, `plan_root` uniqueness and the ENOENT branches are
+  unchanged; a differential over two temporary workspaces (plan with spec+checklist, plan
+  without, non-plan directory) reports 0 mismatches on scan, import, idempotent re-import and
+  cache refresh.
+
 ## 0.10.0 (2026-12-14)
 
 ### The ledger and write faces move to TypeScript

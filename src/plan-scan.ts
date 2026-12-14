@@ -2,13 +2,70 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseChecklist, parseSpecTitle, parseTasks } from './plan-parse.js'
 import { appendEvent, createTask, findTaskRow, getPlanCache, upsertPlanCache } from './ledger.js'
+import type { SqliteDatabase } from './db.js'
+import type { PlanCacheView, TaskRow, TaskView } from './ledger.js'
 
-function defaultIo(overrides = {}) {
+/** The fs slice this module calls; tests inject a fake one. */
+export interface PlanIo {
+  readdirSync: (dir: string, options: { withFileTypes: true }) => readonly (string | { name: string; isDirectory: () => boolean })[]
+  statSync: (file: string) => { mtimeMs?: number | string }
+  existsSync: (file: string) => boolean
+  readFileSync: (file: string, encoding: 'utf8') => string
+}
+
+/** Partial override of `PlanIo` for tests. */
+export type PlanIoOverrides = Partial<PlanIo>
+
+/** One discovered plan directory. */
+export interface PlanDescriptor {
+  slug: string
+  root: string
+  workspace: string
+  tasksPath: string
+  tasksMtime: number
+  hasSpec: boolean
+  hasChecklist: boolean
+}
+
+/** Result of refreshing one card's plan cache. */
+export interface RefreshResult {
+  ok: boolean
+  cached: boolean
+  parsed: boolean
+  cache: PlanCacheView | null
+  reason?: string
+}
+
+/** One failed import entry. */
+export interface ImportFailure {
+  workspace?: unknown
+  slug?: string
+  code?: string
+  message?: string
+}
+
+/** Result of importing every discovered plan. */
+export interface ImportSummary {
+  created: unknown[]
+  refreshed: { taskId: unknown; slug: string }[]
+  failed: ImportFailure[]
+  plans: PlanDescriptor[]
+}
+
+/** The `createTask` outcome slice `importPlans` reads. */
+interface CreateOutcome {
+  ok: boolean
+  task?: TaskView | null
+  error?: { code?: string; message?: string }
+  cursor?: number
+}
+
+function defaultIo(overrides: PlanIoOverrides = {}): PlanIo {
   return {
-    readdirSync: fs.readdirSync,
+    readdirSync: fs.readdirSync as PlanIo['readdirSync'],
     statSync: fs.statSync,
     existsSync: fs.existsSync,
-    readFileSync: fs.readFileSync,
+    readFileSync: fs.readFileSync as PlanIo['readFileSync'],
     ...overrides,
   }
 }
@@ -20,18 +77,18 @@ function defaultIo(overrides = {}) {
  * @param overrides - injectable fs operations for tests
  * @returns plan descriptors sorted by slug
  */
-export function scanPlans(workspace, overrides = {}) {
+export function scanPlans(workspace: unknown, overrides: PlanIoOverrides = {}): PlanDescriptor[] {
   if (!workspace) return []
   const io = defaultIo(overrides)
-  const plansRoot = path.join(workspace, '.agents', 'plans')
-  let entries
+  const plansRoot = path.join(String(workspace), '.agents', 'plans')
+  let entries: readonly (string | { name: string; isDirectory: () => boolean })[]
   try {
     entries = io.readdirSync(plansRoot, { withFileTypes: true })
   } catch (error) {
-    if (error && error.code === 'ENOENT') return []
+    if (error && (error as { code?: string }).code === 'ENOENT') return []
     throw error
   }
-  const plans = []
+  const plans: PlanDescriptor[] = []
   for (const entry of entries) {
     const slug = typeof entry === 'string' ? entry : entry.name
     const isDirectory = typeof entry === 'string' ? true : entry.isDirectory()
@@ -43,7 +100,7 @@ export function scanPlans(workspace, overrides = {}) {
     plans.push({
       slug,
       root,
-      workspace,
+      workspace: String(workspace),
       tasksPath,
       tasksMtime: Math.floor(Number(stat.mtimeMs) || 0),
       hasSpec: io.existsSync(path.join(root, 'spec.md')),
@@ -54,6 +111,12 @@ export function scanPlans(workspace, overrides = {}) {
   return plans
 }
 
+/** Options for `refreshPlanCache` / `importPlans`. */
+export interface RefreshOptions {
+  io?: PlanIoOverrides
+  now?: number
+}
+
 /**
  * Refresh one card's `plan_cache`. Unchanged `mtime` returns the cached parse
  * without reading the file again.
@@ -62,8 +125,11 @@ export function scanPlans(workspace, overrides = {}) {
  * @param options - `{io?, now?}`
  * @returns `{ok, cached, parsed, cache, reason?}`
  */
-export function refreshPlanCache(db, task, options = {}) {
-  const row = typeof task === 'string' ? findTaskRow(db, task) : (task && task.id && task.planRoot !== undefined ? task : findTaskRow(db, task?.id))
+export function refreshPlanCache(db: SqliteDatabase, task: unknown, options: RefreshOptions = {}): RefreshResult {
+  const candidate = task && (task as { id?: unknown }).id && (task as { planRoot?: unknown }).planRoot !== undefined
+    ? (task as unknown as TaskRow)
+    : null
+  const row = typeof task === 'string' ? findTaskRow(db, task) : candidate ?? findTaskRow(db, (task as { id?: unknown } | null | undefined)?.id)
   if (!row) return { ok: false, cached: false, parsed: false, reason: 'NOT_FOUND', cache: null }
   const root = String(row.plan_root ?? '').trim()
   if (!root) return { ok: false, cached: false, parsed: false, reason: 'NO_PLAN_ROOT', cache: null }
@@ -73,7 +139,7 @@ export function refreshPlanCache(db, task, options = {}) {
   try {
     stat = io.statSync(tasksPath)
   } catch (error) {
-    if (error && error.code === 'ENOENT') return { ok: false, cached: false, parsed: false, reason: 'TASKS_MISSING', cache: getPlanCache(db, row.id) }
+    if (error && (error as { code?: string }).code === 'ENOENT') return { ok: false, cached: false, parsed: false, reason: 'TASKS_MISSING', cache: getPlanCache(db, row.id) }
     throw error
   }
   const mtime = Math.floor(Number(stat.mtimeMs) || 0)
@@ -111,6 +177,12 @@ export function refreshPlanCache(db, task, options = {}) {
   return { ok: true, cached: false, parsed: true, cache }
 }
 
+/** Options for `importPlans`. */
+export interface ImportOptions extends RefreshOptions {
+  workspaces?: readonly unknown[] | null
+  actor?: string
+}
+
 /**
  * Import every discovered plan as a card in the plan zone and refresh its cache.
  * Idempotent: an existing `plan_root` is refreshed, never duplicated.
@@ -118,16 +190,16 @@ export function refreshPlanCache(db, task, options = {}) {
  * @param options - `{workspaces, io?, now?, actor?}`
  * @returns `{created, refreshed, failed, plans}`
  */
-export function importPlans(db, options = {}) {
+export function importPlans(db: SqliteDatabase, options: ImportOptions = {}): ImportSummary {
   const io = defaultIo(options.io)
-  const workspaces = Array.isArray(options.workspaces) ? options.workspaces.filter(Boolean) : []
-  const summary = { created: [], refreshed: [], failed: [], plans: [] }
+  const workspaces: readonly unknown[] = Array.isArray(options.workspaces) ? options.workspaces.filter(Boolean) : []
+  const summary: ImportSummary = { created: [], refreshed: [], failed: [], plans: [] }
   for (const workspace of workspaces) {
-    let plans = []
+    let plans: PlanDescriptor[] = []
     try {
-      plans = scanPlans(workspace, options.io)
+      plans = scanPlans(workspace as string, options.io)
     } catch (error) {
-      summary.failed.push({ workspace, code: 'SCAN_FAILED', message: String(error && error.message) })
+      summary.failed.push({ workspace, code: 'SCAN_FAILED', message: String(error && (error as Error).message) })
       continue
     }
     for (const plan of plans) {
@@ -140,7 +212,7 @@ export function importPlans(db, options = {}) {
             const parsed = parseSpecTitle(io.readFileSync(path.join(plan.root, 'spec.md'), 'utf8'))
             if (parsed) title = parsed
           } catch (error) {
-            if (!error || error.code !== 'ENOENT') throw error
+            if (!error || (error as { code?: string }).code !== 'ENOENT') throw error
           }
         }
         const created = createTask(db, {
@@ -153,13 +225,13 @@ export function importPlans(db, options = {}) {
           actor: options.actor ?? 'scan',
           at: options.now,
           objective: '',
-        })
+        }) as unknown as CreateOutcome
         if (!created.ok) {
-          summary.failed.push({ workspace, slug: plan.slug, code: created.error.code, message: created.error.message })
+          summary.failed.push({ workspace, slug: plan.slug, code: created.error?.code, message: created.error?.message })
           continue
         }
         summary.created.push(created.task)
-        const refreshed = refreshPlanCache(db, created.task.id, { io: options.io, now: options.now })
+        const refreshed = refreshPlanCache(db, created.task?.id, { io: options.io, now: options.now })
         if (!refreshed.ok) summary.failed.push({ workspace, slug: plan.slug, code: refreshed.reason })
         continue
       }
