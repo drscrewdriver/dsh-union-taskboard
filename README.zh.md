@@ -1,6 +1,6 @@
 # dsh-union-taskboard（大任务板）
 
-一份 codeplan 计划 = 一张卡；五区看板 `概念 → 需求 → 计划 → 执行 → 完成`；
+一份 codeplan 计划 = 一张卡；五区看板 `需求 → 计划 → 执行 → 完成`，外加 `搁置` 旁路；
 SQLite 是分配权威；`.agents/plans/<slug>/` 是计划区的标准。
 
 **纯监看/编排视图**：不开会话、不派发执行、不跑 cron、不写 progress-union。
@@ -12,11 +12,11 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 因此不会对它所展示的计划持有写权。板内的 watch 子功能（0.4.0）只同步「已进入执行区
 且已绑定」的会话进度，不挪卡、不回写账本。
 
-## 状态：`0.7.0-rc.10` — 带排序、列滑轨、锚点按需重探、完成区归档，以及会报出计划名的执行区实时道
+## 状态：`0.7.0` — 带排序、列滑轨、锚点按需重探、完成区归档，以及会报出计划名的执行区实时道
 
 | 已交付 | 后续版本 |
 | --- | --- |
-| SQLite 账本（schema V2、WAL、乐观 `revision`、追加式 `event`） | — |
+| SQLite 账本（schema V3、WAL、乐观 `revision`、追加式 `event`） | — |
 | `.agents/plans` 扫描 + `tasks.md`/`checklist.md`/`spec.md` 解析、`plan_cache` `mtime` 短路 | — |
 | 五区门槛纯函数（`src/zones.js`） | — |
 | HTTP 面：`state`/`events`/`plans`/`sessions`/`locale`/`stream`（SSE 首帧快照）/`scan`（POST 导入）/`archive`（POST 归档与还原） | — |
@@ -28,7 +28,9 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 | 完成区归档：超过 `archiveAfterDays`（默认 30 天）的卡把计划目录挪到 `<workspace>/.archive/<slug>`，卡折进本列「归档」组 | — |
 | 每张卡两个进度口径：`tasks.md` 百分比旁边并列 `checklist.md` 百分比（完成门槛两者都要） | — |
 | 锚点能力按需重探：progress-union 晚加载不再一直显示「未检测到」 | — |
-| 计划区 → 完成区跨区直拖：人操作且计划 ≥85% 勾选即可（checklist 仍须 100%） | — |
+| 计划区 → 完成区跨区直拖：人操作且计划 ≥85% 勾选即可（checklist 另按 90% 判） | — |
+| 完成门禁：checklist ≥90% 无需备注即可关闭，低于 90% 只能由人写 `confirm` 备注豁免 | — |
+| `搁置` 旁路：人可把任意卡拖进搁置区（无前置条件），回执行区只需目标 | — |
 | zh + en 内联字典、十语 locale、宿主 `/locale` 路由 | — |
 
 ## 入口：导航行 + 主栏整页
@@ -46,7 +48,7 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 
 ```console
 npm pack
-dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0-rc.8.tgz
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0.tgz
 ```
 
 宿主兼容面：`engines.dsh` 为 `>=0.2.0-0 <0.4.0-0`，4 条可选 peer
@@ -62,10 +64,12 @@ dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0-rc.8.tgz
 
 | 迁移 | 准入条件 |
 | --- | --- |
-| `concept → requirements` | `objective` ≥ 8 字、`requirements` 与 `acceptance` 非空 |
+| *新建卡* → `requirements` | `objective` ≥ 8 字、`requirements` 与 `acceptance` 非空（不再有概念区） |
 | `requirements → plan` | `planSlug`/`planRoot` 已设、`tasks.md` 可解析且 ≥ 1 个勾选项、`spec.md` 存在 |
 | `plan → execution` | ≥ 1 条绑定，且该会话 anchor 有活动（`time.steps > 0` 或 `board.enabled`） |
-| `execution → done`（计划卡） | 任务全勾；有 `checklist.md` 时 Must Pass 全勾 |
+| `execution → done`（计划卡） | 任务全勾，且有 `checklist.md` 时 `Must Pass` ≥ 90%（不足部分作为 `gate.warnings` 提醒）；人可写 `confirm` 备注豁免 |
+| `any → parked` | 仅人可拖入，无前置条件 |
+| `parked → execution` | 需有目标用于续跑；离开时不再重复整轮门禁 |
 | `execution → done`（手工卡） | `actor = user` **且**带 `confirm` 备注；模型一律拒绝 |
 
 ## HTTP 面（0.1.0 起冻结命名）

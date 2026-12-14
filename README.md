@@ -1,7 +1,7 @@
 # dsh-union-taskboard
 
 A large-task board for DSH: one codeplan plan = one card, five zones
-(`concept → requirements → plan → execution → done`), SQLite as the assignment
+(`requirements → plan → execution → done`, with `parked` as a side branch), SQLite as the assignment
 authority, and `.agents/plans/<slug>/` import as the standard for the plan zone.
 
 This is a **monitoring and orchestration view**. It never opens sessions, never
@@ -17,11 +17,11 @@ over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
 the progress of already-bound sessions in the execution zone; it does not move
 cards and does not write the ledger.
 
-## Status: `0.7.0-rc.10` — board with sorting, scroll rails, live anchor re-probing, done-zone archiving, and an execution lane that names the plan
+## Status: `0.7.0` — board with sorting, scroll rails, live anchor re-probing, done-zone archiving, and an execution lane that names the plan
 
 | Shipped | Deferred to |
 | --- | --- |
-| SQLite ledger (schema V2, WAL, optimistic `revision`, append-only `event`) | — |
+| SQLite ledger (schema V3, WAL, optimistic `revision`, append-only `event`) | — |
 | `.agents/plans` scan + `tasks.md` / `checklist.md` / `spec.md` parse, `plan_cache` with `mtime` short-circuit | — |
 | Five-zone gate table as pure functions (`src/zones.js`) | — |
 | HTTP read surface: `state`, `events`, `plans`, `sessions`, `locale`, `stream` (SSE first snapshot), `scan` (POST import) | — |
@@ -34,7 +34,8 @@ cards and does not write the ledger.
 | Two progress readings per card: `tasks.md` percentage next to `checklist.md` percentage, because the done gate needs both | — |
 | HTTP write surface gains `POST /archive` (`op: run` sweeps, `op: restore` puts one card back under `.agents/plans/`) | — |
 | Anchor capability re-probed on read, so a late-loaded progress-union stops reading as absent | — |
-| Plan-zone → done cross-zone drag for humans once the plan is ≥85% ticked (checklist still 100%) | — |
+| Plan-zone → done cross-zone drag for humans once the plan is ≥85% ticked, and a `parked` side branch that returns to execution | — |
+| Done gate: checklist at 90% closes without a note; below that a human `confirm` note is the only override | — |
 | zh + en inline dictionaries, ten shipped locales, host `/locale` route | — |
 
 ## Entry: navigation row + full main page
@@ -56,7 +57,7 @@ in both directions. The two forms are exclusive: only one is mounted at a time.
 
 ```console
 npm pack
-dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0-rc.8.tgz
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.0.tgz
 ```
 
 Host compatibility: `engines.dsh` is `>=0.2.0-0 <0.4.0-0`, and the four
@@ -75,10 +76,12 @@ preconditions hold. A rejection lists what is missing and changes no column;
 
 | Transition | Preconditions |
 | --- | --- |
-| `concept → requirements` | `objective` ≥ 8 chars, `requirements` and `acceptance` non-empty |
+| *new card* → `requirements` | `objective` ≥ 8 chars, `requirements` and `acceptance` non-empty (nothing is born in a concept zone) |
 | `requirements → plan` | `planSlug`/`planRoot` set, `tasks.md` parses with ≥ 1 checkbox, `spec.md` present |
 | `plan → execution` | ≥ 1 bound session whose anchor shows activity (`time.steps > 0` or `board.enabled`) |
-| `execution → done` (plan card) | all tasks ticked and, when `checklist.md` exists, all `Must Pass` rows ticked |
+| `execution → done` (plan card) | all tasks ticked and, when `checklist.md` exists, ≥ 90% of `Must Pass` rows ticked (the shortfall comes back as `gate.warnings`); a human `confirm` note overrides |
+| `any → parked` | human only, no preconditions — shelving is a decision, not a readiness test |
+| `parked → execution` | an `objective` to resume; the card already passed its gates once |
 | `execution → done` (manual card) | `actor = user` **and** a `confirm` note; the model is always refused |
 
 ## HTTP surface (frozen names from 0.1.0)

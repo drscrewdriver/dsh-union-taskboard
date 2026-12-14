@@ -1,3 +1,46 @@
+## 0.7.0 (2026-12-14)
+
+### The board learns five zones, archiving, and a live execution lane
+
+First stable release of the 0.7.0 line (rc.0 → rc.10, all published under the
+`next` tag). Everything below is on the same ledger; the schema moved 1 → 2 → 3
+in place and a real 216-card database was migrated and read back at each step.
+
+- **Five zones, one fewer than before.** Cards are created straight in
+  `requirements`; the old `concept` holding pen is gone. `parked` is a *side
+  branch*, not a step: a human shelves a card from anywhere with no
+  preconditions, and the only way out is back to `execution` with an
+  `objective` to resume. The gate table lives in `src/zones.js` as pure
+  functions.
+- **Done gate: 90% checklist, or a human note.** All tasks must be ticked; when
+  `checklist.md` exists the bar is `DONE_CHECKLIST_THRESHOLD = 0.9`, and the
+  shortfall returns as `gate.warnings` instead of a wall. Below 90% a human
+  `confirm` note is the only override and lands in the event as `overridden`.
+  A human dragging a plan card straight from `plan` to `done` still needs the
+  plan at ≥ 85%.
+- **Done-zone archiving.** Past `archiveAfterDays` (default 30) a card's plan
+  directory moves to `<workspace>/.archive/<slug>` and the card folds into the
+  column's archive group; `POST /archive` sweeps (`op: run`) and restores one
+  card (`op: restore`), and the ledger records `archive` / `restore` events.
+- **Two progress readings and a running census.** Cards show `tasks.md` and
+  `checklist.md` percentages side by side, because the done gate reads both.
+  The execution lane is fed by a census that subscribes to every anchor, so a
+  running session shows up even when no card is bound to it; a `parked` card
+  whose session is running is drawn in `execution` and returns to `parked`
+  once the session stops.
+- **The lane is readable.** Each row carries the plan name (`planSlug`), the
+  current step, and a copy button for the full session id; `stalled` rows fold
+  into their own strip instead of competing with what is running, and `offline`
+  rows are dropped rather than shown as executing.
+- **Anchor re-probing.** A progress-union that loads after the board is no longer
+  reported as absent: the capability is re-probed on read, and the new anchor
+  client is pushed into the census at the same time.
+- **Board ergonomics.** Global sort selector (sequence / updated / title ×
+  asc / desc, persisted) and a per-column scroll rail that only appears on
+  overflow.
+- Tests: 153 assertions across 12 suites (`check:size` keeps `client.js` under
+  1000 lines, `check:locales` covers 10 locales × the same key set).
+
 ## 0.7.0-rc.10 (2026-12-14)
 
 ### The checklist bar drops to 90%
