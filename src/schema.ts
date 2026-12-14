@@ -5,22 +5,28 @@
  * two lines there), and `parked` sits between execution and done so a human can
  * shelve work without pretending it is finished.
  */
-export const STAGES = Object.freeze(['requirements', 'plan', 'execution', 'parked', 'done'])
+export const STAGES = Object.freeze(['requirements', 'plan', 'execution', 'parked', 'done'] as const)
+
+/** A zone name, derived from the frozen list so the two can never drift. */
+export type Stage = (typeof STAGES)[number]
 
 /** The one zone that carries no gate to enter: shelving is a human decision. */
-export const PARKED_STAGE = 'parked'
+export const PARKED_STAGE: Stage = 'parked'
 
 /** Card origin. `plan` cards are imported from `.agents/plans/<slug>/`. */
-export const SOURCES = Object.freeze(['plan', 'manual', 'model'])
+export const SOURCES = Object.freeze(['plan', 'manual', 'model'] as const)
+
+/** Card origin, derived from the frozen list. */
+export type Source = (typeof SOURCES)[number]
 
 /**
  * Monotonic schema version. Forward-only: a DB at a higher version is refused,
  * never downgraded (see `migrate()` in `src/db.js`).
  */
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION: 3 = 3
 
 /** Audit event kinds. The ledger appends exactly one event per write operation. */
-export const EVENT_KINDS = Object.freeze([
+export const EVENT_KINDS: readonly string[] = Object.freeze([
   'task.created',
   'task.updated',
   'task.archived',
@@ -34,7 +40,7 @@ export const EVENT_KINDS = Object.freeze([
 ])
 
 /** DDL for schema V1. Frozen once 0.1.0 ships; later versions add, never rewrite. */
-export const SCHEMA_V1_STATEMENTS = Object.freeze([
+export const SCHEMA_V1_STATEMENTS: readonly string[] = Object.freeze([
   `CREATE TABLE IF NOT EXISTS big_task (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     id TEXT NOT NULL UNIQUE,
@@ -102,11 +108,11 @@ export const SCHEMA_V1_STATEMENTS = Object.freeze([
  * caches while foreign keys are on. `migrate()` therefore turns them off for
  * the duration of this transaction and asserts the row counts afterwards.
  */
-const V3_COLUMNS = `seq, id, title, objective, requirements, acceptance, stage,
+const V3_COLUMNS: string = `seq, id, title, objective, requirements, acceptance, stage,
   source, plan_slug, plan_root, workspace, created_by, updated_by, revision,
   created_at, updated_at, done_at, archived_at, archived_path`
 
-export const SCHEMA_V3_STATEMENTS = Object.freeze([
+export const SCHEMA_V3_STATEMENTS: readonly string[] = Object.freeze([
   `CREATE TABLE big_task_v3 (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     id TEXT NOT NULL UNIQUE,
@@ -145,7 +151,7 @@ export const SCHEMA_V3_STATEMENTS = Object.freeze([
  * done list into `<workspace>/.archive/<slug>`; `archived_path` records where the
  * plan directory went so the board can still open/restore it.
  */
-export const SCHEMA_V2_STATEMENTS = Object.freeze([
+export const SCHEMA_V2_STATEMENTS: readonly string[] = Object.freeze([
   'ALTER TABLE big_task ADD COLUMN archived_at INTEGER',
   "ALTER TABLE big_task ADD COLUMN archived_path TEXT NOT NULL DEFAULT ''",
 ])

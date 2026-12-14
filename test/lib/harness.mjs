@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { closeDb, openDb } from '../../src/db.js'
+import { closeDb, openDb } from '../../lib/src/db.js'
 
 /** Fresh temporary directory, removed by `cleanup()`. */
 export function tempDir(prefix = 'utb-') {
