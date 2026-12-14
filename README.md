@@ -17,7 +17,7 @@ over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
 the progress of already-bound sessions in the execution zone; it does not move
 cards and does not write the ledger.
 
-## Status: `0.7.1-rc.0` — the execution lane now names the plan in its own language, opens the session on double click, and shouts when a session is waiting on you
+## Status: `0.7.1` — the execution lane now names the plan in its own language, opens the session on double click, and shouts when a session is waiting on you
 
 | Shipped | Deferred to |
 | --- | --- |
@@ -60,7 +60,7 @@ in both directions. The two forms are exclusive: only one is mounted at a time.
 
 ```console
 npm pack
-dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.1-rc.0.tgz
+dsh plugin --profile <name> add ./dsh-union-taskboard-0.7.1.tgz
 ```
 
 Host compatibility: `engines.dsh` is `>=0.2.0-0 <0.4.0-0`, and the four

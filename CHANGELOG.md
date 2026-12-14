@@ -1,3 +1,26 @@
+## 0.7.1 (2026-12-14)
+
+### The execution lane reads like the plan, and shouts when a session waits
+
+First stable release of the 0.7.1 line (rc.0 was published under `next` and
+verified on a real host: `/state` carries `asks`, every lane row carries
+`planTitle` / `planSlug` / `ask`, and the shipped `client.js` holds the
+`planTitle` / `utb-ask` / `openSession` markers).
+
+- **The lane names the plan in its own language.** A row shows the title of the
+  card the session is bound to; with no binding it falls back to a
+  slug → card-title index, and only then to the raw slug. The slug moves into
+  the tooltip.
+- **Double click opens the session.** It reuses the `uiWorkspace.openSession`
+  chain proven on this host; when `sessions.retain` exists it refuses the
+  `sessions.open` fallback (which no longer writes the main view) and, with
+  no door at all, copies the id and toasts — never a silent click.
+- **Waiting-on-you alert.** The lane reads the host's `userQuestions`
+  projection — the same source as the sidebar badge — and grades it: open
+  questions pulse, sort to the top of the lane, and badge the bound card.
+- Read-only throughout: no ledger write, no schema change, no card semantics
+  touched. 172 tests green, `client.js` 999 lines (limit 1000), locales 10 × 89 keys.
+
 ## 0.7.1-rc.0 (2026-12-14)
 
 Two readability upgrades for the execution lane. Both only read planes the host
