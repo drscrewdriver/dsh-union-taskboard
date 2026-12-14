@@ -5,9 +5,54 @@ export const PROPOSAL_CODES = Object.freeze([
   'SESSION_STALE',
   'SESSION_OFFLINE',
   'READY_TO_ACCEPT',
-])
+] as const)
 
-function number(value) {
+/** One frozen proposal code. */
+export type ProposalCode = (typeof PROPOSAL_CODES)[number]
+
+/** Severity the UI colours by. */
+export type ProposalSeverity = 'info' | 'warning' | 'high'
+
+/** One read-only suggestion. */
+export interface Proposal {
+  code: ProposalCode
+  taskId: unknown
+  severity: ProposalSeverity
+  why: string
+  suggest: string
+}
+
+/** The plan-cache slice `propose` reads. */
+export interface ProposalPlan {
+  ok?: boolean
+  tasksTotal?: unknown
+  tasksDone?: unknown
+  checklistTotal?: unknown
+  checklistDone?: unknown
+}
+
+/** The session slice `propose` reads. */
+export interface ProposalSession {
+  state?: string
+  sessionId?: unknown
+  staleMin?: unknown
+}
+
+/** A board card projection as the advice engine sees it. */
+export interface ProposalTask {
+  id?: unknown
+  stage?: unknown
+  acceptance?: unknown
+  plan?: ProposalPlan | null
+  sessions?: readonly unknown[] | null
+}
+
+/** The advice engine input. */
+export interface ProposalInput {
+  tasks?: readonly ProposalTask[] | null
+}
+
+function number(value: unknown): number {
   const parsed = Number(value)
   return Number.isFinite(parsed) ? parsed : 0
 }
@@ -20,9 +65,9 @@ function number(value) {
  * @param input - `{tasks}` board card projections (with `plan` and `sessions`)
  * @returns `[{code, taskId, severity, why, suggest}]`
  */
-export function propose(input = {}) {
-  const tasks = Array.isArray(input.tasks) ? input.tasks : []
-  const out = []
+export function propose(input: ProposalInput = {}): Proposal[] {
+  const tasks: readonly ProposalTask[] = Array.isArray(input.tasks) ? input.tasks : []
+  const out: Proposal[] = []
   for (const task of tasks) {
     if (!task || !task.id) continue
     const id = task.id
@@ -34,7 +79,7 @@ export function propose(input = {}) {
     const checklistDone = plan ? number(plan.checklistDone) : 0
     const mustPassDone = checklistTotal === 0 || checklistDone === checklistTotal
     const acceptance = String(task.acceptance || '').trim()
-    const sessions = Array.isArray(task.sessions) ? task.sessions : []
+    const sessions: readonly unknown[] = Array.isArray(task.sessions) ? task.sessions : []
 
     if (acceptance.length === 0) {
       out.push({
@@ -63,7 +108,8 @@ export function propose(input = {}) {
         suggest: '核对 Must Pass 与验收，确认后迁移',
       })
     }
-    for (const session of sessions) {
+    for (const raw of sessions) {
+      const session = raw as ProposalSession | null | undefined
       if (session && session.state === 'stale') {
         out.push({
           code: 'SESSION_STALE',

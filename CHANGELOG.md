@@ -31,6 +31,12 @@ The 0.10.0 line types the five-zone gate table and the ledger/write layer withou
   `TaskRow`. A rejected transition still returns `{ok:false, error}` and never throws; the
   resume path still reports `sent:false` with the prompt text (there is no host channel).
 
+- **`0.10.0-rc.5` — proposals, and a null/undefined pass.** `src/proposals.ts` types the
+  advice engine (`Proposal`, `ProposalCode`, `ProposalSeverity`, `ProposalTask`) without
+  changing one rule. The whole 0.10.0 line was re-read for null/undefined semantics: every
+  `null` that a caller may observe (plan cache, done_at, archived_at, resume sessionId)
+  stays `null`; no `?? → ||` or `== null → !x` rewrite slipped in.
+
 ## 0.9.0 (2026-12-14)
 
 ### The infrastructure layer moves to TypeScript
