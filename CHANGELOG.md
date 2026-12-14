@@ -24,6 +24,11 @@ The 0.11.0 line types the plan/archive layer and the read surfaces without chang
   archives one aged card (dir moved to `.archive/alpha`, ledger `archived_at` set), then
   `{op:'restore'}` moves it back and clears the flag.
 
+- **`0.11.0-rc.4` — asks.** `src/asks.ts` types the pending-question read face:
+  `AskRow`, `AskRecord`, `AskKind`, `AskCacheEntry`, `ReadAsksResult`. The TTL cache, the
+  open-over-continued pick, the settled drop and the never-throw degradation
+  (`mode:'absent'|'error'`) are unchanged.
+
 ## 0.10.0 (2026-12-14)
 
 ### The ledger and write faces move to TypeScript
