@@ -5,6 +5,17 @@
 The 0.14.0 line splits the 998-line `client.js` into typed modules under `src/client/` and
 switches the shipped client entry to the esbuild bundle `lib/client.js`.
 
+- **`0.14.0-rc.2` — lookups and lanes.** `src/client/lookup.ts` extracts the pure helpers
+  (\`planProgress\`, the sort table, `SORT_KEY`/`SORT_OPTIONS`, `railGeometry`,
+  `railScrollFromPointer`, `paintThumb`, `shortId`, `splitStep`, `askText`) and
+  `src/client/lanes.ts` extracts the lane surface (\`RunningStrip\`, `LaneRow`,
+  `useLaneRows`, `LiveLane`, `StalledLane`, `probeService`, `openHostSession`,
+  `copyText`) as a `createLanes({h, useState})` factory so the module reads the
+  host's `createElement`/hooks instead of importing React. The legacy entry still
+  ships unchanged; `test/client-modules.test.mjs` renders the same fixtures through
+  `client.js#__test` and the new modules and compares element trees (red/green
+  proven), and lookup outputs are compared value by value.
+
 - **`0.14.0-rc.1` — client scaffold and bundle pipeline.** `src/client/core.ts` holds the
   shared constants and host-context accessors (`NS`, `API`, `STYLE_ID`, the seat ids,
   `fetchState`); `src/client/styles.ts` holds the stylesheet verbatim and `ensureStyle()`.
