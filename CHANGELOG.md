@@ -16,6 +16,13 @@ single public string.
   `grep -c ': any' src/tools.ts` is 0 and all six tools are fully typed. The JSON schemas,
   status branches and the 25 s watch ceiling are unchanged.
 
+- **`0.13.0-rc.3` — the assembly root.** `index.ts` types `name` / `inject` / `Config` /
+  `apply` and the host slice it reads (`HostContext`, `CapabilityState`, `ScanRecord`,
+  `ArchiveRecord`, `Internals`, `services` as `RouteServices & ToolServices`). The assembly
+  order, the degraded-mode branches, the SSE snapshot, the anchor re-probe and the lifecycle
+  disposer are unchanged; the repository root no longer holds `index.js` (npm `files` drops
+  the stale entry).
+
 ## 0.12.0 (2026-12-14)
 
 ### The realtime and route faces move to TypeScript

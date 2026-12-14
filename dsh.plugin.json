@@ -1,6 +1,6 @@
 {
   "id": "dsh-external/dsh-union-taskboard",
-  "version": "0.13.0-rc.2",
+  "version": "0.13.0-rc.3",
   "main": "./lib/index.js",
   "description": "大任务板 × progress-union 子进度：五区看板（需求/计划/执行/搁置/完成）、SQLite 权威账本、codeplan 计划区导入、执行区实时会话道（计划名 chip + 复制会话 ID）与停滞分流。入口走宿主插件页席位（导航行 + 主栏整页），席位缺席退回底栏浮层。纯监看视图，不是 watcher。",
   "engines": {

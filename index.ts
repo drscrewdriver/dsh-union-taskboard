@@ -2,28 +2,96 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import z from '@deepseek-ai/schemastery'
 import { createConfigReader } from './src/config.js'
+import type { NormalizedConfig } from './src/config.js'
 import { probeAnchor, probeCapabilities } from './src/capability.js'
 import { closeDb, openDb } from './src/db.js'
+import type { SqliteDatabase } from './src/db.js'
 import { createAnchorClient } from './src/anchor-client.js'
+import type { AnchorClient } from './src/anchor-client.js'
 import { createLiveView, createProgressPoller } from './src/live.js'
+import type { LiveView, ProgressPoller } from './src/live.js'
 import { createExecutionWatch } from './src/watch.js'
+import type { ExecutionWatch, WatchTask } from './src/watch.js'
 import { createWaiterBus } from './src/waiter.js'
+import type { WaiterBus } from './src/waiter.js'
 import { propose } from './src/proposals.js'
 import { maxCursor } from './src/ledger.js'
 import { createStreamHub } from './src/stream.js'
+import type { StreamHub } from './src/stream.js'
 import { registerRoutes } from './src/routes.js'
+import type { CapabilityLike, RouteServices, RouteWebServer, SummaryLike } from './src/routes.js'
 import { registerTools } from './src/tools.js'
+import type { HostTools, ToolServices } from './src/tools.js'
 import { importPlans, scanPlans } from './src/plan-scan.js'
+import type { PlanDescriptor } from './src/plan-scan.js'
 import { archiveSweep, reloadTask, restoreCard } from './src/archive.js'
 import { runningSessions } from './src/sessions.js'
 import { readAsks } from './src/asks.js'
+import type { AskCacheEntry } from './src/asks.js'
 import { createSessionCensus } from './src/census.js'
+import type { SessionCensus } from './src/census.js'
 import { resolvePluginRoot } from './src/plugin-root.js'
 
 const PLUGIN_ROOT = resolvePluginRoot(path.dirname(fileURLToPath(import.meta.url)))
 
 export const name = 'dsh-union-taskboard'
 export const inject = ['tools', 'webServer', 'agents']
+
+/** The host-context slice this plugin touches. */
+export interface HostContext {
+  tools?: HostTools
+  webServer?: RouteWebServer
+  get?: (name: string) => unknown
+  effect?: (fn: () => unknown, label?: string) => unknown
+}
+
+/** Capability record as the board reports it (probes plus late additions). */
+export interface CapabilityState {
+  sqlite: { ok: boolean; code?: string; version?: string; reason?: string; path?: string }
+  anchor: { ok: boolean; mode: string; code?: string; reason?: string }
+  ask?: { ok: boolean; mode: string; source: string }
+  at?: number
+}
+
+/** One plan scan outcome. */
+export interface ScanRecord {
+  ok: boolean
+  at: number
+  reason?: string
+  error?: { code: string; message: string }
+  plans?: number
+  created?: number
+  refreshed?: number
+  failed?: unknown
+}
+
+/** One archive sweep outcome. */
+export interface ArchiveRecord {
+  ok: boolean
+  at?: number
+  reason?: string
+  windowDays?: number
+  archived?: unknown[]
+  code?: string
+  [field: string]: unknown
+}
+
+interface Internals {
+  db: SqliteDatabase | null
+  live: LiveView | null
+  hub: StreamHub | null
+  poller: ProgressPoller | null
+  census: SessionCensus | null
+  watch: ExecutionWatch | null
+  waiters: WaiterBus
+  anchorClient: AnchorClient | null
+  capability: CapabilityState
+  lastScan: ScanRecord | null
+  lastError: { code: string; message: string; at: number } | null
+  lastArchive: ArchiveRecord | null
+  scanTimer: ReturnType<typeof setInterval> | null
+  askCache: Map<string, AskCacheEntry>
+}
 
 /**
  * Settings card leaves. Every leaf is `.volatile()` so the host renders a form
@@ -53,7 +121,7 @@ export const Config = z.object({
  * @param ctx - host context (`webServer` injected, `ctx.get` or direct property)
  * @returns origin string, or `''` when nothing is known
  */
-export function anchorBaseUrl(ctx) {
+export function anchorBaseUrl(ctx: HostContext | null | undefined): string {
   const explicit = process.env.DSH_UNION_TASKBOARD_ANCHOR_BASE
   if (explicit) return explicit
   const url = process.env.DSH_WEB_URL
@@ -62,7 +130,8 @@ export function anchorBaseUrl(ctx) {
   if (port) return `http://127.0.0.1:${port}`
   try {
     const direct = ctx && ctx.webServer
-    const server = direct || (ctx && typeof ctx.get === 'function' ? ctx.get('webServer') : null)
+    const rawServer = direct || (ctx && typeof ctx.get === 'function' ? ctx.get('webServer') : null)
+    const server = rawServer as { getOrigin?: () => unknown } | null
     if (server && typeof server.getOrigin === 'function') {
       const origin = server.getOrigin()
       if (origin && typeof origin === 'string') return origin
@@ -80,9 +149,10 @@ export function anchorBaseUrl(ctx) {
  * @param ctx - host context (injects `tools`, `webServer`, `agents`)
  * @param config - cordis Config object
  */
-export async function apply(ctx, config) {
+export async function apply(ctx: HostContext, config: unknown): Promise<void> {
   const configReader = createConfigReader(config)
-  const internals = {
+  const cfgOf = (): NormalizedConfig => configReader.get()
+  const internals: Internals = {
     db: null,
     live: null,
     hub: null,
@@ -94,28 +164,31 @@ export async function apply(ctx, config) {
     capability: { sqlite: { ok: false, code: 'NOT_PROBED' }, anchor: { ok: false, mode: 'absent' } },
     lastScan: null,
     lastError: null,
+    lastArchive: null,
     scanTimer: null,
     /* Session-id → ask reading, TTL'd by `src/asks.js`: the board and the SSE
        frame both read the same map, so one frame never costs a second walk. */
     askCache: new Map(),
   }
-  const log = (level, message, detail) => {
+  const log = (...args: unknown[]): void => {
+    const [level, message, detail] = args
     try {
-      const sink = console[level] || console.warn
-      if (detail === undefined) sink(`[union-taskboard] ${message}`)
-      else sink(`[union-taskboard] ${message}`, detail)
+      const sink = ((console as unknown as Record<string, (...a: unknown[]) => void>)[String(level)]) || console.warn
+      if (detail === undefined) sink(`[union-taskboard] ${String(message)}`)
+      else sink(`[union-taskboard] ${String(message)}`, detail)
     } catch {
       // Logging must never break startup.
     }
   }
 
-  function workspaces() {
-    const roots = new Set()
+  function workspaces(): string[] {
+    const roots = new Set<string>()
     try {
-      const agents = typeof ctx.get === 'function' ? ctx.get('agents') : null
+      const agents = typeof ctx.get === 'function' ? (ctx.get('agents') as { list?: () => unknown[] } | null) : null
       const list = agents && typeof agents.list === 'function' ? agents.list() : []
       for (const agent of list) {
-        const cwd = agent && agent.session && agent.session.header ? agent.session.header.cwd : ''
+        const typed = agent as { session?: { header?: { cwd?: unknown } } } | null
+        const cwd = typed && typed.session && typed.session.header ? typed.session.header.cwd : ''
         if (typeof cwd === 'string' && cwd.trim()) roots.add(cwd)
       }
     } catch (error) {
@@ -125,8 +198,8 @@ export async function apply(ctx, config) {
     return [...roots]
   }
 
-  function scanNow(reason) {
-    if (!internals.db) return { ok: false, code: 'SQLITE_UNAVAILABLE' }
+  function scanNow(reason: string): ScanRecord {
+    if (!internals.db) return { ok: false, code: 'SQLITE_UNAVAILABLE', at: Date.now() } as ScanRecord & { code: string }
     const at = Date.now()
     try {
       const summary = importPlans(internals.db, { workspaces: workspaces(), actor: 'scan', now: at })
@@ -140,7 +213,8 @@ export async function apply(ctx, config) {
         failed: summary.failed,
       }
     } catch (error) {
-      internals.lastScan = { ok: false, at, reason, error: { code: (error && error.code) || 'SCAN_FAILED', message: String((error && error.message) || error) } }
+      const typed = error as { code?: string; message?: string } | null
+      internals.lastScan = { ok: false, at, reason, error: { code: typed?.code || 'SCAN_FAILED', message: String(typed?.message ?? error) } }
       log('warn', '计划扫描失败', error)
     }
     if (internals.live) internals.live.bump()
@@ -154,7 +228,7 @@ export async function apply(ctx, config) {
       }
       internals.waiters.wake(maxCursor(internals.db))
     }
-    return internals.lastScan
+    return internals.lastScan as ScanRecord
   }
 
   /**
@@ -164,9 +238,9 @@ export async function apply(ctx, config) {
    * @param reason - why the sweep ran (recorded in `lastArchive`)
    * @returns sweep summary, or `{ok:false, code}` when there is no ledger
    */
-  function archiveNow(reason) {
+  function archiveNow(reason: string): ArchiveRecord {
     if (!internals.db) return { ok: false, code: 'SQLITE_UNAVAILABLE' }
-    const cfg = configReader.get()
+    const cfg = cfgOf()
     const summary = archiveSweep({ db: internals.db, windowDays: cfg.archiveAfterDays })
     internals.lastArchive = { ok: true, at: Date.now(), reason, windowDays: cfg.archiveAfterDays, ...summary }
     if (summary.archived.length > 0) {
@@ -183,22 +257,23 @@ export async function apply(ctx, config) {
    * @param id - card id or `UT-<seq>`
    * @returns `{ok, task}` or an error value
    */
-  function restoreNow(id) {
+  function restoreNow(id: string): { ok: boolean; task?: unknown; error?: { code: string; message: string } } {
     if (!internals.db) return { ok: false, error: { code: 'SQLITE_UNAVAILABLE', message: '账本未打开' } }
     const task = internals.live ? internals.live.snapshot().tasks.find(item => item.id === id || item.code === id) : null
     if (!task) return { ok: false, error: { code: 'NOT_FOUND', message: '卡不存在' } }
     if (!Number(task.archivedAt || 0)) return { ok: false, error: { code: 'NOT_ARCHIVED', message: '该卡未归档' } }
-    const result = restoreCard({ db: internals.db, task })
-    if (!result.ok) return { ok: false, error: { code: result.reason, message: result.error || result.reason } }
+    const result = restoreCard({ db: internals.db, task: task as unknown as Parameters<typeof restoreCard>[0] extends { task: infer T } ? T : never })
+    if (!result.ok) return { ok: false, error: { code: String(result.reason), message: String(result.error || result.reason) } }
     if (internals.live) internals.live.bump()
     if (internals.hub) internals.hub.broadcast()
     return { ok: true, task: reloadTask(internals.db, task.id) }
   }
 
-  function listPlansNow() {    const plans = []
+  function listPlansNow(): Array<Record<string, unknown>> {
+    const plans: Array<Record<string, unknown>> = []
     for (const workspace of workspaces()) {
       try {
-        for (const plan of scanPlans(workspace)) {
+        for (const plan of scanPlans(workspace) as PlanDescriptor[]) {
           plans.push({
             slug: plan.slug,
             root: plan.root,
@@ -215,17 +290,22 @@ export async function apply(ctx, config) {
     return plans
   }
 
-  async function listSessionsNow() {
+  async function listSessionsNow(): Promise<{ mode: string; sessions: unknown[]; running: unknown[] }> {
     if (!internals.anchorClient) return { mode: 'absent', sessions: [], running: [] }
     try {
       const entries = await internals.anchorClient.list()
-      const sessions = entries.map(entry => ({
-        sessionId: entry.sessionId,
-        percent: Number(entry.anchor?.board?.summary?.percent ?? 0) || 0,
-        done: Number(entry.anchor?.board?.summary?.done ?? 0) || 0,
-        total: Number(entry.anchor?.board?.summary?.total ?? 0) || 0,
-        staleMin: Number(entry.anchor?.time?.staleMin ?? 0) || 0,
-      }))
+      const sessions = entries.map(entry => {
+        const anchor = entry.anchor as { board?: { summary?: { percent?: unknown; done?: unknown; total?: unknown } | null } | null; time?: { staleMin?: unknown } | null } | null
+        const summary = (anchor && anchor.board && anchor.board.summary) || {}
+        const time = (anchor && anchor.time) || {}
+        return {
+          sessionId: entry.sessionId,
+          percent: Number(summary.percent ?? 0) || 0,
+          done: Number(summary.done ?? 0) || 0,
+          total: Number(summary.total ?? 0) || 0,
+          staleMin: Number(time.staleMin ?? 0) || 0,
+        }
+      })
       const cards = internals.live ? internals.live.snapshot().tasks : []
       return { mode: internals.anchorClient.mode, sessions, running: runningSessions({ sessions }, cards) }
     } catch (error) {
@@ -234,7 +314,7 @@ export async function apply(ctx, config) {
     }
   }
 
-  function buildAnchorClient() {
+  function buildAnchorClient(): AnchorClient {
     return createAnchorClient({
       ctx,
       baseUrl: anchorBaseUrl(ctx),
@@ -242,7 +322,7 @@ export async function apply(ctx, config) {
     })
   }
 
-  let anchorReprobe = null
+  let anchorReprobe: Promise<boolean> | null = null
 
   /**
    * Re-probe the anchor plane on demand.
@@ -258,10 +338,10 @@ export async function apply(ctx, config) {
    *
    * @returns `true` when a client was rebuilt and injected
    */
-  async function reprobeAnchor() {
+  async function reprobeAnchor(): Promise<boolean> {
     if (internals.capability.anchor.mode !== 'absent') return false
     if (anchorReprobe) return anchorReprobe
-    const run = (async () => {
+    const run = (async (): Promise<boolean> => {
       try {
         const capability = await probeAnchor(ctx, { baseUrl: anchorBaseUrl(ctx) })
         if (!capability || capability.mode === 'absent') return false
@@ -275,7 +355,7 @@ export async function apply(ctx, config) {
         if (internals.live) internals.live.bump()
         if (internals.hub) internals.hub.broadcast()
         if (internals.poller) internals.poller.refresh().catch(() => {})
-        if (internals.census) internals.census.refresh().catch(() => {})
+        if (internals.census) internals.census.refresh?.()?.catch(() => {})
         log('info', `锚点已就绪：${capability.mode}`)
         return true
       } catch (error) {
@@ -296,7 +376,7 @@ export async function apply(ctx, config) {
    * then publish it into the live view. Called from `/state` and the SSE snapshot
    * only, so a board that nobody watches costs no reads and no timer exists.
    */
-  function refreshAsks() {
+  function refreshAsks(): ReturnType<typeof readAsks> {
     const candidates = internals.live ? internals.live.askCandidates() : []
     const result = readAsks(ctx, Date.now(), candidates, internals.askCache)
     if (internals.capability) internals.capability.ask = { ok: result.ok, mode: result.mode, source: result.source }
@@ -304,23 +384,23 @@ export async function apply(ctx, config) {
     return result
   }
 
-  const services = {
+  const services: RouteServices & ToolServices = {
     db: () => internals.db,
     live: () => internals.live,
     stream: () => internals.hub,
-    capability: () => internals.capability,
+    capability: () => internals.capability as unknown as CapabilityLike,
     ask: refreshAsks,
     viewRev: () => (internals.live ? internals.live.viewRev : 0),
     anchorMode: () => internals.capability.anchor.mode,
     listPlans: listPlansNow,
     lastScan: () => internals.lastScan,
     listSessions: listSessionsNow,
-    scan: scanNow,
+    scan: (reason: string) => scanNow(reason) as unknown as SummaryLike,
     archiveNow,
     restore: restoreNow,
     lastArchive: () => internals.lastArchive || null,
     reprobeAnchor,
-    config: () => configReader.get(),
+    config: () => cfgOf() as unknown as { allowModelStageMove?: boolean } & Record<string, unknown>,
     notifyWrite: () => {
       if (internals.live) internals.live.bump()
       if (internals.hub) internals.hub.broadcast()
@@ -328,7 +408,7 @@ export async function apply(ctx, config) {
       if (internals.db) internals.waiters.wake(maxCursor(internals.db))
     },
     waitFor: (cursor, timeoutMs) => internals.waiters.wait(cursor, timeoutMs),
-    proposalsEnabled: () => configReader.get().proposalsEnabled !== false,
+    proposalsEnabled: () => cfgOf().proposalsEnabled !== false,
     proposals: () => propose({ tasks: internals.live ? internals.live.snapshot().tasks : [] }),
     watchRows: () => (internals.watch ? internals.watch.rows : []),
     liveSessions: () => (internals.live
@@ -337,11 +417,11 @@ export async function apply(ctx, config) {
     localeDir: path.join(PLUGIN_ROOT, 'locale'),
   }
 
-  let disposeRoutes = () => {}
-  let disposeTools = () => {}
+  let disposeRoutes: () => void = () => {}
+  let disposeTools: () => void = () => {}
 
   try {
-    const cfg = configReader.get()
+    const cfg = cfgOf()
     internals.capability = await probeCapabilities(ctx, { baseUrl: anchorBaseUrl(ctx) })
 
     if (internals.capability.sqlite.ok) {
@@ -350,8 +430,9 @@ export async function apply(ctx, config) {
         internals.capability.sqlite = { ...internals.capability.sqlite, path: cfg.dbPath }
         log('info', `账本就绪：${cfg.dbPath}`)
       } catch (error) {
-        internals.capability.sqlite = { ok: false, code: (error && error.code) || 'DB_OPEN_FAILED', reason: String((error && error.message) || error) }
-        internals.lastError = { code: 'DB_OPEN_FAILED', message: internals.capability.sqlite.reason, at: Date.now() }
+        const typed = error as { code?: string; message?: string } | null
+        internals.capability.sqlite = { ok: false, code: typed?.code || 'DB_OPEN_FAILED', reason: String(typed?.message ?? error) }
+        internals.lastError = { code: 'DB_OPEN_FAILED', message: String(internals.capability.sqlite.reason), at: Date.now() }
         log('warn', '账本打开失败，看板降级', error)
       }
     } else {
@@ -362,7 +443,9 @@ export async function apply(ctx, config) {
     internals.anchorClient = buildAnchorClient()
 
     if (internals.db) {
-      internals.live = createLiveView({ db: internals.db, configReader })
+      const db = internals.db
+      internals.live = createLiveView({ db, configReader })
+      const live = internals.live
       internals.hub = createStreamHub({
         /* The SSE snapshot must carry `sessions` too: the client replaces its
            whole state from each frame, so a frame without it wipes the running
@@ -372,29 +455,29 @@ export async function apply(ctx, config) {
              cards and lane are about to be projected from. */
           try { refreshAsks() } catch { /* an ask read never breaks a frame */ }
           return {
-            ...internals.live.state({ includeEvents: false, capability: internals.capability }),
-            sessions: internals.live.sessionSummary(internals.capability.anchor.mode),
+            ...live.state({ includeEvents: false, capability: internals.capability }),
+            sessions: live.sessionSummary(internals.capability.anchor.mode),
           }
         },
         throttleMs: cfg.streamThrottleMs,
         maxClients: cfg.sseMaxClients,
       })
       internals.poller = createProgressPoller({
-        db: internals.db,
+        db,
         anchorClient: internals.anchorClient,
         intervalMs: 1000,
         onAnchors: (anchors) => {
-          internals.live.setAnchors(anchors)
+          live.setAnchors(anchors)
           if (internals.watch) {
-            internals.watch.setAnchors(anchors)
+            internals.watch.setAnchors(anchors as unknown as Parameters<ExecutionWatch['setAnchors']>[0])
             internals.watch.sync()
           }
-          internals.live.bump()
+          live.bump()
           if (internals.hub) internals.hub.broadcast()
         },
       })
       internals.watch = createExecutionWatch({
-        tasksProvider: () => internals.live.snapshot().tasks,
+        tasksProvider: () => live.snapshot().tasks as unknown as WatchTask[],
         anchorClient: internals.anchorClient,
       })
       internals.poller.start()
@@ -403,7 +486,7 @@ export async function apply(ctx, config) {
          its own slow timer so the header always knows what is running. */
       internals.census = createSessionCensus({
         anchorClient: internals.anchorClient,
-        intervalMs: configReader.get().censusIntervalMs,
+        intervalMs: cfgOf().censusIntervalMs,
         onCensus: (rows) => {
           if (!internals.live) return
           internals.live.setCensus(rows)
@@ -412,7 +495,7 @@ export async function apply(ctx, config) {
         },
       })
       internals.census.start()
-      internals.census.refresh().catch(() => {})
+      internals.census.refresh?.()?.catch(() => {})
     }
 
     try {
@@ -432,7 +515,7 @@ export async function apply(ctx, config) {
       if (typeof internals.scanTimer.unref === 'function') internals.scanTimer.unref()
     }
 
-    ctx.effect(() => () => {
+    ctx.effect!(() => () => {
       if (internals.scanTimer) {
         clearInterval(internals.scanTimer)
         internals.scanTimer = null
@@ -453,7 +536,8 @@ export async function apply(ctx, config) {
       internals.hub = null
     }, 'union-taskboard: lifecycle')
   } catch (error) {
-    internals.lastError = { code: (error && error.code) || 'APPLY_FAILED', message: String((error && error.message) || error), at: Date.now() }
+    const typed = error as { code?: string; message?: string } | null
+    internals.lastError = { code: typed?.code || 'APPLY_FAILED', message: String(typed?.message ?? error), at: Date.now() }
     log('warn', '启动失败', error)
   }
 }
