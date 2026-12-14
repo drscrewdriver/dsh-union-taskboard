@@ -17,6 +17,13 @@ The 0.11.0 line types the plan/archive layer and the read surfaces without chang
   without, non-plan directory) reports 0 mismatches on scan, import, idempotent re-import and
   cache refresh.
 
+- **`0.11.0-rc.3` — archive.** `src/archive.ts` types the archive/restore face:
+  `ArchiveTask`, `ArchiveIo` (injectable fs slice), `ArchiveResult`, `ArchiveSweepSummary`.
+  The window/day math, the flag-only path for manual cards, the rollback on a DB error and the
+  `TARGET_EXISTS` skip are unchanged. Smoke on the real route: `POST /union-taskboard/archive`
+  archives one aged card (dir moved to `.archive/alpha`, ledger `archived_at` set), then
+  `{op:'restore'}` moves it back and clears the flag.
+
 ## 0.10.0 (2026-12-14)
 
 ### The ledger and write faces move to TypeScript
