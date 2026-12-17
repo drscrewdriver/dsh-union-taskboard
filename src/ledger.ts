@@ -397,6 +397,8 @@ export function moveStage(db: SqliteDatabase, input: Record<string, unknown> = {
         from: row.stage,
         to,
         forced: input.forced === true,
+        ...(input.relaxed === true ? { relaxed: true } : {}),
+        ...(Array.isArray(input.warnings) && input.warnings.length ? { warnings: input.warnings } : {}),
         ...(input.overridden === true ? { overridden: true, note: str(input.note) } : {}),
       },
       at,

@@ -13,6 +13,30 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.16.3 (2026-12-17)
+
+### Human acceptance closes unfinished cards
+
+- **The task and checklist gates no longer block `actor: "user"` on the way to `done`.**
+  A human may close a plan, execution or parked card with unfinished `tasks.md` boxes or
+  Must-Pass rows; the skipped progress is returned as `warnings[]` and the move carries
+  `relaxed: true` instead of being rejected. The client's manual-done path accepts the same
+  jump from `plan`/`parked` as from `execution`, so the drawer's accept button is enough.
+- **The audit trail keeps the evidence.** `stage.moved` now records `relaxed` and the
+  gate `warnings` alongside `from`/`to`, so a later reader can see which boxes were still
+  open when a human closed the card. The move is not labelled `overridden` unless the
+  explicit override endpoint was used; the ordinary human path is simply `OK + relaxed`.
+- **Models keep the strict gates.** `actor: "model"` still rejects incomplete tasks or
+  checklist rows, and cross-zone jumps remain blocked. Manual cards still need a confirm
+  note; only the plan-backed task/checklist bars are waived for humans.
+
+This supersedes the 0.16.2 sentence that a plain manual transfer still had to pass the
+task/checklist gates; the gates now inform the human instead of blocking the human.
+
+Verified by `test/zones.test.mjs` (manual plan/execution/parked paths, model rejection),
+`test/writes.test.mjs` (relaxed + warnings in `stage.moved`), `test/client-override.test.mjs`
+(plan/parked manual accept no longer returns `STAGE_SKIP`) and the full `npm test` gate.
+
 ## 0.16.2 (2026-12-17)
 
 ### Rejected manual transitions explain themselves

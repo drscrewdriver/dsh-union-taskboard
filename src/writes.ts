@@ -161,6 +161,8 @@ export function moveCard(db: Parameters<typeof getPlanCache>[0], input: WriteInp
     forced: gate.forced === true,
     overridden: gate.overridden === true,
     note: gate.note,
+    relaxed: gate.relaxed === true,
+    warnings: Array.isArray(gate.warnings) ? gate.warnings : [],
     at: input.at,
   })
   if (!result.ok) return { ...result, gate } as WriteResult
@@ -173,6 +175,7 @@ export function moveCard(db: Parameters<typeof getPlanCache>[0], input: WriteInp
       missing: [],
       warnings: Array.isArray(gate.warnings) ? gate.warnings : [],
       ...(gate.forced === true ? { forced: true } : {}),
+      ...(gate.relaxed === true ? { relaxed: true } : {}),
       ...(gate.overridden === true ? { overridden: true, note: gate.note } : {}),
     },
   } as unknown as WriteResult

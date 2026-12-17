@@ -186,23 +186,32 @@ function gateDone(task: GateTask, context: GateContext, options: { relaxed?: boo
   const missing: GateMissing[] = []
   const warnings: GateMissing[] = []
   const actor = String(context.actor ?? 'model')
+  const manual = actor === 'user'
   const relaxed = options.relaxed === true
   const note = String(context.confirm ?? '').trim()
-  let overridden = false
+  let downgraded = false
   if (isPlanCard(task)) {
     const cache = context.planCache
     const total = Number(cache?.tasksTotal ?? 0)
     const done = Number(cache?.tasksDone ?? 0)
     const ratio = planRatio(cache)
     if (!(total > 0)) {
-      missing.push({ field: 'tasks.md', why: '计划进度不可读，无法验收' })
+      if (manual) {
+        downgraded = true
+        warnings.push({ field: 'tasks.md', why: '计划进度不可读，人工验收放行' })
+      } else {
+        missing.push({ field: 'tasks.md', why: '计划进度不可读，无法验收' })
+      }
     } else if (relaxed ? ratio < DONE_PROGRESS_THRESHOLD : done !== total) {
-      missing.push({
-        field: 'tasks.md',
-        why: relaxed
-          ? `计划进度不足（${done}/${total} < ${Math.round(DONE_PROGRESS_THRESHOLD * 100)}%）`
-          : `任务未全部勾选（${done}/${total}）`,
-      })
+      const why = relaxed
+        ? `计划进度不足（${done}/${total} < ${Math.round(DONE_PROGRESS_THRESHOLD * 100)}%）`
+        : `任务未全部勾选（${done}/${total}）`
+      if (manual) {
+        downgraded = true
+        warnings.push({ field: 'tasks.md', why: `${why}，人工验收放行` })
+      } else {
+        missing.push({ field: 'tasks.md', why })
+      }
     }
     const mustTotal = Number(cache?.checklistTotal ?? 0)
     const mustDone = Number(cache?.checklistDone ?? 0)
@@ -211,13 +220,13 @@ function gateDone(task: GateTask, context: GateContext, options: { relaxed?: boo
       const left = mustTotal - mustDone
       if (mustDone / mustTotal >= DONE_CHECKLIST_THRESHOLD) {
         warnings.push({ field: 'checklist.md', why: `${short}，剩 ${left} 项按提醒处理` })
-      } else if (actor === 'user' && note) {
-        overridden = true
-        warnings.push({ field: 'checklist.md', why: `${short}，已由人工覆盖（${note}）` })
+      } else if (manual) {
+        downgraded = true
+        warnings.push({ field: 'checklist.md', why: `${short}，人工验收放行${note ? `（${note}）` : ''}` })
       } else {
         missing.push({
           field: 'checklist.md',
-          why: `${short}（需 ≥${Math.round(DONE_CHECKLIST_THRESHOLD * 100)}%，或由人带 confirm 备注覆盖）`,
+          why: `${short}（需 ≥${Math.round(DONE_CHECKLIST_THRESHOLD * 100)}%）`,
         })
       }
     }
@@ -226,8 +235,7 @@ function gateDone(task: GateTask, context: GateContext, options: { relaxed?: boo
     return {
       ...result,
       warnings,
-      ...(relaxed ? { relaxed: true } : {}),
-      ...(overridden ? { overridden: true, note } : {}),
+      ...(relaxed || downgraded ? { relaxed: true } : {}),
     }
   }
   if (actor !== 'user') {
@@ -279,6 +287,14 @@ export function checkGate(task: GateTask | null | undefined, target: string | nu
       ],
     }
   }
+  // A human closing a card is the final authority. The task and checklist
+  // progress gates are advisories on this path: the move is recorded with
+  // warnings, but never blocked by unfinished boxes. This covers plan,
+  // execution and parked cards; models and API callers without actor=user keep
+  // the strict gates above.
+  if (to === 'done' && actor === 'user' && (from === 'plan' || from === 'execution' || from === PARKED_STAGE)) {
+    return gateDone(task ?? {}, context, { relaxed: from === 'plan' })
+  }
   if (from === PARKED_STAGE) {
     if (to !== 'execution' && !force) {
       return reject('STAGE_SKIP', 'stage', '搁置卡只能回到执行区（或由人 force）')
@@ -291,12 +307,6 @@ export function checkGate(task: GateTask | null | undefined, target: string | nu
     if (!force) return reject('STAGE_BACKWARD', 'stage', '不允许回退，需要由人 force')
     if (actor !== 'user') return reject('FORCE_HUMAN_ONLY', 'force', 'force 只能由人使用')
     return { ok: true, code: 'FORCED', forced: true, missing: [] }
-  }
-  // R4: a human may drag a plan card straight to `done` once its plan is at
-  // least 85% ticked. The checklist gate keeps its 90% bar / human override.
-  const skipToDone = from === 'plan' && to === 'done' && actor === 'user' && !force && isPlanCard(task ?? {})
-  if (skipToDone && planRatio(context.planCache) >= DONE_PROGRESS_THRESHOLD) {
-    return gateDone(task ?? {}, context, { relaxed: true })
   }
   if (delta > 1) {
     if (!force) return reject('STAGE_SKIP', 'stage', `不允许跳区（${from} → ${to}），需逐区推进或由人 force`)

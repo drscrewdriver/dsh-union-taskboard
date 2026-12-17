@@ -305,7 +305,11 @@ window.__ModuleLoader__.load({
       if (STAGES.indexOf(toStage) < STAGES.indexOf(fromStage)) {
         return { ok: false, code: 'STAGE_BACKWARD', missing: [{ field: 'stage', why: '不能拖回上一区' }] }
       }
-      if (!canAdvance(fromStage, toStage) && !(toStage === 'done' && (override || canSkipToDone(card)))) {
+      // Human acceptance may close a plan/execution/parked card without
+      // walking every zone; the server also waives the task/checklist gates
+      // for actor=user and records the skipped progress as warnings.
+      const manualDone = toStage === 'done' && (fromStage === 'plan' || fromStage === 'execution' || fromStage === 'parked')
+      if (!canAdvance(fromStage, toStage) && !(toStage === 'done' && (manualDone || override || canSkipToDone(card)))) {
         return { ok: false, code: 'STAGE_SKIP', missing: [{ field: 'stage', why: '只能拖到相邻的下一区，或拖进/拖出搁置区' }] }
       }
       /* 离开搁置区 = 续跑而非重开：宿主会绑回会话并报告能否真的下发。 */

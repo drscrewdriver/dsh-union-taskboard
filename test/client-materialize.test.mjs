@@ -551,7 +551,7 @@ test('列结构：.utb-col-scroll 包裹 body，rail/thumb 初始隐藏且可拖
   assert.equal(advance.props['data-drop'], 'advance')
 })
 
-test('R4 客户端：plan 区 ≥85% 可 skip 到完成区，其余跨区仍拒', async () => {
+test('人工验收客户端：plan 区任意进度可 skip 到完成区，其余跨区仍拒', async () => {
   const module = buildModule()
   applyClient(module)
   const { canSkipToDone, attemptMove } = module.__test
@@ -575,17 +575,17 @@ test('R4 客户端：plan 区 ≥85% 可 skip 到完成区，其余跨区仍拒'
   assert.equal(calls[0].to, 'done')
   assert.equal(calls[0].actor, 'user')
 
-  const denied = await attemptMove({
+  const lowPlanAllowed = await attemptMove({
     card: { id: 'UT-2', stage: 'plan', plan: { ok: true, tasksTotal: 20, tasksDone: 4 } },
     toStage: 'done',
     submit,
   })
-  assert.equal(denied.ok, false)
-  assert.equal(denied.code, 'STAGE_SKIP')
-  assert.equal(calls.length, 1, '被拒时不发写请求')
+  assert.equal(lowPlanAllowed.ok, true, '人工验收不再被 85% 门槛拦住')
+  assert.equal(calls.length, 2)
 
   const other = await attemptMove({ card: { id: 'UT-3', stage: 'requirements' }, toStage: 'execution', submit })
   assert.equal(other.code, 'STAGE_SKIP')
+  assert.equal(calls.length, 2, '其他跨区被拒时不发写请求')
 })
 
 

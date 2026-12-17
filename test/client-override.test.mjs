@@ -99,7 +99,7 @@ function statefulReact() {
   }
 }
 
-test('人工 override 客户端：低进度 plan→done 与 parked→done 可提交并显式带 override', async () => {
+test('人工验收客户端：低进度 plan→done 与 parked→done 可提交，不再走 STAGE_SKIP', async () => {
   const module = buildModule()
   applyClient(module)
   const { attemptMove } = module.__test
@@ -109,27 +109,27 @@ test('人工 override 客户端：低进度 plan→done 与 parked→done 可提
     return { ok: true, task: { id: body.id } }
   }
   const lowPlan = { id: 'UT-1', stage: 'plan', plan: { ok: true, tasksTotal: 20, tasksDone: 4 } }
-  const blocked = await attemptMove({ card: lowPlan, toStage: 'done', confirm: '人工验收', submit })
-  assert.equal(blocked.code, 'STAGE_SKIP')
-  assert.equal(calls.length, 0, '未点人工覆盖时低进度计划卡仍被前端拦住')
-
-  const planned = await attemptMove({ card: lowPlan, toStage: 'done', confirm: '人工二次确认', override: true, submit })
-  assert.equal(planned.ok, true)
+  const planned = await attemptMove({ card: lowPlan, toStage: 'done', confirm: '人工验收', submit })
+  assert.equal(planned.ok, true, JSON.stringify(planned))
   assert.equal(calls.length, 1)
   assert.equal(calls[0].to, 'done')
-  assert.equal(calls[0].confirm, '人工二次确认')
-  assert.equal(calls[0].override, true)
+  assert.equal(calls[0].confirm, '人工验收')
+  assert.equal(calls[0].override, false, '普通人工验收不伪装成 override')
 
-  const parked = await attemptMove({ card: { ...lowPlan, id: 'UT-2', stage: 'parked' }, toStage: 'done', confirm: '人工确认', override: true, submit })
+  const parked = await attemptMove({ card: { ...lowPlan, id: 'UT-2', stage: 'parked' }, toStage: 'done', confirm: '人工确认', submit })
   assert.equal(parked.ok, true)
   assert.equal(calls.length, 2)
   assert.equal(calls[1].to, 'done')
-  assert.equal(calls[1].override, true)
+
+  const explicit = await attemptMove({ card: { ...lowPlan, id: 'UT-4', stage: 'execution' }, toStage: 'done', confirm: '人工二次确认', override: true, submit })
+  assert.equal(explicit.ok, true)
+  assert.equal(calls.length, 3)
+  assert.equal(calls[2].override, true, '显式 override 仍照原样透传')
 
   const normal = await attemptMove({ card: { id: 'UT-3', stage: 'execution' }, toStage: 'done', confirm: '正常验收', submit })
   assert.equal(normal.ok, true)
-  assert.equal(calls.length, 3)
-  assert.equal(calls[2].override, false, '普通验收也必须明确传 false')
+  assert.equal(calls.length, 4)
+  assert.equal(calls[3].override, false, '普通验收也必须明确传 false')
 })
 
 test('列归属：parked 的停滞条渲染 utb-stalled，execution 无已完成停滞条时不渲染，空态被抑制', () => {

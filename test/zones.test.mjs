@@ -145,19 +145,21 @@ test('R4：人 + 计划进度 ≥85% 允许 plan→done，结果带 relaxed', ()
   assert.deepEqual(result.missing, [])
 })
 
-test('R4：<85% 拒；checklist Must Pass 未满时即使 ≥85% 也拒', () => {
-  // Below the threshold the skip is not relaxed at all: plain STAGE_SKIP.
+test('人工验收：plan→done 低进度也放行，任务/清单门槛降为 warnings 与 relaxed', () => {
   const low = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: PLAN_80 })
-  assert.equal(low.ok, false)
-  assert.equal(low.code, 'STAGE_SKIP')
-  assert.equal(low.relaxed, undefined)
+  assert.equal(low.ok, true)
+  assert.equal(low.code, 'OK')
+  assert.equal(low.relaxed, true)
+  assert.deepEqual(low.missing, [])
+  assert.ok(low.warnings.some(item => item.field === 'tasks.md'))
 
   const checklist = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: PLAN_85_CHECKLIST_OPEN })
-  assert.equal(checklist.ok, false)
-  assert.deepEqual(checklist.missing.map(item => item.field), ['checklist.md'])
+  assert.equal(checklist.ok, true)
+  assert.deepEqual(checklist.missing, [])
+  assert.ok(checklist.warnings.some(item => item.field === 'checklist.md'))
 })
 
-test('R4：模型跨区仍拒；手工卡与 execution→done 不放松', () => {
+test('人工验收：模型跨区仍拒；手工卡仍需备注；execution→done 同样放行未满任务', () => {
   const model = checkGate(PLAN_CARD, 'done', { actor: 'model', planCache: PLAN_85 })
   assert.equal(model.ok, false)
   assert.equal(model.code, 'STAGE_SKIP')
@@ -165,15 +167,15 @@ test('R4：模型跨区仍拒；手工卡与 execution→done 不放松', () => 
   const manual = { ...READY_FOR_REQUIREMENTS, stage: 'plan', source: 'manual' }
   const manualSkip = checkGate(manual, 'done', { actor: 'user', planCache: PLAN_CACHE_OK })
   assert.equal(manualSkip.ok, false)
-  assert.equal(manualSkip.code, 'STAGE_SKIP')
+  assert.equal(manualSkip.code, 'GATE_REJECTED')
+  assert.equal(manualSkip.missing[0].field, 'confirm')
 
   const execution = { ...PLAN_CARD, stage: 'execution' }
-  const strict = checkGate(execution, 'done', { actor: 'user', planCache: PLAN_80 })
-  assert.equal(strict.ok, false)
-  assert.deepEqual(strict.missing.map(item => item.field), ['tasks.md'])
-  assert.equal(strict.relaxed, undefined)
+  const lax = checkGate(execution, 'done', { actor: 'user', planCache: PLAN_80 })
+  assert.equal(lax.ok, true)
+  assert.equal(lax.relaxed, true)
+  assert.ok(lax.warnings.some(item => item.field === 'tasks.md'))
 
-  // Full progress keeps the original strict path with no relaxing marker.
   const full = checkGate(execution, 'done', { actor: 'user', planCache: PLAN_CACHE_OK })
   assert.equal(full.ok, true)
   assert.equal(full.relaxed, undefined)
@@ -186,48 +188,45 @@ test('R4：planRatio 与阈值常量', () => {
   assert.equal(DONE_PROGRESS_THRESHOLD, 0.85)
 })
 
-test('人工 override：tasks 未满被覆盖，记录 OVERRIDDEN、note 与两条警告', () => {
+test('人工验收：未勾满任务不再被拦截，记录 relaxed 与 tasks.md 警告', () => {
   const card = { ...PLAN_CARD, stage: 'execution' }
   const incomplete = { ok: true, tasksTotal: 6, tasksDone: 5, checklistTotal: 2, checklistDone: 2 }
-  const result = checkGate(card, 'done', { actor: 'user', override: true, confirm: '  人工二次确认  ', planCache: incomplete })
+  const result = checkGate(card, 'done', { actor: 'user', planCache: incomplete })
   assert.equal(result.ok, true)
-  assert.equal(result.code, 'OVERRIDDEN')
-  assert.equal(result.overridden, true)
-  assert.equal(result.note, '人工二次确认')
+  assert.equal(result.code, 'OK')
+  assert.equal(result.relaxed, true)
+  assert.equal(result.overridden, undefined)
   assert.deepEqual(result.missing, [])
-  assert.deepEqual(result.warnings.map(item => item.field), ['tasks.md', 'override'])
+  assert.deepEqual(result.warnings.map(item => item.field), ['tasks.md'])
 })
 
-test('人工 override：checklist <90% 仍走人工确认路径并记录 overridden', () => {
+test('人工验收：checklist 低于 90% 也放行，备注只进入警告文案', () => {
   const card = { ...PLAN_CARD, stage: 'execution' }
   const lowChecklist = { ok: true, tasksTotal: 6, tasksDone: 6, checklistTotal: 10, checklistDone: 5 }
-  const result = checkGate(card, 'done', { actor: 'user', override: true, confirm: '清单未满，人工确认', planCache: lowChecklist })
+  const result = checkGate(card, 'done', { actor: 'user', confirm: '清单未满，人工确认', planCache: lowChecklist })
   assert.equal(result.ok, true)
-  assert.equal(result.code, 'OK', '普通门禁已能凭人工备注覆盖 checklist，不算新的 override')
-  assert.equal(result.overridden, true)
-  assert.equal(result.note, '清单未满，人工确认')
-  assert.ok(result.warnings.some(item => item.field === 'checklist.md'))
+  assert.equal(result.code, 'OK')
+  assert.equal(result.relaxed, true)
+  assert.equal(result.overridden, undefined)
+  assert.ok(result.warnings.some(item => item.field === 'checklist.md' && item.why.includes('人工确认')))
 })
 
-test('人工 override：plan→done <85% 与 parked→done 可覆盖；普通满足不记 overridden', () => {
-  const plan = checkGate(PLAN_CARD, 'done', { actor: 'user', override: true, confirm: '人工覆盖', planCache: PLAN_80 })
+test('人工验收：plan→done 与 parked→done 均可放行；满进度不标 relaxed', () => {
+  const plan = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: PLAN_80 })
   assert.equal(plan.ok, true)
-  assert.equal(plan.code, 'OVERRIDDEN')
-  assert.equal(plan.overridden, true)
-  assert.ok(plan.warnings.some(item => item.field === 'stage'))
-  assert.ok(plan.warnings.some(item => item.field === 'override'))
+  assert.equal(plan.code, 'OK')
+  assert.equal(plan.relaxed, true)
+  assert.ok(plan.warnings.some(item => item.field === 'tasks.md'))
 
-  const parked = checkGate({ ...PLAN_CARD, stage: 'parked' }, 'done', { actor: 'user', override: true, confirm: '人工覆盖', planCache: PLAN_80 })
+  const parked = checkGate({ ...PLAN_CARD, stage: 'parked' }, 'done', { actor: 'user', planCache: PLAN_80 })
   assert.equal(parked.ok, true)
-  assert.equal(parked.code, 'OVERRIDDEN')
-  assert.equal(parked.overridden, true)
-  assert.ok(parked.warnings.some(item => item.field === 'stage'))
+  assert.equal(parked.code, 'OK')
+  assert.equal(parked.relaxed, true)
 
-  const ordinary = checkGate({ ...PLAN_CARD, stage: 'execution' }, 'done', { actor: 'user', override: true, confirm: '全部通过', planCache: PLAN_CACHE_OK })
+  const ordinary = checkGate({ ...PLAN_CARD, stage: 'execution' }, 'done', { actor: 'user', planCache: PLAN_CACHE_OK })
   assert.equal(ordinary.ok, true)
   assert.equal(ordinary.code, 'OK')
-  assert.equal(ordinary.overridden, undefined)
-  assert.equal(ordinary.note, undefined)
+  assert.equal(ordinary.relaxed, undefined)
   assert.deepEqual(ordinary.warnings, [])
 })
 
@@ -272,27 +271,29 @@ test('R4：checklist ≥90% 放行，未勾项降级为提醒', () => {
   assert.match(exact.warnings[0].why, /剩 2 项按提醒处理/)
 })
 
-test('R4：checklist <90% 由人带 confirm 备注可覆盖，事件记 overridden + note', () => {
+test('人工验收：checklist <90% 不再拦截，warnings 记录剩余项', () => {
   const justBelow = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_BELOW })
-  assert.equal(justBelow.ok, false, '17/20＝85% 差一格也不放行')
-  assert.match(justBelow.missing[0].why, /需 ≥90%/)
+  assert.equal(justBelow.ok, true)
+  assert.equal(justBelow.relaxed, true)
+  assert.ok(justBelow.warnings.some(item => item.field === 'checklist.md'))
 
   const noNote = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_LOW })
-  assert.equal(noNote.ok, false)
-  assert.deepEqual(noNote.missing.map(item => item.field), ['checklist.md'])
-  assert.match(noNote.missing[0].why, /需 ≥90%/)
+  assert.equal(noNote.ok, true)
+  assert.deepEqual(noNote.missing, [])
+  assert.ok(noNote.warnings.some(item => item.field === 'checklist.md'))
 
-  const byModel = checkGate(PLAN_CARD, 'done', { actor: 'model', planCache: CHECKLIST_LOW, confirm: '看过清单，剩余项不影响验收' })
-  assert.equal(byModel.ok, false, '覆盖只能由人使用')
+  const byModel = checkGate({ ...PLAN_CARD, stage: 'execution' }, 'done', { actor: 'model', planCache: CHECKLIST_LOW })
+  assert.equal(byModel.ok, false, '模型仍受 checklist 闸约束')
+  assert.ok(byModel.missing.some(item => item.field === 'checklist.md'))
 
-  const override = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_LOW, confirm: '看过清单，剩余项不影响验收' })
-  assert.equal(override.ok, true)
-  assert.equal(override.overridden, true)
-  assert.equal(override.note, '看过清单，剩余项不影响验收')
-  assert.equal(override.warnings.length, 1)
+  const manual = checkGate(PLAN_CARD, 'done', { actor: 'user', planCache: CHECKLIST_LOW, confirm: '看过清单，剩余项不影响验收' })
+  assert.equal(manual.ok, true)
+  assert.equal(manual.overridden, undefined)
+  assert.ok(manual.warnings[0].why.includes('看过清单，剩余项不影响验收'))
 
   const execution = checkGate({ ...PLAN_CARD, stage: 'execution' }, 'done', { actor: 'user', planCache: CHECKLIST_LOW })
-  assert.equal(execution.ok, false, '执行区→完成区同样要过 checklist 闸')
+  assert.equal(execution.ok, true, '执行区→完成区同样放行')
+  assert.ok(execution.warnings.some(item => item.field === 'checklist.md'))
 })
 
 test('R4：checklist 阈值常量是 0.9', () => {
