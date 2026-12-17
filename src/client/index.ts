@@ -319,13 +319,19 @@ window.__ModuleLoader__.load({
           confirm: (input && input.confirm) || '', force: (input && input.force) === true, override,
         })
       } catch (error) {
-        return { ok: false, code: 'NETWORK', missing: [], message: String((error && error.message) || error) }
+        const message = String((error && error.message) || error)
+        return { ok: false, code: 'NETWORK', missing: [{ field: 'NETWORK', why: message }], message }
       }
       if (body && body.ok) return { ok: true, body, missing: [] }
+      const code = (body && body.error && body.error.code) || (body && body.code) || 'WRITE_FAILED'
+      const message = (body && body.error && body.error.message) || (body && body.message) || ''
       const missing = (body && Array.isArray(body.missing) ? body.missing : null)
         || (body && body.error && Array.isArray(body.error.missing) ? body.error.missing : [])
         || []
-      return { ok: false, code: (body && body.error && body.error.code) || (body && body.code) || 'WRITE_FAILED', missing, body }
+      /* A route can reject without `missing[]` (409 CONFLICT, 400/500, bad response).
+         Never show a bare "被拒绝:": name the code and the server's message. */
+      if (missing.length === 0 && body) missing.push({ field: code, why: message || '写入被拒绝' })
+      return { ok: false, code, missing, body }
     }
     function missingText(missing: any[] | null | undefined, t: (key: string) => string): string {
       const parts = (Array.isArray(missing) ? missing : []).filter(Boolean).map((item) => {

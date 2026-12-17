@@ -13,6 +13,26 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.16.2 (2026-12-17)
+
+### Rejected manual transitions explain themselves
+
+- **No more bare "被拒绝:".** The client now turns any rejected write without a `missing[]`
+  into a readable `{field: code, why: server message}` entry. The `/task` route also fills
+  `missing[]` from `error.missing`, then from `error.code` + `error.message`, so a 409
+  `CONFLICT` ("revision 不匹配"), a 400/500 route failure or a network exception all name
+  the actual reason instead of leaving the red toast blank.
+- **Gate semantics are unchanged.** A plain manual transfer still has to pass the
+  task/checklist gates; only a human using the drawer's two-step confirmation with a
+  non-empty note may override unfinished completion gates. Tests keep the rejecting path and
+  the explicit override path separate, so showing the reason cannot silently weaken the gate.
+
+Verified by `test/client-materialize.test.mjs` (CONFLICT + network reasons reach the toast)
+and `test/routes.test.mjs` (a 409 CONFLICT now carries a `CONFLICT` missing entry).
+
+Full gate: `npm test` — typecheck, build, size, locales, classes, test-imports, assert-pack
+and the node suites green.
+
 ## 0.16.1 (2026-12-17)
 
 ### Drawer actions stay inside the viewport

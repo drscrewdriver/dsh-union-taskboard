@@ -390,12 +390,19 @@ export function registerRoutes(options: RegisterRoutesOptions = {}): () => void 
     if (!result.ok) {
       const code = (result.error && result.error.code) || 'WRITE_FAILED'
       const status = (CONFLICT_CODES as readonly string[]).includes(code) ? 409 : code === 'NOT_FOUND' ? 404 : 400
+      const gateMissing = result.gate && Array.isArray(result.gate.missing) ? result.gate.missing : []
+      const errorMissing = result.error && Array.isArray(result.error.missing) ? result.error.missing : []
+      const missing = gateMissing.length > 0
+        ? gateMissing
+        : errorMissing.length > 0
+          ? errorMissing
+          : result.error ? [{ field: code, why: result.error.message || '写入被拒绝' }] : []
       return sendJson(res, status, {
         ok: false,
         action,
         error: result.error,
         gate: result.gate ?? null,
-        missing: (result.gate && result.gate.missing) || (result.error && result.error.missing) || [],
+        missing,
       })
     }
     if (services.notifyWrite) services.notifyWrite(action)

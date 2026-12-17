@@ -251,6 +251,16 @@ test('写路由：POST /task 建卡 200；门槛拒绝 409 带 missing 且卡不
     assert.equal(rejectedBody.ok, false)
     assert.ok(rejectedBody.missing.some(item => item.field === 'objective'), '409 必须带 missing')
 
+    const stale = await callRoute(board.webServer, '/union-taskboard/task', {
+      method: 'POST',
+      body: { action: 'update', id: createdBody.task.id, expectedRevision: createdBody.task.revision - 1, title: '过期修订' },
+    })
+    assert.equal(stale.status, 409)
+    const staleBody = stale.json()
+    assert.equal(staleBody.error.code, 'CONFLICT')
+    assert.equal(staleBody.missing[0].field, 'CONFLICT', '无 missing[] 的冲突也必须给出可读原因')
+    assert.ok(String(staleBody.missing[0].why).includes('revision'), '冲突消息必须点名 revision')
+
     const state = await callRoute(board.webServer, '/union-taskboard/state')
     const card = state.json().tasks.find(task => task.id === createdBody.task.id)
     assert.equal(card.stage, 'requirements', '被拒的迁移不得改列')

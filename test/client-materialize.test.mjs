@@ -369,6 +369,26 @@ test('拖拽：仅相邻前进可放；被拒回原位并带 missing[]，绝不�
   assert.ok(text.includes('acceptance'), 'toast 必须点名缺失字段: ' + text)
   assert.ok(text.includes('验收未填'))
 
+  /* CONFLICT / HTTP failures have no missing[]: the toast must still carry the code and message. */
+  const conflict = await attemptMove({
+    card: { id: 'a', stage: 'requirements' },
+    toStage: 'plan',
+    submit: async () => ({ ok: false, error: { code: 'CONFLICT', message: 'revision 不匹配' } }),
+  })
+  assert.equal(conflict.ok, false)
+  assert.equal(conflict.missing.length, 1, '无 missing[] 的拒绝必须补一条可读原因')
+  const conflictText = missingText(conflict.missing, key => key)
+  assert.ok(conflictText.includes('CONFLICT'), 'toast 必须点名错误码: ' + conflictText)
+  assert.ok(conflictText.includes('revision 不匹配'), 'toast 必须带服务端消息: ' + conflictText)
+
+  const network = await attemptMove({
+    card: { id: 'a', stage: 'requirements' },
+    toStage: 'plan',
+    submit: async () => { throw new Error('network down') },
+  })
+  assert.equal(network.code, 'NETWORK')
+  assert.ok(missingText(network.missing, key => key).includes('network down'), '网络失败也必须给出具体原因')
+
   const accepted = await attemptMove({
     card: { id: 'a', stage: 'requirements' },
     toStage: 'plan',
