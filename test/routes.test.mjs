@@ -280,6 +280,55 @@ test('写路由：POST /task 建卡 200；门槛拒绝 409 带 missing 且卡不
   }
 })
 
+test('POST /task 从真实事件流读 body 时保留 req 的 this（不再抛 _events）', async () => {
+  const board = await buildBoard()
+  try {
+    const entry = board.webServer.routes.get('/union-taskboard/task')
+    assert.ok(entry, '写路由应已注册')
+    const chunks = []
+    let status = 0
+    let headers = {}
+    const res = {
+      headersSent: false,
+      writeHead(code, values) {
+        status = code
+        headers = values || {}
+        res.headersSent = true
+      },
+      write(chunk) { chunks.push(String(chunk)); return true },
+      end(chunk) { if (chunk !== undefined) chunks.push(String(chunk)) },
+    }
+    /* Node 的 EventEmitter.on 需要 this；把方法摘下来再调用会读 undefined._events。 */
+    const req = {
+      method: 'POST',
+      url: '/union-taskboard/task',
+      _events: null,
+      on(event, listener) {
+        if (!this._events) this._events = {}
+        if (!this._events[event]) this._events[event] = []
+        this._events[event].push(listener)
+        if (event === 'end') {
+          queueMicrotask(() => {
+            const payload = Buffer.from(JSON.stringify({ action: 'create', title: '流式请求体建卡' }))
+            for (const fn of this._events.data || []) fn(payload)
+            for (const fn of this._events.end || []) fn()
+          })
+        }
+        return this
+      },
+    }
+    entry.handler(req, res)
+    await new Promise(resolve => setTimeout(resolve, 50))
+    const body = JSON.parse(chunks.join('') || '{}')
+    assert.equal(status, 200, '真实请求流必须能读 body 并建卡')
+    assert.equal(body.ok, true)
+    assert.equal(body.task.title, '流式请求体建卡')
+    assert.equal(headers['content-type'], 'application/json; charset=utf-8')
+  } finally {
+    board.cleanup()
+  }
+})
+
 test('重连补差：/state?cursor=N 只回 N 之后的事件，且卡上带会话子进度', async () => {
   const board = await buildBoard()
   try {

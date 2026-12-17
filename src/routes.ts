@@ -154,9 +154,12 @@ async function readJson(req: RouteRequest, limit = 64 * 1024): Promise<unknown> 
   if (req && req.body !== undefined) return req.body
   const chunks: Buffer[] = []
   let size = 0
+  const on = req && typeof req.on === 'function'
+    ? req.on as (this: RouteRequest, event: string, listener: (...args: never[]) => void) => unknown
+    : null
+  if (!on) throw Object.assign(new Error('请求体不可读'), { code: 'BODY_UNREADABLE' })
   await new Promise<void>((resolve, reject) => {
-    const on = req.on as unknown as (event: string, listener: (...args: never[]) => void) => unknown
-    on('data', ((chunk: Buffer) => {
+    on.call(req, 'data', ((chunk: Buffer) => {
       size += chunk.length
       if (size > limit) {
         reject(Object.assign(new Error('请求体超过 64 KiB'), { code: 'BODY_TOO_LARGE' }))
@@ -164,8 +167,8 @@ async function readJson(req: RouteRequest, limit = 64 * 1024): Promise<unknown> 
       }
       chunks.push(chunk)
     }) as never)
-    on('end', (() => { resolve() }) as never)
-    on('error', ((error: Error) => { reject(error) }) as never)
+    on.call(req, 'end', (() => { resolve() }) as never)
+    on.call(req, 'error', ((error: Error) => { reject(error) }) as never)
   })
   const text = Buffer.concat(chunks).toString('utf8').trim()
   if (!text) return {}

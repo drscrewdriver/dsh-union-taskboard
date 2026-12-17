@@ -13,6 +13,24 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.16.4 (2026-12-17)
+
+### Write requests survive the host's raw stream surface
+
+- **`POST /task` no longer crashes before reading its body.** `readJson()` used to lift
+  `req.on` off the request into a local and call it bare. Node's `EventEmitter.on` reads
+  `this._events`, so a host request that arrives without a pre-parsed `req.body` failed with
+  `INTERNAL: Cannot read properties of undefined (reading '_events')` and every manual
+  transfer was rejected before the gate ran. The reader now calls the method with the request
+  as its receiver and reports `BODY_UNREADABLE` when the stream surface is genuinely absent.
+- **Regression test uses a real EventEmitter-shaped request.** `test/routes.test.mjs` drives
+  `POST /task` through a request whose `on` depends on `this`, with no pre-parsed body, and
+  asserts a 200 + created card. Removing the receiver fix makes that test fail with the exact
+  `_events` error.
+
+Full gate: `npm test` — typecheck, build, size, locales, classes, test-imports, assert-pack
+and the node suites green.
+
 ## 0.16.3 (2026-12-17)
 
 ### Human acceptance closes unfinished cards
