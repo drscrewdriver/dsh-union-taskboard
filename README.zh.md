@@ -12,10 +12,9 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 因此不会对它所展示的计划持有写权。板内的 watch 子功能（0.4.0）只同步「已进入执行区
 且已绑定」的会话进度，不挪卡、不回写账本。
 
-## 状态：`0.15.0` — 全仓 TypeScript，统一构建到 `lib/`
+## 状态：`0.16.0` — 可搜索的会话绑定、两步人工覆盖完成、搁置区归属
 
-宿主半场走 `tsc`，客户端半场由 esbuild 打成单文件；旧的 `client.js` 已删除，
-行为与 0.13.0 一致。
+宿主半场走 `tsc`，客户端半场由 esbuild 打成单文件；旧的 `client.js` 已删除。
 
 | 已交付 | 后续版本 |
 | --- | --- |
@@ -25,7 +24,7 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 | HTTP 面：`state`/`events`/`plans`/`sessions`/`locale`/`stream`（SSE 首帧快照）/`scan`（POST 导入）/`archive`（POST 归档与还原） | — |
 | 工具 `union_taskboard_list`/`get`/`create`/`update`/`link`/`watch` | — |
 | 客户端：导航行 + 主栏整页（旧宿主退底栏按钮 + 浮层）、计划/会话进度、详情抽屉、SSE 断线退 5s 轮询 | — |
-| 执行区实时道：每行带计划名 chip（`planSlug` 来自锚点）、常显复制完整会话 ID 的按钮；停滞会话收起在独立折叠条里，不跟「在跑」抢位置 | — |
+| 执行区实时道：每行带计划名 chip（`planSlug` 来自锚点）、常显复制完整会话 ID 的按钮；非运行但已完成的会话留在执行区的折叠停滞条里，非运行且未完成的会话归搁置区的停滞条 | — |
 | 执行道按卡片口径报计划名：优先显示计划卡的标题，slug 只做悬浮提示的第二段（无绑定卡时按 slug 反查） | — |
 | 双击道行在当前窗口打开该会话（`uiWorkspace.openSession` 链；宿主有 `sessions.retain` 时不回退 `sessions.open`）；四道门全缺则复制 sessionId 并说明 | — |
 | 「等你回答」提醒与左栏黄标同源（`userQuestions` 投影）：`open` 脉动、`continued` 静音，等待行置顶，卡片/道头/面板头三处一起计数 | — |
@@ -36,6 +35,8 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 | 锚点能力按需重探：progress-union 晚加载不再一直显示「未检测到」 | — |
 | 计划区 → 完成区跨区直拖：人操作且计划 ≥85% 勾选即可（checklist 另按 90% 判） | — |
 | 完成门禁：checklist ≥90% 无需备注即可关闭，低于 90% 只能由人写 `confirm` 备注豁免 | — |
+| 会话绑定改为可搜索下拉：已绑定块显示会话标题（悬停完整 id）并可解绑，候选按标题或 sessionId 过滤。`/sessions` 返回 `title`（live/缓存投影或 `sessionTitle`，全部失败回退 id） | — |
+| 人工两步确认覆盖完成：详情抽屉先摘要任务/清单计数，再进入二次确认（必须填写验收备注）。请求带 `override`；只有 `actor=user` 且 `confirm` 非空才能覆盖未完成门槛，模型被拒，真正覆盖时 `stage.moved` 记 `overridden: true, note` | — |
 | `搁置` 旁路：人可把任意卡拖进搁置区（无前置条件），回执行区只需目标 | — |
 | zh + en 内联字典、十语 locale、宿主 `/locale` 路由 | — |
 

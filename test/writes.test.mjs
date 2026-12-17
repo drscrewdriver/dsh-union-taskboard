@@ -266,3 +266,28 @@ test('完成区：checklist ≥90% 无需备注即可关闭，gate.warnings 提�
     assert.equal(events[0].payload.overridden, undefined, '不是覆盖就不记 overridden')
   })
 })
+
+test('完成区：人工 override 覆盖未勾满任务，stage.moved 记录 overridden + note', async () => {
+  await withDb((db, dir) => {
+    const card = planCard(db, dir, { stage: 'execution', total: 4, done: 2, checklistTotal: 2, checklistDone: 2 })
+    const rejected = moveCard(db, { id: card.id, to: 'done', actor: 'user', confirm: '人工验收' })
+    assert.equal(rejected.ok, false)
+    assert.equal(rejected.error.code, 'GATE_REJECTED')
+    assert.ok(rejected.gate.missing.some(item => item.field === 'tasks.md'))
+    assert.equal(findTaskRow(db, card.id).stage, 'execution')
+
+    const note = '人工二次确认：剩余两项已在别处验收'
+    const moved = moveCard(db, { id: card.id, to: 'done', actor: 'user', confirm: note, override: true })
+    assert.equal(moved.ok, true, JSON.stringify(moved.gate ?? moved.error))
+    assert.equal(moved.task.stage, 'done')
+    assert.equal(moved.gate.code, 'OVERRIDDEN')
+    assert.equal(moved.gate.overridden, true)
+    assert.equal(moved.gate.note, note)
+    assert.ok(moved.gate.warnings.some(item => item.field === 'tasks.md'))
+    assert.ok(moved.gate.warnings.some(item => item.field === 'override'))
+    const events = readEvents(db, { limit: 20 }).filter(event => event.kind === 'stage.moved' && event.taskId === card.id)
+    assert.equal(events.length, 1)
+    assert.equal(events[0].payload.overridden, true)
+    assert.equal(events[0].payload.note, note)
+  })
+})

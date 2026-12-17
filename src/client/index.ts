@@ -24,23 +24,208 @@ declare global {
 
 /* Dictionaries mirror locale/*.json ; test/locale.test.mjs fails when they drift. */
 export const LOCALES = {
-      zh: {
-        "entry.title": "大任务板", "page.title": "大任务板", "page.subtitle": "概念 → 需求 → 计划 → 执行 → 完成", "page.close": "关闭", "page.refresh": "刷新", "page.scan": "重新扫描计划目录", "page.scanning": "扫描中…", "page.offline": "离线（SSE 断开，5s 轮询）", "page.online": "实时", "page.loading": "加载中…", "page.empty": "暂无卡片", "page.revision": "视图版本", "page.capability.sqliteMissing": "SQLite 不可用：账本降级",
-        "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用", "page.plansFound": "已发现计划", "zone.parked": "搁置区", "zone.parkedHint": "搁置：本轮不推进，会话在跑时仍显示在执行区", "zone.requirements": "需求区", "zone.plan": "计划区", "zone.execution": "执行区", "zone.done": "完成区", "card.planProgress": "计划进度", "card.currentPhase": "当前阶段", "card.noPlan": "无计划文件", "card.sessions": "会话", "card.archived": "已归档", "card.tasks": "任务", "card.checklist": "清单",
-        "archive.folder": "归档", "archive.card": "归档此卡", "archive.restore": "取消归档", "card.source.plan": "导入", "card.source.manual": "手工", "card.source.model": "模型", "card.next": "下一步", "card.updated": "更新于", "card.bindings": "绑定", "detail.objective": "目标", "detail.requirements": "需求", "detail.acceptance": "验收", "detail.plan": "计划目录", "detail.noPlan": "不绑定计划", "detail.sessions": "会话绑定",
-        "detail.none": "暂无", "detail.bind": "绑定", "detail.unbind": "解绑", "detail.timeline": "事件时间线", "detail.save": "保存", "detail.confirm": "验收备注（人工覆盖 checklist 时填依据）", "detail.accept": "人工验收 → 完成区", "toast.reminder": "提醒：", "detail.saved": "已保存", "toast.rejected": "被拒绝：", "toast.notAdjacent": "只能拖到相邻的下一区", "card.state.running": "运行中", "card.state.stale": "停滞", "card.state.offline": "离线", "card.state.finished": "已完成", "sort.label": "排序", "sort.seqAsc": "编号 ↑", "sort.seqDesc": "编号 ↓",
-        "sort.updatedAsc": "更新时间 ↑", "sort.updatedDesc": "更新时间 ↓", "sort.titleAsc": "名称 ↑", "sort.titleDesc": "名称 ↓", "running.label": "运行中会话", "exec.title": "执行中会话", "exec.todos": "待办", "exec.eta": "预计", "exec.bound": "已绑定", "exec.unbound": "未绑定", "exec.plan": "计划", "exec.none": "无目标", "exec.copyHint": "点击复制完整会话 ID", "exec.planName": "计划", "exec.noPlan": "未绑定计划", "exec.copyId": "复制 ID", "exec.stalled": "停滞", "exec.stalledHint": "这些会话已停止推进但没跑完，点开查看最后一步", "exec.copied": "已复制", "exec.doing": "进行中", "exec.blocked": "阻塞", "exec.card": "卡片",
-        "exec.ask": "等你回答", "exec.askCount": "{n} 个在等你回答", "exec.askHint": "该会话挂在 ask_user_question 上，回答后才会继续", "card.ask": "等你回答", "card.askHint": "有绑定会话正在等你回答", "toast.sessionOpenFallback": "无法在当前窗口打开会话，已复制 sessionId",
+      zh:       {
+        "entry.title": "大任务板",
+        "page.title": "大任务板",
+        "page.subtitle": "概念 → 需求 → 计划 → 执行 → 完成",
+        "page.close": "关闭",
+        "page.refresh": "刷新",
+        "page.scan": "重新扫描计划目录",
+        "page.scanning": "扫描中…",
+        "page.offline": "离线（SSE 断开，5s 轮询）",
+        "page.online": "实时",
+        "page.loading": "加载中…",
+        "page.empty": "暂无卡片",
+        "page.revision": "视图版本",
+        "page.capability.sqliteMissing": "SQLite 不可用：账本降级",
+        "page.capability.anchorMissing": "未检测到 progress-union：会话子进度不可用",
+        "page.plansFound": "已发现计划",
+        "zone.requirements": "需求区",
+        "zone.plan": "计划区",
+        "zone.execution": "执行区",
+        "zone.done": "完成区",
+        "card.planProgress": "计划进度",
+        "card.currentPhase": "当前阶段",
+        "card.noPlan": "无计划文件",
+        "card.sessions": "会话",
+        "card.source.plan": "导入",
+        "card.source.manual": "手工",
+        "card.source.model": "模型",
+        "card.next": "下一步",
+        "card.updated": "更新于",
+        "card.bindings": "绑定",
+        "detail.objective": "目标",
+        "detail.requirements": "需求",
+        "detail.acceptance": "验收",
+        "detail.plan": "计划目录",
+        "detail.noPlan": "不绑定计划",
+        "detail.sessions": "会话绑定",
+        "detail.none": "暂无",
+        "detail.bind": "绑定",
+        "detail.unbind": "解绑",
+        "detail.timeline": "事件时间线",
+        "detail.save": "保存",
+        "detail.saved": "已保存",
+        "toast.rejected": "被拒绝：",
+        "toast.notAdjacent": "只能拖到相邻的下一区",
+        "card.state.running": "运行中",
+        "card.state.stale": "停滞",
+        "card.state.offline": "离线",
+        "card.state.finished": "已完成",
+        "sort.label": "排序",
+        "sort.seqAsc": "编号 ↑",
+        "sort.seqDesc": "编号 ↓",
+        "sort.updatedAsc": "更新时间 ↑",
+        "sort.updatedDesc": "更新时间 ↓",
+        "sort.titleAsc": "名称 ↑",
+        "sort.titleDesc": "名称 ↓",
+        "card.archived": "已归档",
+        "card.tasks": "任务",
+        "card.checklist": "清单",
+        "archive.folder": "归档",
+        "archive.card": "归档此卡",
+        "archive.restore": "取消归档",
+        "running.label": "运行中会话",
+        "exec.title": "执行中会话",
+        "exec.todos": "待办",
+        "exec.eta": "预计",
+        "exec.bound": "已绑定",
+        "exec.unbound": "未绑定",
+        "exec.plan": "计划",
+        "exec.none": "无目标",
+        "zone.parked": "搁置区",
+        "zone.parkedHint": "搁置：本轮不推进；会话在跑时归位执行区，没在跑且未完成的留在搁置区。",
+        "exec.copyHint": "点击复制完整会话 ID",
+        "exec.copied": "已复制",
+        "exec.doing": "进行中",
+        "exec.blocked": "阻塞",
+        "exec.card": "卡片",
+        "detail.confirm": "验收备注（人工覆盖 checklist 时填依据）",
+        "detail.accept": "人工验收 → 完成区",
+        "toast.reminder": "提醒：",
+        "exec.planName": "计划",
+        "exec.noPlan": "未绑定计划",
+        "exec.copyId": "复制 ID",
+        "exec.stalled": "停滞",
+        "exec.stalledHint": "这些会话已不在运行且任务已完成，等待人工验收；点开查看最后一步",
+        "exec.ask": "等你回答",
+        "exec.askCount": "{n} 个在等你回答",
+        "exec.askHint": "该会话挂在 ask_user_question 上，回答后才会继续",
+        "card.ask": "等你回答",
+        "card.askHint": "有绑定会话正在等你回答",
+        "toast.sessionOpenFallback": "无法在当前窗口打开会话，已复制 sessionId",
+        "detail.sessionSearch": "搜索会话名称或 ID",
+        "detail.sessionNoMatch": "没有匹配的会话",
+        "detail.sessionBound": "已绑定会话",
+        "detail.confirmRequired": "请填写验收备注",
+        "detail.acceptConfirm1": "请核对当前门槛进度，再继续二次确认：",
+        "detail.acceptConfirm2": "再次确认：覆盖未完成门槛并标记为完成，事件记为人工 override",
+        "detail.acceptContinue": "继续",
+        "detail.acceptCancel": "取消",
+        "detail.acceptOverride": "确认覆盖并完成",
+        "detail.acceptUnreadable": "未读取"
       },
-      en: {
-        "entry.title": "Task board", "page.title": "Task board", "page.subtitle": "Concept → Requirements → Plan → Execution → Done", "page.close": "Close", "page.refresh": "Refresh", "page.scan": "Rescan plan directories", "page.scanning": "Scanning…", "page.offline": "Offline (SSE down, 5s polling)", "page.online": "Live", "page.loading": "Loading…", "page.empty": "No cards yet",
-        "page.revision": "View revision", "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded", "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable", "page.plansFound": "Plans found", "zone.parked": "Parked", "zone.parkedHint": "Parked: not moving this round; shown in Execution while its session runs", "zone.requirements": "Requirements", "zone.plan": "Plan", "zone.execution": "Execution", "zone.done": "Done",
-        "card.planProgress": "Plan progress", "card.currentPhase": "Current phase", "card.noPlan": "No plan file", "card.sessions": "Sessions", "card.archived": "Archived", "card.tasks": "Tasks", "card.checklist": "Checklist", "archive.folder": "Archive", "archive.card": "Archive this card", "archive.restore": "Unarchive", "card.source.plan": "Imported", "card.source.manual": "Manual",
-        "card.source.model": "Model", "card.next": "Next", "card.updated": "Updated", "card.bindings": "Bindings", "detail.objective": "Objective", "detail.requirements": "Requirements", "detail.acceptance": "Acceptance", "detail.plan": "Plan directory", "detail.noPlan": "No plan", "detail.sessions": "Session bindings", "detail.none": "None yet", "detail.bind": "Bind", "detail.unbind": "Unbind",
-        "detail.timeline": "Event timeline", "detail.save": "Save", "detail.confirm": "Acceptance note (needed to override the checklist)", "detail.accept": "Accept as done", "toast.reminder": "Note:", "detail.saved": "Saved", "toast.rejected": "Rejected:", "toast.notAdjacent": "only the next adjacent zone accepts a drop", "card.state.running": "Running", "card.state.stale": "Stale", "card.state.offline": "Offline", "card.state.finished": "Finished", "sort.label": "Sort", "sort.seqAsc": "Sequence ↑",
-        "sort.seqDesc": "Sequence ↓", "sort.updatedAsc": "Updated ↑", "sort.updatedDesc": "Updated ↓", "sort.titleAsc": "Name ↑", "sort.titleDesc": "Name ↓", "running.label": "Running sessions", "exec.title": "Live sessions", "exec.todos": "Todos", "exec.eta": "ETA", "exec.bound": "Bound", "exec.unbound": "Unbound", "exec.plan": "Plan", "exec.none": "No objective", "exec.copyHint": "Click to copy the full session id", "exec.planName": "Plan", "exec.noPlan": "No plan bound", "exec.copyId": "Copy id", "exec.stalled": "Stalled", "exec.stalledHint": "These sessions stopped without finishing; expand to see the last step", "exec.copied": "Copied", "exec.doing": "Doing", "exec.blocked": "Blocked", "exec.card": "Card",
-        "exec.ask": "Waiting for you", "exec.askCount": "{n} waiting for you", "exec.askHint": "The session is blocked on a question; answering resumes it", "card.ask": "Waiting for you", "card.askHint": "A bound session is waiting for your answer", "toast.sessionOpenFallback": "Could not open the session here; sessionId copied",
-      },
+      en:       {
+        "entry.title": "Task board",
+        "page.title": "Task board",
+        "page.subtitle": "Concept → Requirements → Plan → Execution → Done",
+        "page.close": "Close",
+        "page.refresh": "Refresh",
+        "page.scan": "Rescan plan directories",
+        "page.scanning": "Scanning…",
+        "page.offline": "Offline (SSE down, 5s polling)",
+        "page.online": "Live",
+        "page.loading": "Loading…",
+        "page.empty": "No cards yet",
+        "page.revision": "View revision",
+        "page.capability.sqliteMissing": "SQLite unavailable: ledger degraded",
+        "page.capability.anchorMissing": "progress-union not detected: session sub-progress unavailable",
+        "page.plansFound": "Plans found",
+        "zone.requirements": "Requirements",
+        "zone.plan": "Plan",
+        "zone.execution": "Execution",
+        "zone.done": "Done",
+        "card.planProgress": "Plan progress",
+        "card.currentPhase": "Current phase",
+        "card.noPlan": "No plan file",
+        "card.sessions": "Sessions",
+        "card.source.plan": "Imported",
+        "card.source.manual": "Manual",
+        "card.source.model": "Model",
+        "card.next": "Next",
+        "card.updated": "Updated",
+        "card.bindings": "Bindings",
+        "detail.objective": "Objective",
+        "detail.requirements": "Requirements",
+        "detail.acceptance": "Acceptance",
+        "detail.plan": "Plan directory",
+        "detail.noPlan": "No plan",
+        "detail.sessions": "Session bindings",
+        "detail.none": "None yet",
+        "detail.bind": "Bind",
+        "detail.unbind": "Unbind",
+        "detail.timeline": "Event timeline",
+        "detail.save": "Save",
+        "detail.saved": "Saved",
+        "toast.rejected": "Rejected:",
+        "toast.notAdjacent": "only the next adjacent zone accepts a drop",
+        "card.state.running": "Running",
+        "card.state.stale": "Stale",
+        "card.state.offline": "Offline",
+        "card.state.finished": "Finished",
+        "sort.label": "Sort",
+        "sort.seqAsc": "Sequence ↑",
+        "sort.seqDesc": "Sequence ↓",
+        "sort.updatedAsc": "Updated ↑",
+        "sort.updatedDesc": "Updated ↓",
+        "sort.titleAsc": "Name ↑",
+        "sort.titleDesc": "Name ↓",
+        "card.archived": "Archived",
+        "card.tasks": "Tasks",
+        "card.checklist": "Checklist",
+        "archive.folder": "Archive",
+        "archive.card": "Archive this card",
+        "archive.restore": "Unarchive",
+        "running.label": "Running sessions",
+        "exec.title": "Live sessions",
+        "exec.todos": "Todos",
+        "exec.eta": "ETA",
+        "exec.bound": "Bound",
+        "exec.unbound": "Unbound",
+        "exec.plan": "Plan",
+        "exec.none": "No objective",
+        "zone.parked": "Parked",
+        "zone.parkedHint": "Parked: not moving this round; moved to Execution while its session runs, and stays here when it is not running and unfinished.",
+        "exec.copyHint": "Click to copy the full session id",
+        "exec.copied": "Copied",
+        "exec.doing": "Doing",
+        "exec.blocked": "Blocked",
+        "exec.card": "Card",
+        "detail.confirm": "Acceptance note (needed to override the checklist)",
+        "detail.accept": "Accept as done",
+        "toast.reminder": "Note:",
+        "exec.planName": "Plan",
+        "exec.noPlan": "No plan bound",
+        "exec.copyId": "Copy id",
+        "exec.stalled": "Stalled",
+        "exec.stalledHint": "These sessions are no longer running and their work is complete, awaiting human acceptance; expand to see the last step",
+        "exec.ask": "Waiting for you",
+        "exec.askCount": "{n} waiting for you",
+        "exec.askHint": "The session is blocked on a question; answering resumes it",
+        "card.ask": "Waiting for you",
+        "card.askHint": "A bound session is waiting for your answer",
+        "toast.sessionOpenFallback": "Could not open the session here; sessionId copied",
+        "detail.sessionSearch": "Search session name or ID",
+        "detail.sessionNoMatch": "No matching sessions",
+        "detail.sessionBound": "Bound sessions",
+        "detail.confirmRequired": "An acceptance note is required",
+        "detail.acceptConfirm1": "Review the current gate progress before the second confirmation:",
+        "detail.acceptConfirm2": "Confirm again: override unfinished gates and mark this card done; the event is recorded as a human override",
+        "detail.acceptContinue": "Continue",
+        "detail.acceptCancel": "Cancel",
+        "detail.acceptOverride": "Override and mark done",
+        "detail.acceptUnreadable": "Not read"
+      }
     }
 
 window.__ModuleLoader__.load({
@@ -102,16 +287,25 @@ window.__ModuleLoader__.load({
       try { parsed = await response.json() } catch { parsed = null }
       return parsed && typeof parsed === 'object' ? parsed : { ok: false, error: { code: 'BAD_RESPONSE', message: 'HTTP ' + response.status } }
     }
+    /* Binding payload is built in one place so the display title and the id
+       fallback stay identical for every caller. */
+    function bindPayload(payload: { op?: string; id: string; sessionId: string; sessionTitle?: string }): Record<string, unknown> {
+      return {
+        action: payload.op === 'unbind' ? 'unbind' : 'bind', id: payload.id,
+        sessionId: payload.sessionId, sessionTitle: payload.sessionTitle || payload.sessionId, actor: 'user',
+      }
+    }
     async function attemptMove(input: Record<string, any>): Promise<{ ok: boolean; code?: string; missing: any[]; noop?: boolean; body?: any; message?: string }> {
       const card = input && input.card ? input.card : {}
       const toStage = input ? input.toStage : ''
       const fromStage = card.stage
+      const override = (input && input.override) === true
       const call = (input && input.submit) || submitWrite
       if (!toStage || fromStage === toStage) return { ok: true, noop: true, missing: [] }
       if (STAGES.indexOf(toStage) < STAGES.indexOf(fromStage)) {
         return { ok: false, code: 'STAGE_BACKWARD', missing: [{ field: 'stage', why: '不能拖回上一区' }] }
       }
-      if (!canAdvance(fromStage, toStage) && !(toStage === 'done' && canSkipToDone(card))) {
+      if (!canAdvance(fromStage, toStage) && !(toStage === 'done' && (override || canSkipToDone(card)))) {
         return { ok: false, code: 'STAGE_SKIP', missing: [{ field: 'stage', why: '只能拖到相邻的下一区，或拖进/拖出搁置区' }] }
       }
       /* 离开搁置区 = 续跑而非重开：宿主会绑回会话并报告能否真的下发。 */
@@ -122,7 +316,7 @@ window.__ModuleLoader__.load({
           action: 'stage', id: card.id, to: toStage,
           actor: (input && input.actor) || 'user',
           ...(resume ? { resume: true } : {}),
-          confirm: (input && input.confirm) || '', force: (input && input.force) === true,
+          confirm: (input && input.confirm) || '', force: (input && input.force) === true, override,
         })
       } catch (error) {
         return { ok: false, code: 'NETWORK', missing: [], message: String((error && error.message) || error) }
@@ -232,12 +426,9 @@ window.__ModuleLoader__.load({
           setToast(String((failure && failure.message) || failure))
         }
       }, [load])
-      const bindSession = useCallback(async (payload: { op?: string; id: string; sessionId: string }) => {
+      const bindSession = useCallback(async (payload: { op?: string; id: string; sessionId: string; sessionTitle?: string }) => {
         try {
-          const body = await submitWrite({
-            action: payload.op === 'unbind' ? 'unbind' : 'bind', id: payload.id,
-            sessionId: payload.sessionId, sessionTitle: payload.sessionId, actor: 'user',
-          })
+          const body = await submitWrite(bindPayload(payload))
           if (body && body.ok) {
             setToast(null)
             await load()
@@ -265,8 +456,8 @@ window.__ModuleLoader__.load({
           : ''
         setToast(missingText(result.missing, translate) + reason)
       }, [state, load])
-      const acceptCard = useCallback(async (card: any, note: string) => {
-        const result = await attemptMove({ card, toStage: 'done', confirm: note })
+      const acceptCard = useCallback(async (card: any, note: string, override?: boolean) => {
+        const result = await attemptMove({ card, toStage: 'done', confirm: note, override: override === true })
         if (!result.ok) return setToast(missingText(result.missing, translate))
         notice(result)
         await load()
@@ -341,7 +532,7 @@ window.__ModuleLoader__.load({
             t, onOpen: openDetail, onDragStart: (card: any) => setDragging(card || null),
             onDrop: handleDrop, dropTarget: dropKindFor(stage),
             lane: stage === 'execution' && state && state.execution ? state.execution.sessions : null, onOpenSession: openSessionRow,
-            stalled: stage === 'execution' && state && state.execution ? state.execution.stalled : null,
+            stalled: stage === 'execution' && state && state.execution ? state.execution.stalled : stage === 'parked' && state && state.parked ? state.parked.stalled : null,
             onArchive: archiveCard, onUnarchive: unarchiveCard,
           }))),
         h('div', { className: 'utb-foot' },
@@ -408,7 +599,7 @@ window.__ModuleLoader__.load({
       Board, Column, Card, Detail, Page, OverlayPage, FooterEntry, TaskboardIcon,
       planProgress, planBar, metaChip, archiveButton, ARCHIVE_DAYS, fetchState, LOCALES, STAGES,
       RunningStrip, shortId, LiveLane, StalledLane, LaneRow, openHostSession, probeService, askStrip, askText,
-      canAdvance, canSkipToDone, attemptMove, missingText, submitWrite,
+      canAdvance, canSkipToDone, attemptMove, missingText, submitWrite, bindPayload,
       sortCards, readSort, writeSort, parseSort, SortSelect, SORT_OPTIONS, SORT_KEY,
       railGeometry, railScrollFromPointer, paintThumb, RAIL_MIN_THUMB,
       isOpen: () => boardOpen,

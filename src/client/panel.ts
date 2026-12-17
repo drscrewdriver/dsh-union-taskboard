@@ -70,6 +70,8 @@ export function createPanel(runtime: PanelRuntime): Panel {
     const bodyRef = useRef<ScrollNode | null>(null), thumbRef = useRef<{ style: { height?: string; transform?: string } } | null>(null), releaseRef = useRef<(() => void) | null>(null)
     const [rail, setRail] = useState<RailGeometry>({ visible: false, trackHeight: 0, thumbHeight: 0, ratio: 0 })
     const dropKind = dropTarget === true ? 'advance' : dropTarget || undefined
+    const hasLane = Boolean(lane && lane.length > 0)
+    const hasStalled = Boolean(stalled && stalled.length > 0)
     const measure = useCallback(() => {
       const node = bodyRef.current
       if (!node) return
@@ -157,12 +159,12 @@ export function createPanel(runtime: PanelRuntime): Panel {
       ),
       h('div', { className: 'utb-col-scroll' },
         h('div', { className: 'utb-col-body', ref: bodyRef, onScroll },
-          lane && lane.length > 0 ? h(LiveLane, { lane, onOpenSession, t }) : null,
-          /* The stalled strip sits under the live list: same zone, quieter voice,
-             collapsed until the human asks. */
-          stage === 'execution' && stalled && stalled.length > 0 ? h(StalledLane, { stalled, onOpenSession, t }) : null,
+          hasLane ? h(LiveLane, { lane, onOpenSession, t }) : null,
+          /* Non-running finished work stays in execution; non-running unfinished
+             work is rendered under the parked column. Both use the same strip. */
+          hasStalled ? h(StalledLane, { stalled, onOpenSession, t }) : null,
           cards.length === 0
-            ? (lane && lane.length > 0 ? null : h('div', { className: 'utb-empty' }, t('page.empty')))
+            ? (hasLane || hasStalled ? null : h('div', { className: 'utb-empty' }, t('page.empty')))
             : cards.map(card => h(Card, { key: card.id, card, t, onOpen, onDragStart, onArchive, onUnarchive })),
           archivedCards && archivedCards.length > 0 && archivedOpen
             ? h('div', { className: 'utb-archived-group', 'data-zone': 'archived' }, archivedCards.map(card => h(Card, { key: card.id, card, t, onOpen, onDragStart, onArchive, onUnarchive })))

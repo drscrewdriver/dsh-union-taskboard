@@ -17,10 +17,10 @@ over the plan it displays. The in-board `watch` sub-feature (0.4.0) only syncs
 the progress of already-bound sessions in the execution zone; it does not move
 cards and does not write the ledger.
 
-## Status: `0.15.0` — the whole repository is TypeScript and builds into `lib/`
+## Status: `0.16.0` — searchable session binding, two-step human override, parked ownership
 
 The host half compiles with `tsc` and the client half is bundled by esbuild; the
-legacy single-file `client.js` is gone. Behaviour is unchanged from 0.13.0.
+legacy single-file `client.js` is gone.
 
 | Shipped | Deferred to |
 | --- | --- |
@@ -30,7 +30,7 @@ legacy single-file `client.js` is gone. Behaviour is unchanged from 0.13.0.
 | HTTP read surface: `state`, `events`, `plans`, `sessions`, `locale`, `stream` (SSE first snapshot), `scan` (POST import) | — |
 | Tools `union_taskboard_list` / `union_taskboard_get` / `create` / `update` / `link` / `watch` | — |
 | Client: navigation row + main page (footer entry + overlay on older hosts), plan and session progress, detail drawer, SSE with 5s polling fallback | — |
-| Execution lane: plan-name chip per session (`planSlug` from the anchor), always-visible copy button for the full session id, and stalled sessions folded into a collapsed strip instead of competing with what is running | — |
+| Execution lane: plan-name chip per session (`planSlug` from the anchor) and an always-visible copy button for the full session id. Non-running rows whose work is finished stay in the execution column's collapsed stalled strip; non-running unfinished rows are shown in the parked column instead | — |
 | Execution lane names the plan the way the card does: its title first, the slug only as the tooltip's second half (slug lookup covers a plan with no card bound) | — |
 | Double click on a lane row opens that session in the current window (`uiWorkspace.openSession` chain, no `sessions.open` fallback when the host keeps `sessions.retain`); if every door is missing it copies the id and says so | — |
 | Waiting-on-you alert from the same projection the sidebar's amber dot uses (`userQuestions`): `open` pulses, `continued` stays quiet, waiting rows move to the top of the lane, and the card, lane head and panel head all count them | — |
@@ -41,6 +41,8 @@ legacy single-file `client.js` is gone. Behaviour is unchanged from 0.13.0.
 | HTTP write surface gains `POST /archive` (`op: run` sweeps, `op: restore` puts one card back under `.agents/plans/`) | — |
 | Anchor capability re-probed on read, so a late-loaded progress-union stops reading as absent | — |
 | Plan-zone → done cross-zone drag for humans once the plan is ≥85% ticked, and a `parked` side branch that returns to execution | — |
+| Session binding uses a searchable picker: the bound block lists the session title (full id on hover) with Unbind, and candidates filter by title or session id. `/sessions` now returns `title`, resolved from live/cached projections or `sessionTitle`, falling back to the id | — |
+| Two-step human completion override: the drawer first summarises task/checklist counts, then asks for a second confirmation (an acceptance note is required). The request carries `override`; only `actor=user` with a non-empty `confirm` overrides an unfinished gate, models are rejected, and a real override writes `overridden: true, note` into `stage.moved` | — |
 | Done gate: checklist at 90% closes without a note; below that a human `confirm` note is the only override | — |
 | zh + en inline dictionaries, ten shipped locales, host `/locale` route | — |
 

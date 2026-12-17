@@ -13,6 +13,59 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.16.1 (2026-12-17)
+
+### Drawer actions stay inside the viewport
+
+- **The accept/save row is pinned to the drawer's bottom edge.** The drawer root is now a
+  `border-box` flex column bounded to the panel height; the form, timeline and note field live
+  in a scrollable `.utb-drawer-scroll`, while `.utb-drawer-foot` holds the accept entry and the
+  save button. Height:100% plus padding previously made the root 28px taller than its panel, so
+  the action row (and the two-step override confirmation) hung below the viewport edge and was
+  hard to click. The footer now owns the safe-area inset and the confirmation block, so both
+  confirmation steps open in the same always-visible bar.
+- **Regression contract:** structural assertions require the save/accept controls and both
+  confirmation steps to be inside `.utb-drawer-foot` and outside the scroll body; the stylesheet
+  test pins border-box sizing, a non-shrinking footer and a shrinking scroll body.
+
+Verified in headless Chrome at the reported 556×1035 viewport (402px-wide host panel): before,
+`.utb-drawer` was 1063px tall and the buttons ended at 1042px; after, drawer/footer end at
+1035px and all action buttons end at 1025px. Before/after captures and the probe live in
+`.agents/plans/union-taskboard-binding-override-parked/hotfix-drawer/`.
+
+Full gate: `npm test` — typecheck, build, size, locales, classes, test-imports, assert-pack
+and the node suites green.
+
+## 0.16.0 (2026-12-17)
+
+### Searchable session binding, two-step human override, and parked ownership
+
+- **Session binding picks by name.** `src/session-title.ts#resolveSessionTitle` resolves a
+  session's title from the live projection snapshot, then the cached projection, then
+  `sessionTitle.get`; every source is optional and guarded, and a miss falls back to the id.
+  `/sessions` now returns `title` alongside the existing fields, and the drawer's flat
+  bind list is replaced by a bound block (title shown, hover the full id) plus a controlled
+  search input filtering candidates by title or session id. Bind writes carry the resolved
+  title, so the bound name survives the reload. This supersedes the flat "uuid + Bind"
+  list.
+- **Humans may override unfinished completion gates after two confirmations.** The drawer
+  opens a confirmation summary (task and checklist counts), then a second warning step; an
+  empty note keeps the final button disabled. The request carries an explicit `override`
+  flag, and `checkGate` only honours it for `actor === 'user'` with a non-empty `confirm`;
+  models are rejected with `FORCE_HUMAN_ONLY`. A normal completion is never recorded as an
+  override; a real override returns `OVERRIDDEN` with the missing normal gates as warnings
+  and writes `overridden: true, note` into `stage.moved`. Parked cards can be accepted too.
+- **Unfinished non-running work belongs to the parked column.** `executionLane()` now also
+  returns `parked`: non-running rows whose bound card is `done` (or unbound rows whose plan
+  is fully ticked) stay in `execution.stalled`, while non-running rows with unfinished work
+  go to `parked.stalled`. The client renders each column's stalled strip from its own list
+  and suppresses the empty state while any lane is present. This supersedes the old
+  "stale strip always under Execution" placement; running parked cards still relocate to
+  Execution.
+
+Full gate: `npm test` — typecheck, build, size, locales, classes, test-imports, assert-pack
+and 199/199 node tests green.
+
 ## 0.15.0 (2026-12-14)
 
 ### The TypeScript migration closes: no JavaScript source left

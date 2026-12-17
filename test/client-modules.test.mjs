@@ -221,11 +221,11 @@ test('cards：卡片 / 计划条 / 归档钮元素树与 legacy 一致', () => {
 test('drawer：详情抽屉元素树与 legacy 一致', () => {
   const drawer = drawerModule.createDrawer({ h: ReactStub.createElement, useState: ReactStub.useState })
   const t = key => key
-  const card = { id: 'utk_1', code: 'UT-1', title: '抽屉', source: 'plan', stage: 'plan', revision: 2, objective: 'o', requirements: 'r', acceptance: 'a', planSlug: 'demo', bindings: [{ sessionId: 's1' }] }
+  const card = { id: 'utk_1', code: 'UT-1', title: '抽屉', source: 'plan', stage: 'plan', revision: 2, objective: 'o', requirements: 'r', acceptance: 'a', planSlug: 'demo', bindings: [{ sessionId: 's1', sessionTitle: '一号会话' }] }
   const props = {
     card,
     plans: [{ slug: 'demo' }, { slug: 'other' }],
-    sessions: [{ sessionId: 's1', percent: 30 }, { sessionId: 's2' }],
+    sessions: [{ sessionId: 's1', title: '一号会话', percent: 30 }, { sessionId: 's2', title: '二号会话' }],
     events: [{ cursor: 3, kind: 'task.created', actor: 'user' }, { cursor: 1, kind: 'stage.moved' }],
     t,
   }

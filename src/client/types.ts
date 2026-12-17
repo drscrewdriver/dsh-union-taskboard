@@ -68,6 +68,7 @@ export interface BoardState {
   tasks?: any[]
   stages?: StageBuckets
   execution?: { sessions?: any[]; stalled?: any[] }
+  parked?: { stalled?: any[] }
   sessions?: { running?: any[] }
   capability?: { sqlite?: { ok?: boolean }; anchor?: { mode?: string } }
   plans?: { plans?: unknown[] }

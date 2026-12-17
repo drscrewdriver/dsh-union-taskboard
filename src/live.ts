@@ -183,6 +183,7 @@ export interface LiveStatePayload {
   tasks: CardView[]
   counts: Record<string, number>
   execution: { sessions: LaneRow[]; stalled: LaneRow[] }
+  parked: { stalled: LaneRow[] }
   stages: { byStage: Record<string, LiveCard[]>; relocated: unknown[] }
   asks: AskSummary
   events: EventRow[]
@@ -215,7 +216,7 @@ export interface LiveView {
   askSummary(): AskSummary
   askCandidates(): string[]
   sessionSummary(mode?: string, tasks?: LiveCard[] | null): SessionSummaryPayload
-  executionLane(tasks?: LiveCard[] | null): { sessions: LaneRow[]; stalled: LaneRow[] }
+  executionLane(tasks?: LiveCard[] | null): { sessions: LaneRow[]; stalled: LaneRow[]; parked: LaneRow[] }
   stageBuckets(tasks: unknown, lane: unknown): { byStage: Record<string, LiveCard[]>; relocated: unknown[] }
   readonly anchorCount: number
 }
@@ -499,11 +500,12 @@ export function createLiveView(options: LiveViewOptions): LiveView {
       cursor: snapshotValue.cursor,
       tasks: snapshotValue.tasks,
       counts: snapshotValue.counts,
-      /* `sessions` is what is executing now; `stalled` holds sessions whose work
-         stopped without finishing. They are kept apart so the column header does
-         not count a dead session as live. `stageBuckets` only ever reads the
+      /* `sessions` is what is executing now; `stalled` holds non-running rows
+         whose bound card is already done; `parked.stalled` holds non-running
+         rows whose work is unfinished. `stageBuckets` only ever reads the
          running rows, so the parked relocation rule is unchanged. */
       execution: { sessions: lane.sessions, stalled: lane.stalled },
+      parked: { stalled: lane.parked },
       stages: stageBuckets(snapshotValue.tasks, lane.sessions),
       asks: askSummary(),
       events,
@@ -588,16 +590,16 @@ export function createLiveView(options: LiveViewOptions): LiveView {
    * was dragged into the execution zone, so a plan running in the plan zone read
    * as idle. Ordering is stable and never depends on map iteration.
    *
-   * Rows are split by liveness: `running` / `finished` stay in `sessions`,
-   * `stale` goes to `stalled`, and `offline` is dropped from both. A stalled
-   * session is real information (work stopped) but it is not "executing", so
-   * mixing it into the main list made the column lie about what is happening
-   * now. Both sides carry identical row shapes.
+   * Rows are split by liveness and completion: `running` stays in `sessions`,
+   * non-running completed work goes to `stalled` (awaiting human acceptance),
+   * non-running unfinished work goes to `parked`, and `offline` is dropped from
+   * all three. Completion is the bound card's stage for bound rows, otherwise a
+   * finished plan. All lists carry identical row shapes.
    *
    * @param tasks - card projections, for the `cardId` back-reference
-   * @returns `{sessions: [...], stalled: [...]}`
+   * @returns `{sessions: [...], stalled: [...], parked: [...]}`
    */
-  function executionLane(tasks: LiveCard[] | null = null): { sessions: LaneRow[]; stalled: LaneRow[] } {
+  function executionLane(tasks: LiveCard[] | null = null): { sessions: LaneRow[]; stalled: LaneRow[]; parked: LaneRow[] } {
     const cards = Array.isArray(tasks) ? tasks : snapshot().tasks
     const bySession = new Map<string, { cardId: string; stage: string }>()
     /* The Chinese title lives on the card, not on the anchor: index it by card id
@@ -620,6 +622,7 @@ export function createLiveView(options: LiveViewOptions): LiveView {
     const rows = new Map(sessionRows().map(row => [row.sessionId, row]))
     const sessions: LaneRow[] = []
     const stalled: LaneRow[] = []
+    const parked: LaneRow[] = []
     for (const [sessionId, row] of rows) {
       const binding = bySession.get(sessionId) || null
       /* A registered plan is not work; an *unfinished* plan is. Otherwise every
@@ -656,13 +659,16 @@ export function createLiveView(options: LiveViewOptions): LiveView {
         bound: Boolean(binding),
         stage: binding ? String(binding.stage) : null,
       }
-      ;(state === 'stale' ? stalled : sessions).push(laneRow)
+      const complete = binding ? binding.stage === 'done' : number(row.total) > 0 && number(row.done) >= number(row.total)
+      if (state === 'running') sessions.push(laneRow)
+      else if (complete) stalled.push(laneRow)
+      else parked.push(laneRow)
     }
     /* A waiting session outranks a fresh one: the board exists to show what needs
        a human. open first, then continued (timed out but still answerable). */
     const rank = (row: LaneRow): number => (row.ask && row.ask.kind === 'open' ? 0 : row.ask ? 1 : 2)
     const order = (a: LaneRow, b: LaneRow): number => (rank(a) - rank(b)) || (a.staleMin - b.staleMin) || (b.percent - a.percent) || a.sessionId.localeCompare(b.sessionId)
-    return { sessions: sessions.sort(order), stalled: stalled.sort(order) }
+    return { sessions: sessions.sort(order), stalled: stalled.sort(order), parked: parked.sort(order) }
   }
 
   /**

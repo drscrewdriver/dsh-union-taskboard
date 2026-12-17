@@ -125,6 +125,46 @@ function fakeAnchorService() {
   }
 }
 
+test('/sessions 每条会话带解析出的标题，服务缺席时标题为空串且字段不缺失', async () => {
+  const restoreEnv = clearAnchorEnv()
+  const dataDir = tempDir('utb-sessions-title-')
+  const anchor = fakeAnchorService()
+  anchor.put('s1', { board: { summary: { percent: 50, done: 1, total: 2 } }, time: { staleMin: 1 } })
+  anchor.put('s2', { board: { summary: { percent: 0, done: 0, total: 1 } }, time: { staleMin: 0 } })
+  const host = mockHost({ agents: [], anchor })
+  const baseGet = host.ctx.get.bind(host.ctx)
+  const liveSession = { id: 's1' }
+  host.ctx.get = (name) => {
+    if (name === 'sessions') return { get: id => (id === 's1' ? liveSession : undefined) }
+    if (name === 'sessionProjections') return {
+      snapshot: session => (session === liveSession ? { values: { title: '标题会话' } } : { values: {} }),
+      getProjectionsFromCache: () => ({ values: {} }),
+    }
+    return baseGet(name)
+  }
+  try {
+    await entry.apply(host.ctx, { dbPath: path.join(dataDir, 'board.sqlite'), scanOnOpen: false })
+    const response = await callRoute(host.webServer, '/union-taskboard/sessions')
+    assert.equal(response.status, 200)
+    const body = response.json()
+    assert.equal(body.mode, 'service')
+    const rows = body.sessions
+    const titled = rows.find(row => row.sessionId === 's1')
+    const untitled = rows.find(row => row.sessionId === 's2')
+    assert.equal(titled.title, '标题会话')
+    assert.equal(untitled.title, '')
+    assert.deepEqual(Object.keys(titled).sort(), ['done', 'percent', 'sessionId', 'staleMin', 'title', 'total'])
+    assert.equal(titled.percent, 50)
+    assert.equal(titled.done, 1)
+    assert.equal(titled.total, 2)
+    assert.equal(titled.staleMin, 1)
+  } finally {
+    host.disposeAll()
+    restoreEnv()
+    fs.rmSync(dataDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
+  }
+})
+
 test('锚点晚加载：重探后 /state 的 capability 与 sessions 同步为 service', async () => {
   const restoreEnv = clearAnchorEnv()
   const dataDir = tempDir('utb-reprobe-')

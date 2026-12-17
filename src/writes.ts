@@ -96,6 +96,7 @@ export function gateContext(db: Parameters<typeof getPlanCache>[0], row: TaskRow
   return {
     actor: String(input.actor ?? 'model'),
     force: input.force === true,
+    override: input.override === true,
     confirm: input.confirm as string | null | undefined,
     planCache: getPlanCache(db, row.id),
     bindings: listBindings(db, row.id) as unknown as BindingLike[],

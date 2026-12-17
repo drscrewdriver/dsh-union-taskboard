@@ -26,6 +26,7 @@ import { importPlans, scanPlans } from './src/plan-scan.js'
 import type { PlanDescriptor } from './src/plan-scan.js'
 import { archiveSweep, reloadTask, restoreCard } from './src/archive.js'
 import { runningSessions } from './src/sessions.js'
+import { resolveSessionTitle } from './src/session-title.js'
 import { readAsks } from './src/asks.js'
 import type { AskCacheEntry } from './src/asks.js'
 import { createSessionCensus } from './src/census.js'
@@ -300,6 +301,7 @@ export async function apply(ctx: HostContext, config: unknown): Promise<void> {
         const time = (anchor && anchor.time) || {}
         return {
           sessionId: entry.sessionId,
+          title: resolveSessionTitle(ctx, entry.sessionId),
           percent: Number(summary.percent ?? 0) || 0,
           done: Number(summary.done ?? 0) || 0,
           total: Number(summary.total ?? 0) || 0,

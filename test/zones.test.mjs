@@ -186,6 +186,68 @@ test('R4：planRatio 与阈值常量', () => {
   assert.equal(DONE_PROGRESS_THRESHOLD, 0.85)
 })
 
+test('人工 override：tasks 未满被覆盖，记录 OVERRIDDEN、note 与两条警告', () => {
+  const card = { ...PLAN_CARD, stage: 'execution' }
+  const incomplete = { ok: true, tasksTotal: 6, tasksDone: 5, checklistTotal: 2, checklistDone: 2 }
+  const result = checkGate(card, 'done', { actor: 'user', override: true, confirm: '  人工二次确认  ', planCache: incomplete })
+  assert.equal(result.ok, true)
+  assert.equal(result.code, 'OVERRIDDEN')
+  assert.equal(result.overridden, true)
+  assert.equal(result.note, '人工二次确认')
+  assert.deepEqual(result.missing, [])
+  assert.deepEqual(result.warnings.map(item => item.field), ['tasks.md', 'override'])
+})
+
+test('人工 override：checklist <90% 仍走人工确认路径并记录 overridden', () => {
+  const card = { ...PLAN_CARD, stage: 'execution' }
+  const lowChecklist = { ok: true, tasksTotal: 6, tasksDone: 6, checklistTotal: 10, checklistDone: 5 }
+  const result = checkGate(card, 'done', { actor: 'user', override: true, confirm: '清单未满，人工确认', planCache: lowChecklist })
+  assert.equal(result.ok, true)
+  assert.equal(result.code, 'OK', '普通门禁已能凭人工备注覆盖 checklist，不算新的 override')
+  assert.equal(result.overridden, true)
+  assert.equal(result.note, '清单未满，人工确认')
+  assert.ok(result.warnings.some(item => item.field === 'checklist.md'))
+})
+
+test('人工 override：plan→done <85% 与 parked→done 可覆盖；普通满足不记 overridden', () => {
+  const plan = checkGate(PLAN_CARD, 'done', { actor: 'user', override: true, confirm: '人工覆盖', planCache: PLAN_80 })
+  assert.equal(plan.ok, true)
+  assert.equal(plan.code, 'OVERRIDDEN')
+  assert.equal(plan.overridden, true)
+  assert.ok(plan.warnings.some(item => item.field === 'stage'))
+  assert.ok(plan.warnings.some(item => item.field === 'override'))
+
+  const parked = checkGate({ ...PLAN_CARD, stage: 'parked' }, 'done', { actor: 'user', override: true, confirm: '人工覆盖', planCache: PLAN_80 })
+  assert.equal(parked.ok, true)
+  assert.equal(parked.code, 'OVERRIDDEN')
+  assert.equal(parked.overridden, true)
+  assert.ok(parked.warnings.some(item => item.field === 'stage'))
+
+  const ordinary = checkGate({ ...PLAN_CARD, stage: 'execution' }, 'done', { actor: 'user', override: true, confirm: '全部通过', planCache: PLAN_CACHE_OK })
+  assert.equal(ordinary.ok, true)
+  assert.equal(ordinary.code, 'OK')
+  assert.equal(ordinary.overridden, undefined)
+  assert.equal(ordinary.note, undefined)
+  assert.deepEqual(ordinary.warnings, [])
+})
+
+test('人工 override：model 被拒、缺备注被拒，非 done 目标不受影响', () => {
+  const card = { ...PLAN_CARD, stage: 'execution' }
+  const model = checkGate(card, 'done', { actor: 'model', override: true, confirm: '模型说可以', planCache: PLAN_80 })
+  assert.equal(model.ok, false)
+  assert.equal(model.code, 'FORCE_HUMAN_ONLY')
+  assert.equal(model.missing[0].field, 'override')
+
+  const noNote = checkGate(card, 'done', { actor: 'user', override: true, confirm: '   ', planCache: PLAN_80 })
+  assert.equal(noNote.ok, false)
+  assert.equal(noNote.code, 'GATE_REJECTED')
+  assert.equal(noNote.missing[0].field, 'confirm')
+
+  const parked = checkGate(card, 'parked', { actor: 'user', override: true, confirm: '备注', planCache: PLAN_80 })
+  assert.equal(parked.ok, true)
+  assert.equal(parked.overridden, undefined)
+})
+
 /* The checklist is a reminder past 90%, and a human note is the only thing
    that closes a card below that bar. */
 const CHECKLIST_OK = { ok: true, tasksTotal: 20, tasksDone: 20, checklistTotal: 20, checklistDone: 19 }

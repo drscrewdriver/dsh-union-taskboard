@@ -44,6 +44,7 @@ export interface GateContext {
   hasSpec?: boolean | null
   confirm?: string | null
   force?: boolean | null
+  override?: boolean | null
 }
 
 export interface GateMissing {
@@ -243,7 +244,7 @@ function gateDone(task: GateTask, context: GateContext, options: { relaxed?: boo
  * Hard gate for one stage transition. Pure: no I/O, no DB, no mutation.
  * @param task - card projection (needs `stage`, `source`, `objective`, `requirements`, `acceptance`, `planSlug`, `planRoot`)
  * @param target - destination stage
- * @param context - `{actor, planCache, bindings, anchors, hasSpec, confirm, force}`
+ * @param context - `{actor, planCache, bindings, anchors, hasSpec, confirm, force, override}`
  * @returns `{ok, code, missing, forced?}`
  */
 export function checkGate(task: GateTask | null | undefined, target: string | null | undefined, context: GateContext = {}): GateResult {
@@ -257,6 +258,27 @@ export function checkGate(task: GateTask | null | undefined, target: string | nu
   // The parking zone is a side branch: it is entered from anywhere a human
   // wants to shelve work and left only back to execution.
   if (to === PARKED_STAGE) return gateParked(task, actor)
+  // A human may explicitly override the completion gates after a second
+  // confirmation. The normal gate still decides first: when it passes, this
+  // is an ordinary completion and must not be recorded as an override.
+  if (to === 'done' && context.override === true) {
+    if (actor !== 'user') return reject('FORCE_HUMAN_ONLY', 'override', 'override 只能由人使用')
+    const note = String(context.confirm ?? '').trim()
+    if (!note) return reject('GATE_REJECTED', 'confirm', '人工覆盖完成需要填写验收备注')
+    const normal = checkGate(task, 'done', { ...context, override: false })
+    if (normal.ok) return normal
+    return {
+      ok: true,
+      code: 'OVERRIDDEN',
+      missing: [],
+      overridden: true,
+      note,
+      warnings: [
+        ...(normal.missing || []),
+        { field: 'override', why: '人工二次确认覆盖完成门槛' },
+      ],
+    }
+  }
   if (from === PARKED_STAGE) {
     if (to !== 'execution' && !force) {
       return reject('STAGE_SKIP', 'stage', '搁置卡只能回到执行区（或由人 force）')

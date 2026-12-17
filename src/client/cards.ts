@@ -26,6 +26,7 @@ export interface CardPlan {
 
 export interface CardBinding {
   sessionId: string
+  sessionTitle?: string
 }
 
 export interface CardModel {

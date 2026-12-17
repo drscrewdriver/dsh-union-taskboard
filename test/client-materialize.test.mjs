@@ -261,7 +261,7 @@ test('卡详情抽屉：三段编辑区 + 计划选择 + 会话绑定 + 事件�
       bindings,
     },
     plans: [{ slug: 'alpha' }, { slug: 'beta' }],
-    sessions: [{ sessionId: 's1', percent: 40 }, { sessionId: 's2', percent: 10 }],
+    sessions: [{ sessionId: 's1', title: '已绑定会话', percent: 40 }, { sessionId: 's2', title: '未绑定会话', percent: 10 }, { sessionId: 'session-cccc9999', percent: 20 }],
     events: [{ cursor: 3, kind: 'task.created', actor: 'user', taskId: 'UT-9' }],
     t: key => key,
     onClose: () => {},
@@ -284,22 +284,49 @@ test('卡详情抽屉：三段编辑区 + 计划选择 + 会话绑定 + 事件�
 
   const sessionField = find(tree, element => String(element.props && element.props.className).includes('utb-detail-sessions'))
   assert.ok(sessionField, '缺少会话绑定区')
-  const bindButtons = []
+  const boundBlock = find(sessionField, element => element.props && element.props.className === 'utb-session-bound')
+  assert.ok(boundBlock, '缺少已绑定会话块')
+  assert.ok(collectText(boundBlock).includes('已绑定会话'), '已绑定会话要显示标题而不是 uuid')
+  const unbind = find(boundBlock, element => element.type === 'button')
+  assert.equal(unbind.children[0], 'detail.unbind')
+  assert.equal(find(boundBlock, element => element.props && element.props.title === 's1').children[0], '已绑定会话')
+  unbind.props.onClick()
+  assert.deepEqual(captured.bind[0], { id: 'UT-9', sessionId: 's1', op: 'unbind' })
+
+  const search = find(sessionField, element => element.type === 'input' && element.props.className === 'utb-session-search')
+  assert.ok(search, '缺少会话搜索框')
+  assert.equal(search.props.placeholder, 'detail.sessionSearch')
+  const options = []
   walk(sessionField, element => {
-    if (element.type === 'button') bindButtons.push(element)
+    if (element.type === 'button' && element.props && element.props.className === 'utb-session-option') options.push(element)
   })
-  assert.equal(bindButtons.length, 2)
-  assert.equal(bindButtons[0].children[0], 'detail.unbind')
-  assert.equal(bindButtons[1].children[0], 'detail.bind')
-  bindButtons[1].props.onClick()
-  assert.deepEqual(captured.bind[0], { id: 'UT-9', sessionId: 's2', op: 'bind' })
+  assert.equal(options.length, 2, '候选排除已绑定会话')
+  const titledOption = options.find(option => collectText(option).includes('未绑定会话'))
+  assert.ok(titledOption, '有标题的候选应显示标题')
+  const untitledOption = options.find(option => !collectText(option).includes('未绑定会话'))
+  assert.ok(untitledOption, '无标题候选仍应出现')
+  assert.ok(collectText(untitledOption).includes('cccc9999'), '无标题候选回退到短 sessionId')
+  titledOption.props.onClick()
+  assert.deepEqual(captured.bind[1], { id: 'UT-9', sessionId: 's2', op: 'bind', sessionTitle: '未绑定会话' })
+  const { bindPayload } = module.__test
+  assert.equal(bindPayload({ op: 'bind', id: 'UT-9', sessionId: 's2', sessionTitle: '未绑定会话' }).sessionTitle, '未绑定会话')
+  assert.equal(bindPayload({ op: 'bind', id: 'UT-9', sessionId: 's2' }).sessionTitle, 's2')
 
   const timeline = find(tree, element => String(element.props && element.props.className).includes('utb-detail-timeline'))
   assert.ok(timeline, '缺少事件时间线')
   assert.ok(find(timeline, element => element.props && element.props.className === 'utb-timeline-row'))
 
-  const save = find(tree, element => String(element.props && element.props.className).includes('utb-detail-save'))
-  assert.ok(save, '缺少提交按钮')
+  const drawer = find(tree, element => element.props && element.props.className === 'utb-drawer')
+  const scroll = find(drawer, element => element.props && element.props.className === 'utb-drawer-scroll')
+  const foot = find(drawer, element => element.props && element.props.className === 'utb-drawer-foot')
+  const actions = find(foot, element => element.props && element.props.className === 'utb-drawer-actions')
+  assert.ok(drawer && scroll && foot && actions, '抽屉必须拆为容器 / 滚动正文 / 固定底栏 / 操作行')
+  assert.ok(find(scroll, element => element.props && element.props.className === 'utb-drawer-head'), '标题在滚动区')
+  const inScrollTimeline = element => String((element.props && element.props.className) || '').split(' ').includes('utb-detail-timeline')
+  assert.ok(find(scroll, inScrollTimeline), '时间线在滚动区')
+  assert.equal(find(foot, inScrollTimeline), null, '时间线不进入底栏')
+  const save = find(actions, element => String(element.props && element.props.className).includes('utb-detail-save'))
+  assert.ok(save, '缺少固定底栏里的提交按钮')
   save.props.onClick()
   assert.equal(captured.save.action, 'update')
   assert.equal(captured.save.id, 'UT-9')
@@ -540,6 +567,7 @@ test('R4 客户端：plan 区 ≥85% 可 skip 到完成区，其余跨区仍拒'
   const other = await attemptMove({ card: { id: 'UT-3', stage: 'requirements' }, toStage: 'execution', submit })
   assert.equal(other.code, 'STAGE_SKIP')
 })
+
 
 test('计划区卡同时显示任务百分比与清单百分比；清单未满不显示成已完成', () => {
   const module = buildModule()
@@ -806,33 +834,6 @@ test('停滞道：空列表整条不渲染，默认收起，展开后行与主�
   assert.ok(expandedText.includes('exec.doing 1'), '展开后出现任务组快照')
 })
 
-test('详情抽屉：plan/execution 卡有人工验收备注与按钮，done 卡两者都没有', () => {
-  const { Detail } = buildModule().__test
-  const t = key => key
-  const base = { id: 'x', code: 'UT-9', title: '卡', revision: 1, stage: 'execution' }
-  const accepted = []
-  const tree = Detail({ card: base, plans: [], sessions: [], events: [], t, onSave: () => {}, onAccept: (card, note) => accepted.push([card.id, note]) })
-  const noteField = find(tree, element => element.type === 'textarea' && element.props && element.props.name === 'confirm')
-  assert.ok(noteField, '执行区卡必须有验收备注位，否则 checklist 未满时无从覆盖')
-  const acceptButton = find(tree, element => element.type === 'button' && String((element.props || {}).className || '').split(' ').includes('utb-detail-accept'))
-  assert.ok(acceptButton, '人工验收按钮缺失')
-  acceptButton.props.onClick()
-  assert.deepEqual(accepted, [['x', '']], '按钮把卡片与备注原样交给上层')
-
-  const doneTree = Detail({ card: { ...base, stage: 'done' }, plans: [], sessions: [], events: [], t })
-  assert.equal(find(doneTree, element => element.props && element.props.name === 'confirm'), null, '已完成的卡不再显示备注位')
-  assert.equal(find(doneTree, element => String((element.props || {}).className || '').split(' ').includes('utb-detail-accept')), null)
-})
-
-function applyWithServices(module, services) {
-  const ctx = {
-    effect: fn => fn(),
-    get: name => (name === 'slots' ? undefined : services[name]),
-    locale: { register: () => () => {}, bind: () => key => key },
-  }
-  module.apply(ctx)
-  return ctx
-}
 
 test('执行道计划 chip：中文标题优先，slug 降为悬浮提示与回退', () => {
   const { LiveLane } = buildModule().__test
@@ -924,3 +925,13 @@ test('卡片等待徽标：有等待会话才有 chip，题目进 title', () => 
 
   assert.equal(chipOf(Card({ card: { ...base, ask: null }, t })), null, '没等待就没有徽标')
 })
+
+function applyWithServices(module, services) {
+  const ctx = {
+    effect: fn => fn(),
+    get: name => (name === 'slots' ? undefined : services[name]),
+    locale: { register: () => () => {}, bind: () => key => key },
+  }
+  module.apply(ctx)
+  return ctx
+}

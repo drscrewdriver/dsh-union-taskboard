@@ -222,38 +222,52 @@ test('执行区实时道：带计划的运行中会话即使没绑定卡也进�
   }
 })
 
-test('执行区分流：stale 进 stalled 不进 sessions，offline 两处都没有，两处行形状一致且带 planSlug', async () => {
+test('执行区分流：running→sessions，非运行且完成→execution.stalled，非运行未完成→parked.stalled，offline 丢弃', async () => {
   const env = await openTestDb()
   try {
     const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
     live.setCensus([
       { sessionId: 'running-bound', percent: 40, done: 4, total: 10, staleMin: 1, state: 'running', plan: true, planSlug: 'lane-plan' },
-      /* stale：有未完成的计划但停了 → 只该出现在停滞条里 */
-      { sessionId: 'stalled-plan', percent: 70, done: 7, total: 10, staleMin: 12, state: 'stale', plan: true, planSlug: 'old-plan' },
+      /* 非运行且计划未完成：无论 stale 还是 finished，都归搁置区的停滞条。 */
+      { sessionId: 'parked-plan', percent: 70, done: 7, total: 10, staleMin: 12, state: 'stale', plan: true, planSlug: 'old-plan' },
+      { sessionId: 'finished-incomplete', percent: 60, done: 5, total: 8, staleMin: 7, state: 'finished', plan: true, planSlug: 'mid-plan' },
+      /* 非运行且已绑 done 卡：留在执行区的停滞条等人工验收。 */
       { sessionId: 'finished-all', percent: 100, done: 9, total: 9, staleMin: 6, state: 'finished', plan: true },
+      { sessionId: 'stale-complete', percent: 100, done: 6, total: 6, staleMin: 12, state: 'stale', plan: true, planSlug: 'done-plan' },
       { sessionId: 'offline-one', percent: 10, done: 1, total: 10, staleMin: 90, state: 'offline', plan: true },
     ])
-    /* 绑一张卡，让「跑完了」的会话留在道里（未绑定的完成会话本来就不进道）。 */
-    const card = createTask(env.db, { title: '已完成卡', stage: 'execution', actor: 'user' })
-    assert.equal(card.ok, true, JSON.stringify(card.error))
-    addBinding(env.db, { taskId: card.task.id, sessionId: 'finished-all', actor: 'user' })
+    const execCard = createTask(env.db, { title: '执行中卡', stage: 'execution', actor: 'user' })
+    assert.equal(execCard.ok, true, JSON.stringify(execCard.error))
+    const doneCard = createTask(env.db, { title: '已完成卡', stage: 'done', actor: 'user' })
+    assert.equal(doneCard.ok, true, JSON.stringify(doneCard.error))
+    addBinding(env.db, { taskId: execCard.task.id, sessionId: 'running-bound', actor: 'user' })
+    addBinding(env.db, { taskId: execCard.task.id, sessionId: 'finished-incomplete', actor: 'user' })
+    addBinding(env.db, { taskId: doneCard.task.id, sessionId: 'finished-all', actor: 'user' })
+    addBinding(env.db, { taskId: doneCard.task.id, sessionId: 'stale-complete', actor: 'user' })
 
     const lane = live.executionLane()
-    assert.deepEqual(lane.sessions.map(row => row.sessionId).sort(), ['finished-all', 'running-bound'], 'finished 仍在执行道里（本轮已跑完但会话没走）')
-    assert.deepEqual(lane.stalled.map(row => row.sessionId), ['stalled-plan'], 'stale 只在停滞条')
-    assert.equal(lane.sessions.some(row => row.state === 'stale'), false, 'sessions 里不得混入 stale 行')
-    assert.equal(lane.stalled.some(row => row.state === 'offline') || lane.sessions.some(row => row.state === 'offline'), false, 'offline 两处都不能有')
+    assert.deepEqual(lane.sessions.map(row => row.sessionId), ['running-bound'], '只有运行中的行进执行道')
+    assert.deepEqual(lane.stalled.map(row => row.sessionId).sort(), ['finished-all', 'stale-complete'], '非运行且已完成留在执行区的停滞条')
+    assert.deepEqual(lane.parked.map(row => row.sessionId).sort(), ['finished-incomplete', 'parked-plan'], '非运行且未完成归搁置区')
+    assert.equal(lane.sessions.some(row => row.state !== 'running'), false, 'sessions 里不得混入非运行行')
+    for (const list of [lane.sessions, lane.stalled, lane.parked]) {
+      assert.equal(list.some(row => row.state === 'offline'), false, 'offline 三处都不能有')
+    }
 
-    /* 行形状必须完全一致：同一套字段，含 planSlug */
-    assert.deepEqual(Object.keys(lane.sessions[0]).sort(), Object.keys(lane.stalled[0]).sort(), '两条道共用同一行形状')
+    /* 三条道共用同一行形状，含 planSlug。 */
+    assert.deepEqual(Object.keys(lane.sessions[0]).sort(), Object.keys(lane.stalled[0]).sort(), 'sessions/stalled 共用行形状')
+    assert.deepEqual(Object.keys(lane.sessions[0]).sort(), Object.keys(lane.parked[0]).sort(), 'sessions/parked 共用行形状')
     assert.equal(lane.sessions.find(row => row.sessionId === 'running-bound').planSlug, 'lane-plan')
-    assert.equal(lane.stalled[0].planSlug, 'old-plan')
-    assert.equal(lane.sessions.find(row => row.sessionId === 'finished-all').planSlug, '', '没绑计划给空串，不是 null')
+    assert.equal(lane.parked.find(row => row.sessionId === 'parked-plan').planSlug, 'old-plan')
+    assert.equal(lane.stalled.find(row => row.sessionId === 'stale-complete').planSlug, 'done-plan')
+    assert.equal(lane.stalled.find(row => row.sessionId === 'finished-all').planSlug, '', '没绑计划给空串，不是 null')
 
     const state = live.state({ includeEvents: false })
     assert.equal(Array.isArray(state.execution.stalled), true, '/state.execution.stalled 必须存在')
-    assert.deepEqual(state.execution.stalled.map(row => row.sessionId), ['stalled-plan'])
-    assert.deepEqual(state.execution.sessions.map(row => row.sessionId).sort(), ['finished-all', 'running-bound'])
+    assert.deepEqual(state.execution.stalled.map(row => row.sessionId).sort(), ['finished-all', 'stale-complete'])
+    assert.deepEqual(state.execution.sessions.map(row => row.sessionId), ['running-bound'])
+    assert.equal(Array.isArray(state.parked.stalled), true, '/state.parked.stalled 必须存在')
+    assert.deepEqual(state.parked.stalled.map(row => row.sessionId).sort(), ['finished-incomplete', 'parked-plan'])
   } finally {
     env.cleanup()
   }
