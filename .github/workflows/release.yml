@@ -1,0 +1,201 @@
+name: release
+
+# 自持变体（_tools/release-matrix.json 中 needsVariant=true）；与标准模板的差异：
+# - 通道沿用本仓既有 scripts/release.mjs 约定：rc 版本 → npm next，稳定版 → latest；
+# - tag 落点接受本仓正式版历史 convention：release(<ver>): 或 chore(release): <ver>。
+# 其余步骤（provenance、版本对齐、npm ci、门禁、幂等、Release）与标准模板一致。
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:      { description: 要发布的 tag（如 v0.1.14）, required: true, type: string }
+      dry_run:  { description: 只打包不推 npm, type: boolean, default: true }
+
+permissions:
+  contents: write
+  id-token: write            # ★ Provenance 绿标必需：打开 OIDC，否则 --provenance 静默降级
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.tag || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      # ① 三方版本对齐：tag / package.json / 插件清单（清单缺省则跳过）
+      - name: 版本对齐
+        run: |
+          set -euo pipefail
+          V="${TAG#v}"
+          P=$(node -p "require('./package.json').version")
+          [ "$V" = "$P" ] || { echo "::error::tag $TAG 与 package.json $P 不一致"; exit 1; }
+          # 插件清单有两种命名（点号 dsh.plugin.json / 横杠 dsh-plugin.json），存在才校验
+          for f in dsh.plugin.json dsh-plugin.json; do
+            [ -f "$f" ] || continue
+            D=$(node -p "try{require('./$f').version||''}catch{''}" 2>/dev/null || echo "")
+            [ -z "$D" ] || [ "$D" = "$P" ] || { echo "::error::$f 的 $D 与 $P 不一致"; exit 1; }
+          done
+          echo "VERSION=$P"        >> "$GITHUB_ENV"
+          echo "PKG_NAME=$(node -p "require('./package.json').name")" >> "$GITHUB_ENV"
+
+      # ①.5 tag 落点断言：tag 必须指向本版本的发布提交（subject = chore(release): <ver>），
+      # 否则在安装依赖之前失败 —— 防止把非发布提交发到 npm（npm 不可覆盖）。
+      - name: tag 落点断言
+        run: |
+          set -euo pipefail
+          V="${TAG#v}"
+          TP=$(git show "$TAG":package.json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")
+          [ "$TP" = "$V" ] || { echo "::error::tag $TAG 内 package.json $TP != $V"; exit 1; }
+          # annotated tag 的 `git show -s` 打的是 tag 对象正文，必须跟到提交
+          SUBJ=$(git log -1 --format=%s "$TAG")
+          V="$V" SUBJ="$SUBJ" node -e '
+            const v = process.env.V, s = process.env.SUBJ;
+            const esc = v.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
+            const releaseCommit = new RegExp("^chore\\(release\\):\\s*" + esc + "(?![\\w.+-])").test(s)
+              || new RegExp("^release\\(" + esc + "\\):").test(s);
+            if (!releaseCommit) {
+              console.error("::error::tag " + process.env.TAG + " 的提交不是发布提交: " + s);
+              process.exit(1);
+            }
+            console.log("tag 落点 ok: " + s);
+          '
+      # ② 依赖安装（复刻该仓 ci.yml 的安装方式）
+      - name: 安装依赖
+        run: |
+          set -euo pipefail
+          npm ci
+
+      # ③ 门禁：逐项复刻该仓 ci.yml 的 run 序列，顺序一致
+      - name: 门禁
+        run: |
+          set -euo pipefail
+          npm test
+
+      # ④ 入包清单断言（防漏文件 / 防发错来源）
+      - name: 打包清单
+        run: npm pack --dry-run
+
+      # ④.5 发布通道判定：本仓沿用既有策略——rc 发 next 预发布通道（不动 latest / Latest 徽标）；稳定版发 latest
+      - name: 发布通道判定
+        run: |
+          case "$VERSION" in
+            *-rc*) echo "DIST_TAG=next"      >> "$GITHUB_ENV"
+                   echo "PRERELEASE=true"  >> "$GITHUB_ENV"
+                   echo "::notice::rc 版本 $VERSION → 发布到 next 标签（latest 不受影响）" ;;
+            *)     echo "DIST_TAG=latest"  >> "$GITHUB_ENV"
+                   echo "PRERELEASE=false" >> "$GITHUB_ENV" ;;
+          esac
+
+      # ⑤ 幂等：同版本已存在则整体跳过发布动作
+      - name: 幂等检查
+        id: guard
+        run: |
+          if npm view "$PKG_NAME@$VERSION" version --registry https://registry.npmjs.org 2>/dev/null | grep -q .; then
+            echo "exists=true"  >> "$GITHUB_OUTPUT"
+            echo "::warning::$PKG_NAME@$VERSION 已存在于 registry，跳过 publish/dist-tag/Release"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ⑥ 发布（rc → --tag next，正式版 → --tag latest；--tag 由 ④.5 判定）
+      - name: npm publish
+        if: steps.guard.outputs.exists == 'false' && (github.event_name == 'push' || inputs.dry_run == false)
+        run: npm publish --provenance --access public --tag "$DIST_TAG" --registry https://registry.npmjs.org
+
+      # ⑦ dist-tag 同步：三档判定（查询失败→重试；无线标签→收工；有标签→逐个 add）。rc 线跳过，不动 dsh-* 线标签
+      - name: 同步 dsh-* 线标签
+        id: disttag
+        if: steps.guard.outputs.exists == 'false' && env.PRERELEASE == 'false' && (github.event_name == 'push' || inputs.dry_run == false)
+        run: |
+          set -uo pipefail
+          REG=https://registry.npmjs.org
+          for attempt in 1 2 3 4 5 6; do
+            RAW=$(npm view "$PKG_NAME" dist-tags --json --registry "$REG" 2>/dev/null)
+            if [ -n "${RAW:-}" ]; then
+              TAGS=$(printf '%s' "$RAW" \
+                | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(Object.keys(JSON.parse(s)).filter(t=>t.startsWith('dsh-')).join(' '))}catch{console.log('')}})")
+              if [ -z "${TAGS:-}" ]; then
+                echo "::notice::$PKG_NAME 没有 dsh-* 线标签，无需同步"
+                echo "synced=none" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              ok=1
+              for t in $TAGS; do
+                npm dist-tag add "$PKG_NAME@$VERSION" "$t" --registry "$REG" || ok=0
+              done
+              [ "$ok" = 1 ] && { echo "synced=$TAGS" >> "$GITHUB_OUTPUT"; exit 0; }
+            fi
+            echo "第 $attempt 轮未拿到 dist-tags（读侧滞后），30s 后重试"; sleep 30
+          done
+          echo "::warning::线标签同步未完成，需本地补跑 node mine-dsh-plugins/_tools/sync-dist-tags.mjs --only $PKG_NAME"
+          echo "synced=PENDING" >> "$GITHUB_OUTPUT"
+
+      # ⑧ Release + Latest 徽标（--target 传完整 SHA，禁止短号）
+      # 正文来源依次尝试：仓内 scripts/release-notes.mjs -> CHANGELOG.md 版本节。
+      # 两者都不足 80 字符视为空壳，退回 gh --generate-notes，绝不发布空正文。
+      #
+      # 刻意**不**受 ⑤ 幂等门控：npm 上已有该版本 ≠ GitHub Release 已存在。
+      # 版本可能是手工 publish / 别的通道发出去的，此时 Release 仍缺失；若这里也跟
+      # exists 一起跳过，就永远没有机会补建（实测事故：0.8.0-rc.1..rc.6 与 0.8.0
+      # 七个版本都在 npm，却一个 Release 都没有，Latest 徽标还停在旧正式版）。
+      # 步骤内部本身幂等（`gh release view || gh release create`），重复跑是空操作。
+      - name: GitHub Release
+        if: github.event_name == 'push' || inputs.dry_run == false
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          : > notes.md
+          if [ -f scripts/release-notes.mjs ]; then
+            node scripts/release-notes.mjs --version "$VERSION" --tag "$TAG" --out notes.md 2>/dev/null || : > notes.md
+          fi
+          if [ ! -s notes.md ] && [ -f CHANGELOG.md ]; then
+            START=$(grep -n "^## .*${VERSION}" CHANGELOG.md | head -1 | cut -d: -f1 || true)
+            if [ -n "${START:-}" ]; then
+              END=$(awk -v s="$START" 'NR>s && /^## /{print NR; exit}' CHANGELOG.md || true)
+              TOTAL=$(wc -l < CHANGELOG.md)
+              END=${END:-$((TOTAL + 1))}
+              sed -n "${START},$((END - 1))p" CHANGELOG.md > notes.md
+            fi
+          fi
+          SIZE=$(wc -c < notes.md | tr -d ' ')
+          PRE_FLAG=""
+          if [ "${PRERELEASE:-false}" = "true" ]; then PRE_FLAG="--prerelease"; fi
+          if [ "${SIZE:-0}" -ge 80 ]; then
+            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md $PRE_FLAG
+          else
+            echo "::notice::本地正文不足 80 字符，改用 gh --generate-notes"
+            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes $PRE_FLAG
+          fi
+          # 正式版才设 Latest 徽标；rc 预发布不动 Latest
+          if [ "${PRERELEASE:-false}" != "true" ]; then gh release edit "$TAG" --latest; fi
+
+      # ⑨ 事实表
+      - name: Job Summary
+        if: always()
+        run: |
+          {
+            echo "### $TAG"
+            echo "| 项 | 值 |"
+            echo "|---|---|"
+            echo "| 包 | ${PKG_NAME:-?} |"
+            echo "| 版本 | ${VERSION:-?} |"
+            echo "| 已存在跳过（publish/dist-tag） | ${{ steps.guard.outputs.exists }} |"
+            echo "| 线标签 | ${{ steps.disttag.outputs.synced || '-' }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
