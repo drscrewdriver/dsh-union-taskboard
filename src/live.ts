@@ -592,9 +592,10 @@ export function createLiveView(options: LiveViewOptions): LiveView {
    *
    * Rows are split by liveness and completion: `running` stays in `sessions`,
    * non-running completed work goes to `stalled` (awaiting human acceptance),
-   * non-running unfinished work goes to `parked`, and `offline` is dropped from
-   * all three. Completion is the bound card's stage for bound rows, otherwise a
-   * finished plan. All lists carry identical row shapes.
+   * non-running unfinished work goes to `parked`; `offline` is dropped only
+   * when the work is complete, while offline unfinished work remains in
+   * `parked` with its offline state intact. Completion is the bound card's stage
+   * for bound rows, otherwise a finished plan. All lists carry identical row shapes.
    *
    * @param tasks - card projections, for the `cardId` back-reference
    * @returns `{sessions: [...], stalled: [...], parked: [...]}`
@@ -631,7 +632,10 @@ export function createLiveView(options: LiveViewOptions): LiveView {
       const owes = number(row.total) > number(row.done)
       if (!binding && !(planBacked && owes)) continue
       const state = String(row.state || 'offline')
-      if (state === 'offline') continue
+      const complete = binding ? binding.stage === 'done' : number(row.total) > 0 && number(row.done) >= number(row.total)
+      /* Offline completed sessions stay dropped to avoid piling up history;
+         offline unfinished work belongs in the parked stalled strip. */
+      if (state === 'offline' && complete) continue
       const laneRow: LaneRow = {
         sessionId,
         percent: Math.max(0, Math.min(100, Math.round(number(row.percent)))),
@@ -659,7 +663,6 @@ export function createLiveView(options: LiveViewOptions): LiveView {
         bound: Boolean(binding),
         stage: binding ? String(binding.stage) : null,
       }
-      const complete = binding ? binding.stage === 'done' : number(row.total) > 0 && number(row.done) >= number(row.total)
       if (state === 'running') sessions.push(laneRow)
       else if (complete) stalled.push(laneRow)
       else parked.push(laneRow)

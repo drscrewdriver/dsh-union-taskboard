@@ -13,6 +13,19 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.16.5 (2026-12-26)
+
+### Keep unfinished offline sessions in the parked stalled strip
+
+- **`executionLane` drops `offline` rows only when their work is complete.** Offline
+  unfinished sessions now stay in `parked.stalled` with their `offline` state intact, so a
+  paused session no longer disappears from the board. Offline completed sessions (bound to a
+  done card, or with a finished plan) are still dropped instead of accumulating as history.
+- **Regression coverage and docs updated.** `test/live.test.mjs` asserts the offline
+  unfinished row lands in both `lane.parked` and `state.parked.stalled`, while the newly
+  bound offline-complete row is absent from all three lanes. The English and Chinese READMEs
+  describe the split.
+
 ## 0.16.4 (2026-12-17)
 
 ### Write requests survive the host's raw stream surface
