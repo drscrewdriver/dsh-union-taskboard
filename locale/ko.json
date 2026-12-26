@@ -81,7 +81,7 @@
   "exec.noPlan": "플랜 미연결",
   "exec.copyId": "ID 복사",
   "exec.stalled": "정체",
-  "exec.stalledHint": "더 이상 실행 중이 아니며 작업이 완료되어 사람의 인수를 기다립니다. 펼쳐서 마지막 단계를 확인하세요",
+  "exec.stalledHint": "더 이상 실행 중이 아니며 작업이 아직 끝나지 않아 보류 영역에 남아 있습니다. 펼쳐서 마지막 단계를 확인하세요",
   "exec.ask": "답변 대기",
   "exec.askCount": "{n}개 답변 대기",
   "exec.askHint": "이 세션은 질문에 막혀 있습니다. 답하면 계속됩니다",

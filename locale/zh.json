@@ -81,7 +81,7 @@
   "exec.noPlan": "未绑定计划",
   "exec.copyId": "复制 ID",
   "exec.stalled": "停滞",
-  "exec.stalledHint": "这些会话已不在运行且任务已完成，等待人工验收；点开查看最后一步",
+  "exec.stalledHint": "这些会话已不在运行且尚未完成，留在搁置区等你处理；点开查看最后一步",
   "exec.ask": "等你回答",
   "exec.askCount": "{n} 个在等你回答",
   "exec.askHint": "该会话挂在 ask_user_question 上，回答后才会继续",

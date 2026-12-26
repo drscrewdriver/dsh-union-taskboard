@@ -71,7 +71,7 @@ export function createPanel(runtime: PanelRuntime): Panel {
     const [rail, setRail] = useState<RailGeometry>({ visible: false, trackHeight: 0, thumbHeight: 0, ratio: 0 })
     const dropKind = dropTarget === true ? 'advance' : dropTarget || undefined
     const hasLane = Boolean(lane && lane.length > 0)
-    const hasStalled = Boolean(stalled && stalled.length > 0)
+    const hasStalled = stage === 'parked' && Boolean(stalled && stalled.length > 0)
     const measure = useCallback(() => {
       const node = bodyRef.current
       if (!node) return
@@ -160,8 +160,8 @@ export function createPanel(runtime: PanelRuntime): Panel {
       h('div', { className: 'utb-col-scroll' },
         h('div', { className: 'utb-col-body', ref: bodyRef, onScroll },
           hasLane ? h(LiveLane, { lane, onOpenSession, t }) : null,
-          /* Non-running finished work stays in execution; non-running unfinished
-             work is rendered under the parked column. Both use the same strip. */
+          /* Only non-running unfinished work is rendered under the parked
+             column; completed cards belong to the done column alone. */
           hasStalled ? h(StalledLane, { stalled, onOpenSession, t }) : null,
           cards.length === 0
             ? (hasLane || hasStalled ? null : h('div', { className: 'utb-empty' }, t('page.empty')))

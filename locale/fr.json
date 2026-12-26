@@ -81,7 +81,7 @@
   "exec.noPlan": "Aucun plan lié",
   "exec.copyId": "Copier l'ID",
   "exec.stalled": "En panne",
-  "exec.stalledHint": "Ces sessions ne tournent plus et leur travail est terminé ; elles attendent une acceptation humaine. Dépliez pour voir la dernière étape",
+  "exec.stalledHint": "Ces sessions ne tournent plus et leur travail n’est pas terminé ; elles restent dans la colonne des mises en attente. Dépliez pour voir la dernière étape",
   "exec.ask": "En attente de vous",
   "exec.askCount": "{n} en attente",
   "exec.askHint": "La session attend une réponse ; répondre la relance",

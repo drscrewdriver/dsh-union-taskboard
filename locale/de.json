@@ -81,7 +81,7 @@
   "exec.noPlan": "Kein Plan gebunden",
   "exec.copyId": "ID kopieren",
   "exec.stalled": "Festgefahren",
-  "exec.stalledHint": "Diese Sitzungen laufen nicht mehr und ihre Arbeit ist abgeschlossen; sie warten auf menschliche Abnahme. Zum letzten Schritt aufklappen",
+  "exec.stalledHint": "Diese Sitzungen laufen nicht mehr und ihre Arbeit ist noch nicht abgeschlossen; sie bleiben im Parkbereich. Zum letzten Schritt aufklappen",
   "exec.ask": "Wartet auf dich",
   "exec.askCount": "{n} warten auf dich",
   "exec.askHint": "Die Sitzung wartet auf eine Antwort; danach läuft sie weiter",

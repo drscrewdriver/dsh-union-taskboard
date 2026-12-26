@@ -100,7 +100,7 @@ export interface CardView extends LiveCard {
   archived: boolean
 }
 
-/** One row of the separated execution columns (running/finished vs stalled). */
+/** One row of the live execution/parked lanes. */
 export interface LaneRow {
   sessionId: string
   percent: number
@@ -500,10 +500,10 @@ export function createLiveView(options: LiveViewOptions): LiveView {
       cursor: snapshotValue.cursor,
       tasks: snapshotValue.tasks,
       counts: snapshotValue.counts,
-      /* `sessions` is what is executing now; `stalled` holds non-running rows
-         whose bound card is already done; `parked.stalled` holds non-running
-         rows whose work is unfinished. `stageBuckets` only ever reads the
-         running rows, so the parked relocation rule is unchanged. */
+      /* `sessions` is what is executing now and `parked.stalled` holds non-running
+         unfinished rows. `execution.stalled` remains an empty compatibility list:
+         completed work is carried only by its done-zone card. `stageBuckets` reads
+         only the running rows, so the parked relocation rule is unchanged. */
       execution: { sessions: lane.sessions, stalled: lane.stalled },
       parked: { stalled: lane.parked },
       stages: stageBuckets(snapshotValue.tasks, lane.sessions),
@@ -590,12 +590,12 @@ export function createLiveView(options: LiveViewOptions): LiveView {
    * was dragged into the execution zone, so a plan running in the plan zone read
    * as idle. Ordering is stable and never depends on map iteration.
    *
-   * Rows are split by liveness and completion: `running` stays in `sessions`,
-   * non-running completed work goes to `stalled` (awaiting human acceptance),
-   * non-running unfinished work goes to `parked`; `offline` is dropped only
-   * when the work is complete, while offline unfinished work remains in
-   * `parked` with its offline state intact. Completion is the bound card's stage
-   * for bound rows, otherwise a finished plan. All lists carry identical row shapes.
+   * Rows are split by liveness: unfinished `running` work stays in `sessions`,
+   * every other unfinished row goes to `parked` (offline included). Completed
+   * work is omitted from all three lists: completion means a bound card in
+   * `done` or progress that reached its total. Done cards remain visible in the
+   * done column; `stalled` stays as an empty compatibility list so a completed
+   * session is never repeated as a stalled row. All lists carry identical row shapes.
    *
    * @param tasks - card projections, for the `cardId` back-reference
    * @returns `{sessions: [...], stalled: [...], parked: [...]}`
@@ -622,7 +622,6 @@ export function createLiveView(options: LiveViewOptions): LiveView {
     }
     const rows = new Map(sessionRows().map(row => [row.sessionId, row]))
     const sessions: LaneRow[] = []
-    const stalled: LaneRow[] = []
     const parked: LaneRow[] = []
     for (const [sessionId, row] of rows) {
       const binding = bySession.get(sessionId) || null
@@ -632,15 +631,20 @@ export function createLiveView(options: LiveViewOptions): LiveView {
       const owes = number(row.total) > number(row.done)
       if (!binding && !(planBacked && owes)) continue
       const state = String(row.state || 'offline')
-      const complete = binding ? binding.stage === 'done' : number(row.total) > 0 && number(row.done) >= number(row.total)
-      /* Offline completed sessions stay dropped to avoid piling up history;
-         offline unfinished work belongs in the parked stalled strip. */
-      if (state === 'offline' && complete) continue
+      const total = number(row.total)
+      const done = number(row.done)
+      const cardComplete = Boolean(binding && binding.stage === 'done')
+      const progressComplete = total > 0 && done >= total
+      /* Completed work never enters a live lane. A done card is already shown in
+         the done column; a finished plan (with or without its card still open)
+         must not reappear in parked or stalled, even while a stale running flag
+         is still being reported. */
+      if (cardComplete || progressComplete) continue
       const laneRow: LaneRow = {
         sessionId,
         percent: Math.max(0, Math.min(100, Math.round(number(row.percent)))),
-        done: number(row.done),
-        total: number(row.total),
+        done,
+        total,
         todoDone: number(row.todoDone),
         todoTotal: number(row.todoTotal),
         staleMin: number(row.staleMin),
@@ -664,14 +668,13 @@ export function createLiveView(options: LiveViewOptions): LiveView {
         stage: binding ? String(binding.stage) : null,
       }
       if (state === 'running') sessions.push(laneRow)
-      else if (complete) stalled.push(laneRow)
       else parked.push(laneRow)
     }
     /* A waiting session outranks a fresh one: the board exists to show what needs
        a human. open first, then continued (timed out but still answerable). */
     const rank = (row: LaneRow): number => (row.ask && row.ask.kind === 'open' ? 0 : row.ask ? 1 : 2)
     const order = (a: LaneRow, b: LaneRow): number => (rank(a) - rank(b)) || (a.staleMin - b.staleMin) || (b.percent - a.percent) || a.sessionId.localeCompare(b.sessionId)
-    return { sessions: sessions.sort(order), stalled: stalled.sort(order), parked: parked.sort(order) }
+    return { sessions: sessions.sort(order), stalled: [], parked: parked.sort(order) }
   }
 
   /**

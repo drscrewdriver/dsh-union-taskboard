@@ -13,6 +13,15 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.16.6 (2026-12-26)
+
+### Completed sessions leave every live lane
+
+- **`executionLane` no longer repeats completed work as a stalled or parked row.** A session is complete when its bound card is `done` or its progress reached `total`. Completion is checked before liveness routing, so done-card rows disappear from `execution.stalled`, and a progress-complete row bound to an open card no longer falls into `parked.stalled` with a finished badge. Completed cards remain visible in the done column; `state.execution.stalled` stays as an empty compatibility array while `state.parked.stalled` keeps unfinished non-running rows (offline included).
+- **The client no longer renders a stalled strip in the execution column.** Only the parked column uses the shared stalled strip, and its hint now describes unfinished sessions. `test/live.test.mjs` covers done-card, progress-complete, still-running-done, offline-done, and unfinished stale/finished rows; `test/client-override.test.mjs` pins the execution column's refusal to render completed stalled rows. All ten locale files carry the corrected unfinished-only hint.
+
+Full gate: `npm test` — typecheck, build, size, locales, classes, test-imports, assert-pack and the Node suites all green (201 pass, 0 fail, 0 skip).
+
 ## 0.16.5 (2026-12-26)
 
 ### Keep unfinished offline sessions in the parked stalled strip

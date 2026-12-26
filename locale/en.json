@@ -81,7 +81,7 @@
   "exec.noPlan": "No plan bound",
   "exec.copyId": "Copy id",
   "exec.stalled": "Stalled",
-  "exec.stalledHint": "These sessions are no longer running and their work is complete, awaiting human acceptance; expand to see the last step",
+  "exec.stalledHint": "These sessions are no longer running and their work is unfinished; they stay in the parked column. Expand to see the last step",
   "exec.ask": "Waiting for you",
   "exec.askCount": "{n} waiting for you",
   "exec.askHint": "The session is blocked on a question; answering resumes it",

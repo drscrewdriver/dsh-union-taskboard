@@ -81,7 +81,7 @@
   "exec.noPlan": "Sin plan vinculado",
   "exec.copyId": "Copiar ID",
   "exec.stalled": "Estancadas",
-  "exec.stalledHint": "Estas sesiones ya no se ejecutan y su trabajo está completo; esperan la aceptación humana. Despliega para ver el último paso",
+  "exec.stalledHint": "Estas sesiones ya no se ejecutan y su trabajo está sin terminar; permanecen en la columna de estacionadas. Despliega para ver el último paso",
   "exec.ask": "Esperando tu respuesta",
   "exec.askCount": "{n} esperando respuesta",
   "exec.askHint": "La sesión está bloqueada en una pregunta; responderla la reanuda",

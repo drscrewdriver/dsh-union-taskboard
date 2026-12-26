@@ -132,7 +132,7 @@ test('人工验收客户端：低进度 plan→done 与 parked→done 可提交�
   assert.equal(calls[3].override, false, '普通验收也必须明确传 false')
 })
 
-test('列归属：parked 的停滞条渲染 utb-stalled，execution 无已完成停滞条时不渲染，空态被抑制', () => {
+test('列归属：parked 的未完成停滞条渲染 utb-stalled；execution 即使收到已完成行也不渲染', () => {
   const module = buildModule()
   applyClient(module)
   const { Column } = module.__test
@@ -149,9 +149,9 @@ test('列归属：parked 的停滞条渲染 utb-stalled，execution 无已完成
   assert.equal(find(parked, element => String((element.props || {}).className || '').includes('utb-empty')), null, '有停滞条时不得再显示空态')
 
   const execution = render(Column({ stage: 'execution', cards: [], lane: [], stalled: [], t }))
-  assert.equal(find(execution, element => String((element.props || {}).className || '').split(' ').includes('utb-stalled')), null, '执行区无已完成停滞条时不渲染未完成条')
+  assert.equal(find(execution, element => String((element.props || {}).className || '').split(' ').includes('utb-stalled')), null, '执行区没有停滞条时不渲染')
   const completed = render(Column({ stage: 'execution', cards: [], lane: [], stalled: [{ ...row, state: 'finished' }], t }))
-  assert.ok(find(completed, element => String((element.props || {}).className || '').split(' ').includes('utb-stalled')), '执行区的已完成停滞条仍渲染')
+  assert.equal(find(completed, element => String((element.props || {}).className || '').split(' ').includes('utb-stalled')), null, '已完成会话不得在执行区停滞条渲染')
 })
 
 test('详情抽屉：人工验收先摘要再覆盖，空备注禁用最终按钮，取消不提交', () => {
