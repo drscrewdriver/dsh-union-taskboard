@@ -227,20 +227,20 @@ test('执行区分流：未完成的 running→sessions、其余→parked.stalle
   try {
     const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
     live.setCensus([
-      { sessionId: 'running-bound', percent: 40, done: 4, total: 10, staleMin: 1, state: 'running', plan: true, planSlug: 'lane-plan' },
+      { sessionId: 'running-bound', percent: 40, done: 4, total: 10, staleMin: 1, state: 'running', plan: true, planSlug: 'lane-plan', objective: '目标' },
       /* 非运行且未完成：无论 stale 还是 finished，都归搁置区的停滞条。 */
-      { sessionId: 'parked-plan', percent: 70, done: 7, total: 10, staleMin: 12, state: 'stale', plan: true, planSlug: 'old-plan' },
-      { sessionId: 'finished-incomplete', percent: 60, done: 5, total: 8, staleMin: 7, state: 'finished', plan: true, planSlug: 'mid-plan' },
+      { sessionId: 'parked-plan', percent: 70, done: 7, total: 10, staleMin: 12, state: 'stale', plan: true, planSlug: 'old-plan', objective: '目标' },
+      { sessionId: 'finished-incomplete', percent: 60, done: 5, total: 8, staleMin: 7, state: 'finished', plan: true, planSlug: 'mid-plan', objective: '目标' },
       /* 以下都算已完成：绑 done 卡、进度达到 total、或 done 卡会话还暂报 running。 */
-      { sessionId: 'finished-all', percent: 100, done: 9, total: 9, staleMin: 6, state: 'finished', plan: true },
-      { sessionId: 'stale-complete', percent: 100, done: 6, total: 6, staleMin: 12, state: 'stale', plan: true, planSlug: 'done-plan' },
-      { sessionId: 'running-done-card', percent: 30, done: 3, total: 10, staleMin: 0, state: 'running', plan: true },
-      { sessionId: 'offline-one', percent: 10, done: 1, total: 10, staleMin: 90, state: 'offline', plan: true },
-      { sessionId: 'offline-complete', percent: 100, done: 10, total: 10, staleMin: 90, state: 'offline', plan: true },
+      { sessionId: 'finished-all', percent: 100, done: 9, total: 9, staleMin: 6, state: 'finished', plan: true, objective: '目标' },
+      { sessionId: 'stale-complete', percent: 100, done: 6, total: 6, staleMin: 12, state: 'stale', plan: true, planSlug: 'done-plan', objective: '目标' },
+      { sessionId: 'running-done-card', percent: 30, done: 3, total: 10, staleMin: 0, state: 'running', plan: true, objective: '目标' },
+      { sessionId: 'offline-one', percent: 10, done: 1, total: 10, staleMin: 90, state: 'offline', plan: true, objective: '目标' },
+      { sessionId: 'offline-complete', percent: 100, done: 10, total: 10, staleMin: 90, state: 'offline', plan: true, objective: '目标' },
       /* 活跃卡尚未标 done，但进度已报满：不能再以“已完成”徽标落进搁置区。 */
-      { sessionId: 'finished-open-card', percent: 100, done: 10, total: 10, staleMin: 6, state: 'finished', plan: true },
+      { sessionId: 'finished-open-card', percent: 100, done: 10, total: 10, staleMin: 6, state: 'finished', plan: true, objective: '目标' },
       /* 未绑卡且计划已完成：没有 live 行可显示，也不能借停滞条重复出现。 */
-      { sessionId: 'finished-unbound-plan', percent: 100, done: 5, total: 5, staleMin: 8, state: 'finished', plan: true },
+      { sessionId: 'finished-unbound-plan', percent: 100, done: 5, total: 5, staleMin: 8, state: 'finished', plan: true, objective: '目标' },
     ])
     const execCard = createTask(env.db, { title: '执行中卡', stage: 'execution', actor: 'user' })
     assert.equal(execCard.ok, true, JSON.stringify(execCard.error))
@@ -302,9 +302,9 @@ test('搁置区：未绑卡但计划 slug 的卡已在完成区 → 不进停滞
     const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
     live.setCensus([
       /* 会话从未绑定到卡，自身进度也没跑满；但项目卡已经在完成区。 */
-      { sessionId: 'closed-plan', percent: 30, done: 2, total: 7, staleMin: 12, state: 'stale', plan: true, planSlug: 'closed-plan' },
+      { sessionId: 'closed-plan', percent: 30, done: 2, total: 7, staleMin: 12, state: 'stale', plan: true, planSlug: 'closed-plan', objective: '完成项目的旧会话' },
       /* 同一计划目录已开新一轮：旧完成卡不能把活跃会话藏掉。 */
-      { sessionId: 'rerun-plan', percent: 20, done: 1, total: 5, staleMin: 9, state: 'offline', plan: true, planSlug: 'rerun-plan' },
+      { sessionId: 'rerun-plan', percent: 20, done: 1, total: 5, staleMin: 9, state: 'offline', plan: true, planSlug: 'rerun-plan', objective: '新一轮目标' },
     ])
     const closedCard = createTask(env.db, { title: '已完成项目', stage: 'done', planSlug: 'closed-plan', actor: 'user' })
     assert.equal(closedCard.ok, true, JSON.stringify(closedCard.error))
@@ -337,7 +337,7 @@ test('搁置区归位：关联会话在跑的搁置卡只出现在执行区，�
     addBinding(env.db, { taskId: parked.task.id, sessionId: 'sess-parked', actor: 'user' })
 
     /* 会话在跑（有未完成任务）→ 卡归位到执行区，且搁置区里不再有它。 */
-    live.setCensus([{ sessionId: 'sess-parked', percent: 30, done: 3, total: 10, staleMin: 0 }])
+    live.setCensus([{ sessionId: 'sess-parked', percent: 30, done: 3, total: 10, staleMin: 0, objective: '目标' }])
     const running = live.state({ includeEvents: false })
     const ids = stage => (running.stages.byStage[stage] || []).map(card => card.id)
     assert.ok(ids('execution').includes(parked.task.id), '在跑的搁置卡要在执行区')
@@ -345,12 +345,38 @@ test('搁置区归位：关联会话在跑的搁置卡只出现在执行区，�
     assert.deepEqual(running.stages.relocated, [parked.task.id])
 
     /* 会话停了（陈旧）→ 回到搁置区。 */
-    live.setCensus([{ sessionId: 'sess-parked', percent: 30, done: 3, total: 10, staleMin: 120 }])
+    live.setCensus([{ sessionId: 'sess-parked', percent: 30, done: 3, total: 10, staleMin: 120, objective: '目标' }])
     const stopped = live.state({ includeEvents: false })
     const stoppedIds = stage => (stopped.stages.byStage[stage] || []).map(card => card.id)
     assert.ok(stoppedIds('parked').includes(parked.task.id), '会话停了要回搁置区')
     assert.ok(!stoppedIds('execution').includes(parked.task.id))
     assert.deepEqual(stopped.stages.relocated, [])
+  } finally {
+    env.cleanup()
+  }
+})
+
+test('搁置区停滞条只列有目标的项目：无目标/空白的非运行行不出现，运行中的无目标会话仍保留', async () => {
+  const env = await openTestDb()
+  try {
+    const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
+    live.setCensus([
+      { sessionId: 'tracked', percent: 40, done: 2, total: 5, staleMin: 20, state: 'stale', plan: true, objective: '在追的目标' },
+      { sessionId: 'untracked-empty', percent: 30, done: 1, total: 4, staleMin: 80, state: 'offline', plan: true, objective: '' },
+      { sessionId: 'untracked-space', percent: 30, done: 1, total: 4, staleMin: 15, state: 'stale', plan: true, objective: '   ' },
+      { sessionId: 'untracked-missing', percent: 50, done: 1, total: 2, staleMin: 10, state: 'stale', plan: true },
+      { sessionId: 'untracked-running', percent: 50, done: 1, total: 2, staleMin: 0, state: 'running', plan: true, objective: '' },
+    ])
+    const card = createTask(env.db, { title: '执行卡', stage: 'execution', actor: 'user' })
+    assert.equal(card.ok, true, JSON.stringify(card.error))
+    addBinding(env.db, { taskId: card.task.id, sessionId: 'untracked-missing', actor: 'user' })
+
+    const lane = live.executionLane()
+    assert.deepEqual(lane.sessions.map(row => row.sessionId), ['untracked-running'], '运行中的无目标会话仍必须可见')
+    assert.deepEqual(lane.parked.map(row => row.sessionId), ['tracked'], '停滞条只保留有目标的非运行项目')
+    const state = live.state({ includeEvents: false, capability: null })
+    assert.deepEqual(state.parked.stalled.map(row => row.sessionId), ['tracked'], '/state 的停滞条同样排除无目标行')
+    assert.deepEqual(state.execution.sessions.map(row => row.sessionId), ['untracked-running'])
   } finally {
     env.cleanup()
   }

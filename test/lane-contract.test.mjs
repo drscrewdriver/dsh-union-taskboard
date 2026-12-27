@@ -13,8 +13,8 @@ test('行契约：两条道键集一致，planTitle 是 string，ask 是 null �
   try {
     const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
     live.setCensus([
-      { sessionId: 'run-1', percent: 50, done: 1, total: 2, staleMin: 0, state: 'running' },
-      { sessionId: 'old-1', percent: 20, done: 1, total: 5, staleMin: 90, state: 'stale' },
+      { sessionId: 'run-1', percent: 50, done: 1, total: 2, staleMin: 0, state: 'running', objective: '运行目标' },
+      { sessionId: 'old-1', percent: 20, done: 1, total: 5, staleMin: 90, state: 'stale', objective: '搁置目标' },
     ])
     live.setAsks([{ sessionId: 'run-1', kind: 'open', count: 2, question: 'q', header: 'h', callId: 'c' }], { mode: 'service', source: 'projections' })
 

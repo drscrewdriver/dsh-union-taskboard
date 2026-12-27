@@ -13,6 +13,16 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.16.8 (2026-12-27)
+
+### Parked stalled strip only lists tracked projects
+
+- **Rows whose anchor has no objective no longer render as "No objective" in `parked.stalled`.** The parked stalled strip is for tracked projects; a non-running session with an empty or whitespace-only `objective` is todo-list residue and is now omitted from the lanes and from `/state.parked.stalled`. Previously these rows filled the strip with a bare "No objective" label.
+- **Running work stays visible.** The filter applies only to non-running rows; a `running` session with no objective still enters `execution.sessions`, so live work is never hidden.
+- **Regression coverage:** `test/live.test.mjs` pins empty/whitespace/missing objectives (including a bound card) being absent from the parked strip while tracked rows and running rows remain; the new test fails against 0.16.7. Existing lane fixtures now carry objectives so the routing assertions still exercise completion rather than the new filter.
+
+Full gate: `npm test` — typecheck, build, size, locales, classes, test-imports, assert-pack and the Node suites all green (203 pass, 0 fail, 0 skip).
+
 ## 0.16.7 (2026-12-27)
 
 ### Completed plan cards no longer leave stalled rows behind

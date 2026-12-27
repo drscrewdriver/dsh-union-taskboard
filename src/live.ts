@@ -644,17 +644,23 @@ export function createLiveView(options: LiveViewOptions): LiveView {
       const state = String(row.state || 'offline')
       const total = number(row.total)
       const done = number(row.done)
+      const objective = String(row.objective || '').trim()
       const cardComplete = Boolean(binding && binding.stage === 'done')
       const progressComplete = total > 0 && done >= total
       const slug = String(row.planSlug || '')
       const planComplete = !binding && Boolean(slug) && doneSlugs.has(slug) && !openSlugs.has(slug)
+      /* The parked stalled strip lists tracked projects. A non-running session
+         whose anchor carries no objective would otherwise render a bare "No
+         objective" row; that is todo-list residue, not a stalled project.
+         Running sessions stay visible: live work must never be hidden. */
+      const untracked = state !== 'running' && objective === ''
       /* Completed work never enters a live lane. A done card is already shown in
          the done column; a finished plan (with or without its card still open)
          must not reappear in parked or stalled, even while a stale running flag
          is still being reported. An unbound plan row whose slug belongs to a
          done card is completed project work too, regardless of the session's
          last reported progress. */
-      if (cardComplete || progressComplete || planComplete) continue
+      if (cardComplete || progressComplete || planComplete || untracked) continue
       const laneRow: LaneRow = {
         sessionId,
         percent: Math.max(0, Math.min(100, Math.round(number(row.percent)))),
@@ -665,7 +671,7 @@ export function createLiveView(options: LiveViewOptions): LiveView {
         staleMin: number(row.staleMin),
         etaMin: row.etaMin === undefined ? null : row.etaMin,
         state,
-        objective: String(row.objective || ''),
+        objective,
         step: String(row.step || ''),
         doing: number(row.doing),
         blocked: number(row.blocked),
