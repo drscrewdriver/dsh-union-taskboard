@@ -24,7 +24,7 @@ super-agent 式规划 watcher 留在 progress-union / 原型侧。本插件只�
 | HTTP 面：`state`/`events`/`plans`/`sessions`/`locale`/`stream`（SSE 首帧快照）/`scan`（POST 导入）/`archive`（POST 归档与还原） | — |
 | 工具 `union_taskboard_list`/`get`/`create`/`update`/`link`/`watch` | — |
 | 客户端：导航行 + 主栏整页（旧宿主退底栏按钮 + 浮层）、计划/会话进度、详情抽屉、SSE 断线退 5s 轮询 | — |
-| 执行区实时道：每行带计划名 chip（`planSlug` 来自锚点）、常显复制完整会话 ID 的按钮；未完成的非运行会话（含离线，保留离线徽标）留在搁置区的折叠停滞条。已完成会话（绑 `done` 卡或进度达到 total）退出所有实时道，只由完成区卡片承载，不再以停滞或搁置行重复出现 | — |
+| 执行区实时道：每行带计划名 chip（`planSlug` 来自锚点）、常显复制完整会话 ID 的按钮；未完成的非运行会话（含离线，保留离线徽标）留在搁置区的折叠停滞条。已完成会话（绑 `done` 卡、进度达到 total，或未绑卡但 `planSlug` 属于一张 `done` 卡）退出所有实时道，只由完成区卡片承载，不再以停滞或搁置行重复出现；同一 slug 若另有未完成卡，视为新一轮并保留其行 | — |
 | 执行道按卡片口径报计划名：优先显示计划卡的标题，slug 只做悬浮提示的第二段（无绑定卡时按 slug 反查） | — |
 | 双击道行在当前窗口打开该会话（`uiWorkspace.openSession` 链；宿主有 `sessions.retain` 时不回退 `sessions.open`）；四道门全缺则复制 sessionId 并说明 | — |
 | 「等你回答」提醒与左栏黄标同源（`userQuestions` 投影）：`open` 脉动、`continued` 静音，等待行置顶，卡片/道头/面板头三处一起计数 | — |

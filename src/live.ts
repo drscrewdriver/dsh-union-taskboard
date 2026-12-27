@@ -603,6 +603,17 @@ export function createLiveView(options: LiveViewOptions): LiveView {
   function executionLane(tasks: LiveCard[] | null = null): { sessions: LaneRow[]; stalled: LaneRow[]; parked: LaneRow[] } {
     const cards = Array.isArray(tasks) ? tasks : snapshot().tasks
     const bySession = new Map<string, { cardId: string; stage: string }>()
+    /* A plan slug whose card is already in the done column is completed work
+       even when the session was never bound to that card. A slug that also has
+       a non-done card is an active re-run and must keep its live row. */
+    const doneSlugs = new Set<string>()
+    const openSlugs = new Set<string>()
+    for (const card of cards) {
+      const slug = String(card.planSlug || '')
+      if (!slug) continue
+      if (String(card.stage ?? '') === 'done') doneSlugs.add(slug)
+      else openSlugs.add(slug)
+    }
     /* The Chinese title lives on the card, not on the anchor: index it by card id
        (bound sessions) and by plan slug (a plan running with no card bound yet). */
     const titleByCard = new Map<string, string>()
@@ -635,11 +646,15 @@ export function createLiveView(options: LiveViewOptions): LiveView {
       const done = number(row.done)
       const cardComplete = Boolean(binding && binding.stage === 'done')
       const progressComplete = total > 0 && done >= total
+      const slug = String(row.planSlug || '')
+      const planComplete = !binding && Boolean(slug) && doneSlugs.has(slug) && !openSlugs.has(slug)
       /* Completed work never enters a live lane. A done card is already shown in
          the done column; a finished plan (with or without its card still open)
          must not reappear in parked or stalled, even while a stale running flag
-         is still being reported. */
-      if (cardComplete || progressComplete) continue
+         is still being reported. An unbound plan row whose slug belongs to a
+         done card is completed project work too, regardless of the session's
+         last reported progress. */
+      if (cardComplete || progressComplete || planComplete) continue
       const laneRow: LaneRow = {
         sessionId,
         percent: Math.max(0, Math.min(100, Math.round(number(row.percent)))),

@@ -13,6 +13,16 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.16.7 (2026-12-27)
+
+### Completed plan cards no longer leave stalled rows behind
+
+- **Unbound sessions cannot outlive their completed project.** When a session has no card binding but its anchor `planSlug` maps to a card in the `done` column, `executionLane` now treats it as completed and omits it from every live lane. Previously only a bound done card or a session at `done >= total` counted, so an old session whose last reported progress was below total kept showing in `parked.stalled` even though the plan's card was already done.
+- **An active re-run of the same plan stays visible.** A slug with both a done card and a non-done card is treated as active (the new round), so its parked row is preserved; a bound row still follows its own card's stage first.
+- **Regression coverage:** `test/live.test.mjs` pins the unbound completed-slug removal (including the `/state` stalled strip) and the same-slug active re-run retention; the new test fails against the previous `executionLane`.
+
+Full gate: `npm test` — typecheck, build, size, locales, classes, test-imports, assert-pack and the Node suites all green (202 pass, 0 fail, 0 skip).
+
 ## 0.16.6 (2026-12-26)
 
 ### Completed sessions leave every live lane

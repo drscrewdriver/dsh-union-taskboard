@@ -296,6 +296,38 @@ test('/state 带 execution.sessions，执行区道随 /state 一并下发', asyn
   }
 })
 
+test('搁置区：未绑卡但计划 slug 的卡已在完成区 → 不进停滞条；同 slug 另有活跃卡则保留', async () => {
+  const env = await openTestDb()
+  try {
+    const live = createLiveView({ db: env.db, configReader: { get: () => ({ maxCards: 50, streamThrottleMs: 800 }) } })
+    live.setCensus([
+      /* 会话从未绑定到卡，自身进度也没跑满；但项目卡已经在完成区。 */
+      { sessionId: 'closed-plan', percent: 30, done: 2, total: 7, staleMin: 12, state: 'stale', plan: true, planSlug: 'closed-plan' },
+      /* 同一计划目录已开新一轮：旧完成卡不能把活跃会话藏掉。 */
+      { sessionId: 'rerun-plan', percent: 20, done: 1, total: 5, staleMin: 9, state: 'offline', plan: true, planSlug: 'rerun-plan' },
+    ])
+    const closedCard = createTask(env.db, { title: '已完成项目', stage: 'done', planSlug: 'closed-plan', actor: 'user' })
+    assert.equal(closedCard.ok, true, JSON.stringify(closedCard.error))
+    const oldRound = createTask(env.db, { title: '旧一轮已完成', stage: 'done', planSlug: 'rerun-plan', actor: 'user' })
+    assert.equal(oldRound.ok, true, JSON.stringify(oldRound.error))
+    const newRound = createTask(env.db, { title: '新一轮计划', stage: 'plan', planSlug: 'rerun-plan', actor: 'user' })
+    assert.equal(newRound.ok, true, JSON.stringify(newRound.error))
+
+    const lane = live.executionLane()
+    for (const list of [lane.sessions, lane.stalled, lane.parked]) {
+      assert.equal(list.some(row => row.sessionId === 'closed-plan'), false, '完成区项目对应的会话不得出现在任何实时道')
+    }
+    assert.deepEqual(lane.parked.map(row => row.sessionId), ['rerun-plan'], '同 slug 的活跃卡仍然保留其搁置行')
+    assert.equal(lane.parked[0].planTitle, '旧一轮已完成', 'slug 标题反查保持既有行为')
+
+    const state = live.state({ includeEvents: false, capability: null })
+    assert.deepEqual(state.parked.stalled.map(row => row.sessionId), ['rerun-plan'], '/state 的停滞条同样排除完成项目')
+    assert.deepEqual(state.execution.sessions, [])
+  } finally {
+    env.cleanup()
+  }
+})
+
 test('搁置区归位：关联会话在跑的搁置卡只出现在执行区，停止后回搁置区', async () => {
   const env = await openTestDb()
   try {
