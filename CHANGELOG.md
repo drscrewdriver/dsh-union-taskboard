@@ -13,6 +13,13 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.16.9 (2026-12-29)
+
+**0.4.0-rc.1 认证闸声明面更新（`<0.5.0-0`），稳定版回到 `latest` 通道。**
+
+- `engines.dsh`、`dsh.plugin.json` 与 4 个 `@deepseek-ai/dsh-*` peer 上界从 `<0.4.0-0` 抬到 `<0.5.0-0`；无业务代码改动。
+- `publishConfig.tag` 从 `next` 改为 `latest`：稳定版 0.16.9 发 `latest`（release workflow 对稳定版本就发 latest）。
+
 ## 0.16.8 (2026-12-27)
 
 ### Parked stalled strip only lists tracked projects
