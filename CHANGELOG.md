@@ -13,6 +13,14 @@ TypeScript migration lines, each released as a ladder of rc units plus one stabl
 | 0.14.0 | rc.1–rc.5 | 186 |
 | 0.15.0 | rc.1–rc.3 | 186 |
 
+## 0.17.0 (2027-01-02)
+
+**新增 `dsh.dataDirs` 协议 v3 声明**：`package.json` 的 `dsh` 字段新增机器可读数据目录声明，供备份/迁移/同步工具自动发现任务板数据。
+
+- 区域 `dsh-union-taskboard-data`：`root: "dshHome"`、`path: "union-taskboard"`（默认 `$DSH_HOME/union-taskboard`，`src/config.ts:42-48` `defaultDbPath` 的 `board.sqlite` 所在目录）、`role: "config"`、`consistency: "sqlite-wal"`（`src/db.ts:40` `PRAGMA journal_mode = WAL`）。
+- 仅静态元数据：不新增运行时依赖，不改存储逻辑、工具契约或配置面。注：`dbPath` 是文件级设置（可指向 DSH_HOME 之外），目录级声明无法表达自定义位置，故只声明默认目录。
+- 验证：`npx dsh-data-dirs@latest validate package.json --json` → `ok: true, protocolVersion: 3, areas: 1`，0 error / 0 warning；`node scripts/release.mjs 0.17.0 latest` 的 `npm test`（typecheck + build + 多项检查 + node --test）通过。
+
 ## 0.16.9 (2026-12-29)
 
 **0.4.0-rc.1 认证闸声明面更新（`<0.5.0-0`），稳定版回到 `latest` 通道。**
